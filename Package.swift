@@ -11,9 +11,17 @@ let package = Package(
     products: [
         .library(name: "SwiftDex", targets: ["SwiftDex"]),
         .library(name: "Loom", targets: ["Loom"]),
+        .library(name: "SwiftDexRecorder", targets: ["SwiftDexRecorder"]),
     ],
     targets: [
-        .target(name: "SwiftDex"),
+        .target(
+            name: "SwiftDex",
+            // `VideoView` plays through SwiftUI's `VideoPlayer`, whose view is
+            // AVKit's `AVPlayerView` underneath. Importing AVKit links only the
+            // SwiftUI half, so without this an app crashes the moment a video
+            // slide is shown, unable to find the class.
+            linkerSettings: [.linkedFramework("AVKit")]
+        ),
         .testTarget(
             name: "SwiftDexTests",
             dependencies: ["SwiftDex"]
@@ -25,6 +33,17 @@ let package = Package(
         .testTarget(
             name: "LoomTests",
             dependencies: ["Loom"]
+        ),
+        // The recorder plays a deck's slides by themselves and writes them to
+        // movies, for a README or a page to show. It leans on SwiftDex, but
+        // SwiftDex knows nothing about it: nothing of it reaches a talk.
+        .target(
+            name: "SwiftDexRecorder",
+            dependencies: ["SwiftDex"]
+        ),
+        .testTarget(
+            name: "SwiftDexRecorderTests",
+            dependencies: ["SwiftDexRecorder"]
         ),
     ],
     swiftLanguageModes: [.v6]

@@ -19,3 +19,13 @@ lint:
 .PHONY: lab
 lab:
 	swift run --package-path Examples/LoomLab LoomLab $(ARGS)
+
+# The example deck's slides recorded to movies: `make record ARGS="--slide 3"`
+# records slide 3 (numbered from 1) to the Desktop and quits. `--help` says
+# what else can be given.
+RECORDER_BUILD = .build/recorder
+.PHONY: record
+record:
+	xcodebuild build -quiet -project Examples/SwiftDexExample.xcodeproj -scheme SwiftDexExampleRecorder \
+		-configuration Release -destination platform=macOS -derivedDataPath $(RECORDER_BUILD)
+	$(RECORDER_BUILD)/Build/Products/Release/SwiftDexExampleRecorder.app/Contents/MacOS/SwiftDexExampleRecorder $(ARGS)
