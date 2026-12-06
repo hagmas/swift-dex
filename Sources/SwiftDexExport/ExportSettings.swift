@@ -1,19 +1,16 @@
 import Foundation
 
-/// What to export and how: which slides, how long to dwell on each click, and
-/// what the movies are like.
+/// What to export and how: which slides, to what, how long to dwell on each
+/// click, and what the files are like.
 struct ExportSettings: Sendable, Equatable {
-    /// The runs of slides to export, each to a file of its own, numbered from
-    /// 1 as the overview numbers them.
+    /// The runs of slides to export, numbered from 1 as the overview numbers
+    /// them; every slide, each on its own, when empty.
     ///
-    /// A run of one slide is a slide on its own; a longer run plays from the
-    /// first slide to the last, through the transitions between them. Empty
-    /// when nothing was asked for.
+    /// Each run is recorded to a movie or a gif of its own: a run of one
+    /// slide is a slide on its own, a longer run plays from the first slide
+    /// to the last, through the transitions between them. A PDF holds every
+    /// slide of every run.
     var runs: [ClosedRange<Int>] = []
-
-    /// Whether every slide is to be exported, each on its own, whatever
-    /// ``runs`` says.
-    var allSlides = false
 
     /// How wide the movies are, in pixels.
     ///
@@ -32,16 +29,18 @@ struct ExportSettings: Sendable, Equatable {
     /// How long the last click is given before the movie ends.
     var tail: Duration = .seconds(1.5)
 
-    /// What each slide is written to.
+    /// What the slides are written to.
     var formats: [Format] = [.mov]
+
+    /// What each page of a PDF shows.
+    var pdfPages: PDFPages = .last
 
     /// Where the movies are written.
     var folder = URL.desktopDirectory
 
-    /// Whether anything was asked to be exported.
-    var asksToExport: Bool {
-        allSlides || !runs.isEmpty
-    }
+    /// Whether anything was asked to be exported: whether slides or formats
+    /// were given.
+    var asksToExport = false
 }
 
 extension ExportSettings {
@@ -51,18 +50,33 @@ extension ExportSettings {
         case mov
         /// A gif, made from frames by gifski, installed outside the app.
         case gif
+        /// A PDF of every slide asked for, drawn as shapes and words rather
+        /// than captured.
+        case pdf
+    }
+
+    /// What each page of a PDF shows.
+    enum PDFPages: String, CaseIterable, Sendable {
+        /// A slide with every click played: a page a slide.
+        case last
+        /// A slide before its first click and after each: a page a click.
+        case clicks
     }
 }
 
 extension ExportSettings {
     /// What can be given, for when something given cannot be read.
     static let usage = """
-        Records slides to movies or gifs and quits.
+        Exports slides to movies, gifs or a PDF and quits.
 
-          --slide <n>,<n>-<n>… | all The slides to export, numbered from 1:
-                                     each to a file of its own, a run such
-                                     as 2-4 to one, transitions and all
-          --format mov,gif           What each slide is written to (default mov)
+          --slide <n>,<n>-<n>…       The slides to export, numbered from 1
+                                     (default all). To movies and gifs, each
+                                     slide to a file of its own, and a run
+                                     such as 2-4 to one, transitions and all;
+                                     to a PDF, all of them
+          --format mov,gif,pdf       What they are written to (default mov)
+          --pdf-pages last|clicks    A PDF page a slide, every click played,
+                                     or a page a click (default last)
           --width <pixels>           How wide, in pixels (default 1920)
           --fps <n>                  Frames a second, at most (default 30)
           --lead <seconds>           Held before the first click (default 1)
@@ -71,7 +85,7 @@ extension ExportSettings {
           --output <folder>          Where they go (default the Desktop)
 
         Gifs are made with gifski (brew install gifski).
-        Without --slide the exporter opens and exports nothing.
+        Without --slide or --format the exporter opens and exports nothing.
         """
 
     /// Something given that cannot be read.
@@ -133,11 +147,8 @@ extension ExportSettings {
 
             switch flag {
             case "--slide":
+                asksToExport = true
                 let word = try value()
-                if word == "all" {
-                    allSlides = true
-                    continue
-                }
                 for part in word.split(separator: ",") {
                     let ends = part.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
                     guard
@@ -147,13 +158,20 @@ extension ExportSettings {
                         0 < first, first <= last
                     else {
                         throw ArgumentError(
-                            description: "--slide takes slide numbers from 1 or runs such as 2-4, or all, not \(part)"
+                            description: "--slide takes slide numbers from 1 or runs such as 2-4, not \(part)"
                         )
                     }
                     runs.append(first...last)
                 }
             case "--format":
+                asksToExport = true
                 formats = try list(Format.self)
+            case "--pdf-pages":
+                let word = try value()
+                guard let pages = PDFPages(rawValue: word) else {
+                    throw ArgumentError(description: "--pdf-pages takes last or clicks, not \(word)")
+                }
+                pdfPages = pages
             case "--width":
                 width = try positive(Int.self)
             case "--fps":
