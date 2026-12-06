@@ -11,7 +11,7 @@ struct ExporterView<D: Deck>: View {
 
     init(deck: D, launch: Launch) {
         self.launch = launch
-        let first = launch.settings.slides.first.map { $0 - 1 } ?? 0
+        let first = launch.settings.runs.first.map { $0.lowerBound - 1 } ?? 0
         _controller = State(initialValue: DeckController(deck: deck, slideNumber: first))
     }
 

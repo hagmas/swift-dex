@@ -3,12 +3,16 @@ import Foundation
 /// What to export and how: which slides, how long to dwell on each click, and
 /// what the movies are like.
 struct ExportSettings: Sendable, Equatable {
-    /// The slides to export, numbered from 1 as the overview numbers them.
+    /// The runs of slides to export, each to a file of its own, numbered from
+    /// 1 as the overview numbers them.
     ///
-    /// Empty when nothing was asked for.
-    var slides: [Int] = []
+    /// A run of one slide is a slide on its own; a longer run plays from the
+    /// first slide to the last, through the transitions between them. Empty
+    /// when nothing was asked for.
+    var runs: [ClosedRange<Int>] = []
 
-    /// Whether every slide is to be exported, whatever ``slides`` says.
+    /// Whether every slide is to be exported, each on its own, whatever
+    /// ``runs`` says.
     var allSlides = false
 
     /// How wide the movies are, in pixels.
@@ -36,7 +40,7 @@ struct ExportSettings: Sendable, Equatable {
 
     /// Whether anything was asked to be exported.
     var asksToExport: Bool {
-        allSlides || !slides.isEmpty
+        allSlides || !runs.isEmpty
     }
 }
 
@@ -55,7 +59,9 @@ extension ExportSettings {
     static let usage = """
         Records slides to movies or gifs and quits.
 
-          --slide <n>[,<n>…] | all   The slides to export, numbered from 1
+          --slide <n>,<n>-<n>… | all The slides to export, numbered from 1:
+                                     each to a file of its own, a run such
+                                     as 2-4 to one, transitions and all
           --format mov,gif           What each slide is written to (default mov)
           --width <pixels>           How wide, in pixels (default 1920)
           --fps <n>                  Frames a second, at most (default 30)
@@ -133,10 +139,18 @@ extension ExportSettings {
                     continue
                 }
                 for part in word.split(separator: ",") {
-                    guard let number = Int(part), number > 0 else {
-                        throw ArgumentError(description: "--slide takes slide numbers from 1, or all, not \(word)")
+                    let ends = part.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
+                    guard
+                        (1...2).contains(ends.count),
+                        let first = ends.first ?? nil,
+                        let last = ends.last ?? nil,
+                        0 < first, first <= last
+                    else {
+                        throw ArgumentError(
+                            description: "--slide takes slide numbers from 1 or runs such as 2-4, or all, not \(part)"
+                        )
                     }
-                    slides.append(number)
+                    runs.append(first...last)
                 }
             case "--format":
                 formats = try list(Format.self)

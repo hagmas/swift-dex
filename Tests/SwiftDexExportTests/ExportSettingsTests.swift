@@ -15,8 +15,18 @@ final class ExportSettingsTests: XCTestCase {
 
     func testSlidesAreReadFromCommasAndRepeats() throws {
         let settings = try settings("--slide", "3,5", "--slide", "9")
-        XCTAssertEqual(settings.slides, [3, 5, 9])
+        XCTAssertEqual(settings.runs, [3...3, 5...5, 9...9])
         XCTAssertTrue(settings.asksToExport)
+    }
+
+    func testRunsOfSlides() throws {
+        XCTAssertEqual(try settings("--slide", "2-4,7").runs, [2...4, 7...7])
+        XCTAssertEqual(try settings("--slide", "3-3").runs, [3...3])
+        XCTAssertThrowsError(try settings("--slide", "4-2"))
+        XCTAssertThrowsError(try settings("--slide", "0-2"))
+        XCTAssertThrowsError(try settings("--slide", "2-"))
+        XCTAssertThrowsError(try settings("--slide", "-2"))
+        XCTAssertThrowsError(try settings("--slide", "1-2-3"))
     }
 
     func testAllSlides() throws {
@@ -49,7 +59,7 @@ final class ExportSettingsTests: XCTestCase {
     /// Xcode passes arguments of its own to an app it runs.
     func testUnknownArgumentsArePassedOver() throws {
         let settings = try settings("-NSDocumentRevisionsDebugMode", "YES", "--slide", "2")
-        XCTAssertEqual(settings.slides, [2])
+        XCTAssertEqual(settings.runs, [2...2])
     }
 
     func testWhatCannotBeReadIsRefused() {
