@@ -19,3 +19,13 @@ lint:
 .PHONY: lab
 lab:
 	swift run --package-path Examples/LoomLab LoomLab $(ARGS)
+
+# The example deck's slides exported: `make export ARGS="--slide 3"` records
+# slide 3 (numbered from 1) to a movie on the Desktop and quits. `--help` says
+# what else can be given.
+EXPORTER_BUILD = .build/exporter
+.PHONY: export
+export:
+	xcodebuild build -quiet -project Examples/SwiftDexExample.xcodeproj -scheme SwiftDexExampleExporter \
+		-configuration Release -destination platform=macOS -derivedDataPath $(EXPORTER_BUILD)
+	$(EXPORTER_BUILD)/Build/Products/Release/SwiftDexExampleExporter.app/Contents/MacOS/SwiftDexExampleExporter $(ARGS)

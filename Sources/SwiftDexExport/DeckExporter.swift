@@ -1,0 +1,78 @@
+import SwiftDex
+import SwiftUI
+
+/// A window that plays a deck's slides by themselves and writes each to a
+/// movie: for a README or a page to show what a slide does.
+///
+/// A deck is part of the app that presents it, so exporting it takes an app
+/// of its own built from the same deck:
+///
+/// ```swift
+/// import SwiftDexExport
+///
+/// @main
+/// struct Exporter: App {
+///     var body: some Scene {
+///         DeckExporter(deck: MyDeck())
+///     }
+/// }
+/// ```
+///
+/// Launched with arguments, it exports what they say and quits, which makes it
+/// something a script can run:
+///
+/// ```
+/// Exporter --slide 3,5 --width 1280 --output Movies
+/// ```
+///
+/// A slide is recorded from where it starts, one click after another until its
+/// last is played out; the transition into it is not. The window shows the
+/// slide as the movie will have it, and it is the window that is recorded, so
+/// it has to stay on screen while it records. Run with `--help` for the
+/// arguments there are.
+public struct DeckExporter<D: Deck>: Scene {
+    let deck: D
+
+    /// An exporter for `deck`, set by the arguments the app was launched with.
+    public init(deck: D) {
+        self.deck = deck
+    }
+
+    /// The exporter's one window.
+    public var body: some Scene {
+        Window(String("\(D.self) Export"), id: "exporter") {
+            ExporterView(deck: deck, launch: Launch(arguments: CommandLine.arguments))
+        }
+        .windowResizability(.contentSize)
+    }
+}
+
+/// What the app was launched to do.
+enum Launch {
+    /// To export, with these settings, and quit.
+    case export(ExportSettings)
+    /// To open, with these settings to start from.
+    case open(ExportSettings)
+
+    init(arguments: [String]) {
+        if arguments.contains("--help") {
+            print(ExportSettings.usage)
+            exit(0)
+        }
+        do {
+            let settings = try ExportSettings(arguments: arguments)
+            self = settings.asksToExport ? .export(settings) : .open(settings)
+        }
+        catch {
+            print("\(error)\n\n\(ExportSettings.usage)")
+            exit(1)
+        }
+    }
+
+    var settings: ExportSettings {
+        switch self {
+        case .export(let settings), .open(let settings):
+            settings
+        }
+    }
+}

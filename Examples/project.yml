@@ -23,3 +23,26 @@ targets:
     sources:
         - SwiftDexExample
 
+  # The same deck again, as an app that exports it.
+  SwiftDexExampleExporter:
+    type: application
+    platform: macOS
+    deploymentTarget: '26.0'
+    settings:
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: 6.0
+    dependencies:
+      - package: SwiftDex
+        product: SwiftDex
+      - package: SwiftDex
+        product: Loom
+      - package: SwiftDex
+        product: SwiftDexExport
+    sources:
+        - path: SwiftDexExample
+          excludes:
+            - SwiftDexExampleApp.swift
+        - SwiftDexExampleExporter
