@@ -4,12 +4,13 @@ import Foundation
 /// click, and what the files are like.
 struct ExportSettings: Sendable, Equatable {
     /// The runs of slides to export, numbered from 1 as the overview numbers
-    /// them; every slide, each on its own, when empty.
+    /// them.
     ///
     /// Each run is recorded to a movie or a gif of its own: a run of one
     /// slide is a slide on its own, a longer run plays from the first slide
-    /// to the last, through the transitions between them. A PDF holds every
-    /// slide of every run.
+    /// to the last, through the transitions between them. Movies and gifs
+    /// need them given. A PDF holds every slide of every run, and every slide
+    /// of the deck when there are none.
     var runs: [ClosedRange<Int>] = []
 
     /// How wide the movies are, in pixels.
@@ -29,8 +30,9 @@ struct ExportSettings: Sendable, Equatable {
     /// How long the last click is given before the movie ends.
     var tail: Duration = .seconds(1.5)
 
-    /// What the slides are written to.
-    var formats: [Format] = [.mov]
+    /// What the slides are written to: one format at a time, as each has
+    /// settings of its own.
+    var format: Format = .mov
 
     /// What each page of a PDF shows.
     var pdfPages: PDFPages = .last
@@ -38,7 +40,7 @@ struct ExportSettings: Sendable, Equatable {
     /// Where the movies are written.
     var folder = URL.desktopDirectory
 
-    /// Whether anything was asked to be exported: whether slides or formats
+    /// Whether anything was asked to be exported: whether slides or a format
     /// were given.
     var asksToExport = false
 }
@@ -69,12 +71,13 @@ extension ExportSettings {
     static let usage = """
         Exports slides to movies, gifs or a PDF and quits.
 
-          --slide <n>,<n>-<n>…       The slides to export, numbered from 1
-                                     (default all). To movies and gifs, each
-                                     slide to a file of its own, and a run
-                                     such as 2-4 to one, transitions and all;
-                                     to a PDF, all of them
-          --format mov,gif,pdf       What they are written to (default mov)
+          --format mov|gif|pdf       What they are written to (default mov)
+          --slide <n>,<n>-<n>…       The slides to export, numbered from 1.
+                                     To movies and gifs, each slide to a file
+                                     of its own, and a run such as 2-4 to
+                                     one, transitions and all: needed for
+                                     them. To a PDF, all of them in one
+                                     (default every slide)
           --pdf-pages last|clicks    A PDF page a slide, every click played,
                                      or a page a click (default last)
           --width <pixels>           How wide, in pixels (default 1920)
@@ -125,24 +128,14 @@ extension ExportSettings {
                 return .seconds(number)
             }
 
-            /// The word after the flag, as a list of names separated by
-            /// commas, each once.
-            func list<T: RawRepresentable<String> & CaseIterable & Equatable>(_: T.Type) throws -> [T] {
+            /// The word after the flag, as one of the names `T` has.
+            func choice<T: RawRepresentable<String> & CaseIterable>(_: T.Type) throws -> T {
                 let word = try value()
-                var items: [T] = []
-                for part in word.split(separator: ",") {
-                    guard let item = T(rawValue: String(part)) else {
-                        let names = T.allCases.map(\.rawValue).joined(separator: ", ")
-                        throw ArgumentError(description: "\(flag) takes \(names), not \(part)")
-                    }
-                    if !items.contains(item) {
-                        items.append(item)
-                    }
+                guard let item = T(rawValue: word) else {
+                    let names = T.allCases.map(\.rawValue).joined(separator: ", ")
+                    throw ArgumentError(description: "\(flag) takes one of \(names), not \(word)")
                 }
-                guard !items.isEmpty else {
-                    throw ArgumentError(description: "\(flag) needs a value")
-                }
-                return items
+                return item
             }
 
             switch flag {
@@ -165,13 +158,9 @@ extension ExportSettings {
                 }
             case "--format":
                 asksToExport = true
-                formats = try list(Format.self)
+                format = try choice(Format.self)
             case "--pdf-pages":
-                let word = try value()
-                guard let pages = PDFPages(rawValue: word) else {
-                    throw ArgumentError(description: "--pdf-pages takes last or clicks, not \(word)")
-                }
-                pdfPages = pages
+                pdfPages = try choice(PDFPages.self)
             case "--width":
                 width = try positive(Int.self)
             case "--fps":
@@ -187,6 +176,11 @@ extension ExportSettings {
             default:
                 continue
             }
+        }
+        // Every slide of a deck, each to a movie of its own, is seldom what
+        // is wanted and takes a while: movies and gifs are of slides chosen.
+        if asksToExport && format != .pdf && runs.isEmpty {
+            throw ArgumentError(description: "--format \(format.rawValue) needs --slide: the slides to record")
         }
     }
 }

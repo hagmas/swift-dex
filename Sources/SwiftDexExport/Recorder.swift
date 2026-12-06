@@ -24,13 +24,13 @@ struct Recorder<D: Deck> {
     /// Records every slide asked for, saying what was written; whether all of
     /// them were.
     func run() async -> Bool {
-        let records = settings.formats.contains(.mov) || settings.formats.contains(.gif)
+        let records = settings.format != .pdf
         if records && !WindowCapture.isAvailable {
             print("This macOS offers no way to capture a window, so nothing can be recorded")
             return false
         }
         // Before anything is recorded, rather than after each slide.
-        if settings.formats.contains(.gif) && Gifski.executable == nil {
+        if settings.format == .gif && Gifski.executable == nil {
             print("Gifs are made with gifski, which is not installed: \(Gifski.installation)")
             return false
         }
@@ -71,7 +71,7 @@ struct Recorder<D: Deck> {
                 }
             }
         }
-        if settings.formats.contains(.pdf) {
+        else {
             // Every slide of every run, each once, in the order given.
             var slides: [Int] = []
             for slide in runs.joined() where !slides.contains(slide) {
@@ -122,14 +122,14 @@ struct Recorder<D: Deck> {
         let size = Self.movieSize(width: settings.width)
         let name = "\(D.self) \(Self.name(of: run))"
         let movie =
-            settings.formats.contains(.mov)
+            settings.format == .mov
             ? try MovieWriter(
                 url: settings.folder.appending(path: "\(name).mov"),
                 width: size.width,
                 height: size.height,
                 fps: settings.fps
             ) : nil
-        let frames = settings.formats.contains(.gif) ? try FrameFolder() : nil
+        let frames = settings.format == .gif ? try FrameFolder() : nil
         defer { frames?.remove() }
 
         let capture = Self.capture(
