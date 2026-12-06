@@ -25,6 +25,14 @@ final class ExportSettingsTests: XCTestCase {
         XCTAssertTrue(settings.asksToExport)
     }
 
+    func testFormats() throws {
+        XCTAssertEqual(try settings().formats, [.mov])
+        XCTAssertEqual(try settings("--format", "gif").formats, [.gif])
+        XCTAssertEqual(try settings("--format", "gif,mov,gif").formats, [.gif, .mov])
+        XCTAssertThrowsError(try settings("--format", "pdf"))
+        XCTAssertThrowsError(try settings("--format", ","))
+    }
+
     func testEverythingElse() throws {
         let settings = try ExportSettings(
             arguments: "Exporter --width 1280 --fps 24 --lead 0 --interval 2 --tail 0.5 --output Movies"

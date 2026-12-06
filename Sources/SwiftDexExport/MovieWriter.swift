@@ -5,7 +5,8 @@ import CoreVideo
 ///
 /// Frames are captured as often as the window can be, which is never quite
 /// evenly; each is written at the moment it was taken, so the movie keeps the
-/// pace of the slide however unevenly it was caught. Used from one task only.
+/// pace of the slide however unevenly it was caught. Used from one task at a
+/// time only.
 final class MovieWriter {
     let url: URL
     let width: Int

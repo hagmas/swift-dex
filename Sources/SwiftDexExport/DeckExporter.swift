@@ -2,7 +2,7 @@ import SwiftDex
 import SwiftUI
 
 /// A window that plays a deck's slides by themselves and writes each to a
-/// movie: for a README or a page to show what a slide does.
+/// movie or a gif: for a README or a page to show what a slide does.
 ///
 /// A deck is part of the app that presents it, so exporting it takes an app
 /// of its own built from the same deck:
@@ -22,14 +22,14 @@ import SwiftUI
 /// something a script can run:
 ///
 /// ```
-/// Exporter --slide 3,5 --width 1280 --output Movies
+/// Exporter --slide 3,5 --format gif --width 960 --output Movies
 /// ```
 ///
 /// A slide is recorded from where it starts, one click after another until its
 /// last is played out; the transition into it is not. The window shows the
 /// slide as the movie will have it, and it is the window that is recorded, so
-/// it has to stay on screen while it records. Run with `--help` for the
-/// arguments there are.
+/// it has to stay on screen while it records. Gifs are made with gifski,
+/// installed outside the app. Run with `--help` for the arguments there are.
 public struct DeckExporter<D: Deck>: Scene {
     let deck: D
 

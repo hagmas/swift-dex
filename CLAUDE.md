@@ -31,7 +31,7 @@ SwiftDex is a Swift Package Manager library for creating presentations in SwiftU
 - `make lab ARGS="--snapshot <folder>"` - Draw every scenario (a gallery of figure kinds) into images in the folder and quit, to look through how figures read. Each image is cut to its figure, lines that reach past the nodes included, by `FigureRenderer`. Add a scenario as a file of its own in `Examples/LoomLab/Sources/LoomLab/Gallery/` (its figure, node IDs and styles together): a type conforming to `Scenario`, which is made with a step and a routing, and listed in `scenarios`. Each image draws a scenario's last step with its own routing
 
 ### Export
-- `make export ARGS="--slide 4"` - Build the example deck's exporter app (`Examples/SwiftDexExampleExporter`) and record slide 4, numbered from 1 as the overview numbers them, to a `.mov` on the Desktop, then quit. `--slide 4,9` or `--slide all` records several, one movie each; `--output <folder>`, `--width`, `--fps`, `--lead`, `--interval` and `--tail` say where and how, and `--help` lists them
+- `make export ARGS="--slide 4"` - Build the example deck's exporter app (`Examples/SwiftDexExampleExporter`) and record slide 4, numbered from 1 as the overview numbers them, to a `.mov` on the Desktop, then quit. `--slide 4,9` or `--slide all` records several, one movie each; `--format gif` or `--format mov,gif` writes gifs too, made with gifski (`brew install gifski`), whose colours hold up on photos and video where ffmpeg's single palette dulls them; `--output <folder>`, `--width`, `--fps`, `--lead`, `--interval` and `--tail` say where and how, and `--help` lists them
 - A slide is recorded from where it starts, one click after another, until its last click has played out; the transition into it is not. The exporter captures its own window, which needs no screen-recording permission, so the window must stay on screen while it records
 
 ### Development Dependencies
@@ -96,7 +96,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 - `Tests/LoomTests/` - Loom's test suite
 - `Examples/SwiftDexExample/` - Example presentation demonstrating features
 - `Examples/LoomLab/` - Loom's workbench (see Loom Lab above)
-- `Sources/SwiftDexExport/` - Export: `DeckExporter`, a window that plays a deck's slides by themselves and writes them to movies. It depends on SwiftDex; SwiftDex knows nothing about it
+- `Sources/SwiftDexExport/` - Export: `DeckExporter`, a window that plays a deck's slides by themselves and writes them to movies and gifs. It depends on SwiftDex; SwiftDex knows nothing about it
 - `Examples/SwiftDexExampleExporter/` - The example deck again, as an app that exports it (see Export above)
 
 ## Platform Requirements
