@@ -22,11 +22,14 @@ import SwiftUI
 /// something a script can run:
 ///
 /// ```
-/// Exporter --slide 3,5 --format gif --width 960 --output Movies
+/// Exporter --slide 3,5-7 --format gif --width 960 --output Movies
 /// ```
 ///
-/// A slide is recorded from where it starts, one click after another until its
-/// last is played out; the transition into it is not. The window shows the
+/// Each slide given is recorded to a file of its own, and each run such as
+/// `5-7` to one file. A slide is recorded from where it starts, one click
+/// after another until its last is played out; the transition into it is not.
+/// A run goes on from each slide to the next, transition and all, until the
+/// last slide's last click is played out. The window shows the
 /// slide as the movie will have it, and it is the window that is recorded, so
 /// it has to stay on screen while it records. Gifs are made with gifski,
 /// installed outside the app. Run with `--help` for the arguments there are.

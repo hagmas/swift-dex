@@ -33,8 +33,8 @@ struct Recorder<D: Deck> {
             print("Gifs are made with gifski, which is not installed: \(Gifski.installation)")
             return false
         }
-        let slides = settings.allSlides ? Array(1...controller.slideCount) : settings.slides
-        if let missing = slides.first(where: { $0 > controller.slideCount }) {
+        let runs = settings.allSlides ? (1...controller.slideCount).map { $0...$0 } : settings.runs
+        if let missing = runs.map(\.upperBound).first(where: { $0 > controller.slideCount }) {
             print("There is no slide \(missing): the deck has \(controller.slideCount)")
             return false
         }
@@ -57,24 +57,34 @@ struct Recorder<D: Deck> {
         // Long enough for the window to be up and drawn.
         try? await Task.sleep(for: .seconds(1))
 
-        for slide in slides {
+        for run in runs {
             do {
-                for output in try await record(slide: slide) {
+                for output in try await record(run) {
                     print(output)
                 }
             }
             catch {
-                print("Could not record slide \(slide): \(error)")
+                print("Could not record \(Self.name(of: run)): \(error)")
                 return false
             }
         }
         return true
     }
 
-    /// Records the slide numbered `slide` from 1, from where it starts to its
-    /// last click played out, to every format asked for.
-    private func record(slide: Int) async throws -> [Output] {
-        go(to: slide - 1)
+    /// What a run of slides is called, in what is said and in its files'
+    /// names.
+    static func name(of run: ClosedRange<Int>) -> String {
+        run.count == 1 ? "slide \(run.lowerBound)" : "slides \(run.lowerBound)-\(run.upperBound)"
+    }
+
+    /// Records the slides in `run`, numbered from 1, from where the first
+    /// starts to the last click of the last played out, to every format asked
+    /// for.
+    ///
+    /// Each slide is played through to its last click, then left for the next
+    /// with the transition between them.
+    private func record(_ run: ClosedRange<Int>) async throws -> [Output] {
+        go(to: run.lowerBound - 1)
         // Long enough for the slide to be drawn before it is recorded.
         try await Task.sleep(for: .seconds(0.5))
 
@@ -82,7 +92,7 @@ struct Recorder<D: Deck> {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "The window is gone"])
         }
         let size = Self.movieSize(width: settings.width)
-        let name = "\(D.self) slide \(slide)"
+        let name = "\(D.self) \(Self.name(of: run))"
         let movie =
             settings.formats.contains(.mov)
             ? try MovieWriter(
@@ -101,16 +111,20 @@ struct Recorder<D: Deck> {
             every: .seconds(1) / settings.fps
         )
 
-        try await Task.sleep(for: settings.lead)
-        if controller.currentClick < controller.totalClicks {
-            while controller.currentClick < controller.totalClicks {
-                controller.forward()
-                let isLast = controller.currentClick == controller.totalClicks
-                try await Task.sleep(for: isLast ? settings.tail : settings.interval)
-            }
+        // Played out once the run's last slide is at its last click.
+        let last = run.upperBound - 1
+        var isPlayedOut: Bool {
+            controller.slideNumber == last && controller.currentClick == controller.totalClicks
         }
-        else {
+        try await Task.sleep(for: settings.lead)
+        if isPlayedOut {
             try await Task.sleep(for: settings.tail)
+        }
+        while !isPlayedOut {
+            // A click, or the transition to the next slide once there are
+            // none left.
+            controller.forward()
+            try await Task.sleep(for: isPlayedOut ? settings.tail : settings.interval)
         }
 
         capture.cancel()
