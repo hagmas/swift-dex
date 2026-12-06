@@ -7,16 +7,15 @@ import SwiftUI
 /// presentation between multiple views (or windows), or use the convenience
 /// initializer to let the view create a private controller.
 public struct DeckView<T: Deck>: View {
-    var deck: T
-
     // A view's init runs on every parent body evaluation, so a privately owned
     // controller must live in @State to survive; an external one is held as a
-    // plain reference.
-    private let externalController: DeckController?
-    @State private var ownedController: DeckController?
+    // plain reference. Each initializer sets exactly one of the two.
+    private let externalController: DeckController<T>?
+    @State private var ownedController: DeckController<T>?
 
-    var controller: DeckController {
-        externalController ?? ownedController ?? DeckController(deck: deck)
+    var controller: DeckController<T> {
+        // swift-format-ignore: NeverForceUnwrap
+        externalController ?? ownedController!
     }
 
     /// Initializes a `DeckView` with the specified deck.
@@ -25,7 +24,6 @@ public struct DeckView<T: Deck>: View {
     /// - Parameter deck: The deck to be displayed in this view.
     @MainActor
     public init(deck: T) {
-        self.deck = deck
         self.externalController = nil
         self._ownedController = State(initialValue: DeckController(deck: deck))
     }
@@ -35,12 +33,8 @@ public struct DeckView<T: Deck>: View {
     /// Multiple views observing the same controller stay in sync: advancing the
     /// presentation in one advances all of them.
     ///
-    /// - Parameters:
-    ///   - deck: The deck to be displayed in this view. Must be the deck the
-    ///     controller was created with.
-    ///   - controller: The presentation state to observe and drive.
-    public init(deck: T, controller: DeckController) {
-        self.deck = deck
+    /// - Parameter controller: The presentation state to observe and drive.
+    public init(controller: DeckController<T>) {
         self.externalController = controller
         self._ownedController = State(initialValue: nil)
     }

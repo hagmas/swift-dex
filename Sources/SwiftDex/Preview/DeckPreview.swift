@@ -4,8 +4,7 @@ import SwiftUI
 ///
 /// Use it with the `#Preview` macro.
 public struct DeckPreview<T: Deck>: View {
-    private let deck: T
-    @State private var controller: DeckController
+    @State private var controller: DeckController<T>
 
     /// Initializes a `DeckPreview` view for a given deck.
     ///
@@ -15,7 +14,6 @@ public struct DeckPreview<T: Deck>: View {
     ///
     /// - Parameter deck: The deck of type `T` whose slides are to be previewed.
     public init(deck: T) {
-        self.deck = deck
         self._controller = State(initialValue: DeckController(deck: deck))
     }
 
@@ -31,7 +29,7 @@ public struct DeckPreview<T: Deck>: View {
                 listRow(index: $0)
             }
         } detail: {
-            DeckView(deck: deck, controller: controller)
+            DeckView(controller: controller)
         }
     }
 }

@@ -8,11 +8,11 @@ import SwiftUI
 /// it: the live slide's rectangle is interpolated from the full surface to its
 /// cell, and the grid exists only while the number is above zero. Nothing is
 /// measured, nothing is cross-faded, and a closed overview costs one comparison.
-struct OverviewStage<Presentation: View>: View {
+struct OverviewStage<D: Deck, Presentation: View>: View {
     @Environment(\.slideSize) private var slideSize
     @Environment(\.colorStyle) private var colorStyle
 
-    let controller: DeckController
+    let controller: DeckController<D>
     @ViewBuilder let presentation: () -> Presentation
 
     /// How far the grid is scrolled, in slide units.

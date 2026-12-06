@@ -4,21 +4,19 @@ import SwiftUI
 
 /// The exporter's window: the slide, drawn as big as the movie will be.
 struct ExporterView<D: Deck>: View {
-    let deck: D
     let launch: Launch
 
-    @State private var controller: DeckController
+    @State private var controller: DeckController<D>
     @State private var slide: NSView?
 
     init(deck: D, launch: Launch) {
-        self.deck = deck
         self.launch = launch
         let first = launch.settings.slides.first.map { $0 - 1 } ?? 0
         _controller = State(initialValue: DeckController(deck: deck, slideNumber: first))
     }
 
     var body: some View {
-        DeckView(deck: deck, controller: controller)
+        DeckView(controller: controller)
             .frame(width: points.width, height: points.height)
             .background(ViewReader(view: $slide))
             // Room around the slide for the window's rounded corners, which
@@ -29,7 +27,7 @@ struct ExporterView<D: Deck>: View {
                     return
                 }
                 NSApp.activate()
-                let recorder = Recorder(deck: deck, controller: controller, slide: slide, settings: settings)
+                let recorder = Recorder(controller: controller, slide: slide, settings: settings)
                 let succeeded = await recorder.run()
                 exit(succeeded ? 0 : 1)
             }

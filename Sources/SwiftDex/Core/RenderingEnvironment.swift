@@ -24,7 +24,7 @@ public extension EnvironmentValues {
     /// `DeckView`:
     ///
     /// ```swift
-    /// DeckView(deck: deck, controller: controller)
+    /// DeckView(controller: controller)
     ///     .environment(\.isMirror, true)
     /// ```
     var isMirror: Bool {

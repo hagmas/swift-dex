@@ -7,8 +7,8 @@ import XCTest
 final class SlideSnapshotTests: XCTestCase {
     /// The colour at the middle of the slide `controller` is on, as a snapshot
     /// draws it.
-    private func middle(of controller: DeckController) throws -> (red: Double, green: Double, blue: Double) {
-        let renderer = ImageRenderer(content: SlideSnapshot(deck: SquareDeck(), controller: controller))
+    private func middle(of controller: DeckController<SquareDeck>) throws -> (red: Double, green: Double, blue: Double) {
+        let renderer = ImageRenderer(content: SlideSnapshot(controller: controller))
         renderer.scale = 1
         let image = try XCTUnwrap(renderer.cgImage)
         XCTAssertEqual(image.width, 200)
