@@ -29,6 +29,11 @@ struct Recorder<D: Deck> {
             print("This macOS offers no way to capture a window, so nothing can be recorded")
             return false
         }
+        // Before anything is recorded, rather than after each slide.
+        if settings.formats.contains(.gif) && Gifski.executable == nil {
+            print("Gifs are made with gifski, which is not installed: \(Gifski.installation)")
+            return false
+        }
         let slides = settings.allSlides ? Array(1...controller.slideCount) : settings.slides
         if let missing = slides.first(where: { $0 > controller.slideCount }) {
             print("There is no slide \(missing): the deck has \(controller.slideCount)")
@@ -55,8 +60,9 @@ struct Recorder<D: Deck> {
 
         for slide in slides {
             do {
-                let movie = try await record(slide: slide)
-                print(movie)
+                for output in try await record(slide: slide) {
+                    print(output)
+                }
             }
             catch {
                 print("Could not record slide \(slide): \(error)")
@@ -67,21 +73,32 @@ struct Recorder<D: Deck> {
     }
 
     /// Records the slide numbered `slide` from 1, from where it starts to its
-    /// last click played out.
-    private func record(slide: Int) async throws -> Movie {
+    /// last click played out, to every format asked for.
+    private func record(slide: Int) async throws -> [Output] {
         go(to: slide - 1)
         // Long enough for the slide to be drawn before it is recorded.
         try await Task.sleep(for: .seconds(0.5))
 
-        let size = Self.movieSize(width: settings.width)
-        let url = settings.folder.appending(path: "\(D.self) slide \(slide).mov")
         guard let window = self.slide.window else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "The window is gone"])
         }
+        let size = Self.movieSize(width: settings.width)
+        let name = "\(D.self) slide \(slide)"
+        let movie =
+            settings.formats.contains(.mov)
+            ? try MovieWriter(
+                url: settings.folder.appending(path: "\(name).mov"),
+                width: size.width,
+                height: size.height,
+                fps: settings.fps
+            ) : nil
+        let frames = settings.formats.contains(.gif) ? try FrameFolder() : nil
+        defer { frames?.remove() }
+
         let capture = Self.capture(
             window: window,
             slide: self.slide.convert(self.slide.bounds, to: nil),
-            into: try MovieWriter(url: url, width: size.width, height: size.height, fps: settings.fps),
+            into: ([movie, frames] as [(any FrameSink)?]).compactMap { $0 },
             every: .seconds(1) / settings.fps
         )
 
@@ -98,7 +115,21 @@ struct Recorder<D: Deck> {
         }
 
         capture.cancel()
-        return try await capture.value
+        let taken = try await capture.value
+
+        var outputs: [Output] = []
+        if let movie {
+            outputs.append(Output(url: movie.url, frames: movie.frames, taken: taken))
+        }
+        if let frames {
+            let sequence = frames.frames(atFPS: settings.fps)
+            let url = settings.folder.appending(path: "\(name).gif")
+            let clock = ContinuousClock()
+            let start = clock.now
+            try await Gifski.makeGif(from: sequence, fps: settings.fps, to: url)
+            outputs.append(Output(url: url, frames: sequence.count, taken: taken, making: clock.now - start))
+        }
+        return outputs
     }
 
     /// Goes to the start of the slide at `index`, even the one it is on.
@@ -113,8 +144,8 @@ struct Recorder<D: Deck> {
         }
     }
 
-    /// Captures the part of `window` that `slide` covers, writing it to
-    /// `writer` until cancelled.
+    /// Captures the part of `window` that `slide` covers, handing each frame
+    /// to `sinks` until cancelled.
     ///
     /// `slide` is in the coordinates of the window, measured from its
     /// bottom-left corner as AppKit measures.
@@ -127,9 +158,9 @@ struct Recorder<D: Deck> {
     private static func capture(
         window: NSWindow,
         slide: CGRect,
-        into writer: sending MovieWriter,
+        into sinks: [any FrameSink],
         every interval: Duration
-    ) -> Task<Movie, any Error> {
+    ) -> Task<Capture, any Error> {
         let number = window.windowNumber
         let width = window.frame.width
         // Measured from the top of the window instead of the bottom.
@@ -144,10 +175,15 @@ struct Recorder<D: Deck> {
             let clock = ContinuousClock()
             let start = clock.now
             var next = start
+            var captured = 0
             var missed = 0
             while !Task.isCancelled {
                 if let image = WindowCapture.image(ofWindow: number, width: width, in: slide) {
-                    writer.append(image, at: clock.now - start)
+                    let time = clock.now - start
+                    for sink in sinks {
+                        sink.append(image, at: time)
+                    }
+                    captured += 1
                 }
                 else {
                     missed += 1
@@ -166,29 +202,51 @@ struct Recorder<D: Deck> {
                 }
             }
             let duration = clock.now - start
-            try await writer.finish(at: duration)
-            if writer.frames == 0 {
+            for sink in sinks {
+                try await sink.finish(at: duration)
+            }
+            if captured == 0 {
                 throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "No frame could be captured"])
             }
-            return Movie(url: writer.url, frames: writer.frames, duration: duration, missed: missed)
+            return Capture(frames: captured, duration: duration, missed: missed)
         }
     }
 }
 
-/// A movie written, and how it went.
-struct Movie: CustomStringConvertible, Sendable {
-    let url: URL
+/// How capturing a slide went.
+struct Capture: Sendable {
+    /// Frames captured.
     let frames: Int
     let duration: Duration
     /// Captures the window gave nothing for.
     let missed: Int
+}
+
+/// A file written, and how it went.
+struct Output: CustomStringConvertible {
+    let url: URL
+    /// Frames written to it.
+    let frames: Int
+    let taken: Capture
+    /// How long it took to make, for a file made after capturing.
+    var making: Duration?
 
     var description: String {
-        let seconds = duration / .seconds(1)
-        let rate = Double(frames) / seconds
-        var line = "\(url.path) — \(frames) frames in \(String(format: "%.1f", seconds)) s, \(String(format: "%.1f", rate)) fps"
-        if missed > 0 {
-            line += ", \(missed) captures failed"
+        let seconds = taken.duration / .seconds(1)
+        let rate = Double(taken.frames) / seconds
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map {
+            ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
+        }
+        var line = "\(url.path) — \(frames) frames, \(String(format: "%.1f", seconds)) s"
+        line += ", captured at \(String(format: "%.1f", rate)) fps"
+        if let size {
+            line += ", \(size)"
+        }
+        if let making {
+            line += ", made in \(String(format: "%.1f", making / .seconds(1))) s"
+        }
+        if taken.missed > 0 {
+            line += ", \(taken.missed) captures failed"
         }
         return line
     }

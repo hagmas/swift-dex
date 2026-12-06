@@ -28,6 +28,9 @@ struct ExportSettings: Sendable, Equatable {
     /// How long the last click is given before the movie ends.
     var tail: Duration = .seconds(1.5)
 
+    /// What each slide is written to.
+    var formats: [Format] = [.mov]
+
     /// Where the movies are written.
     var folder = URL.desktopDirectory
 
@@ -38,18 +41,30 @@ struct ExportSettings: Sendable, Equatable {
 }
 
 extension ExportSettings {
+    /// What a slide can be written to.
+    enum Format: String, CaseIterable, Sendable {
+        /// A movie, written in the app.
+        case mov
+        /// A gif, made from frames by gifski, installed outside the app.
+        case gif
+    }
+}
+
+extension ExportSettings {
     /// What can be given, for when something given cannot be read.
     static let usage = """
-        Records slides to movies and quits.
+        Records slides to movies or gifs and quits.
 
           --slide <n>[,<n>…] | all   The slides to export, numbered from 1
-          --width <pixels>           How wide the movies are (default 1920)
+          --format mov,gif           What each slide is written to (default mov)
+          --width <pixels>           How wide, in pixels (default 1920)
           --fps <n>                  Frames a second, at most (default 30)
           --lead <seconds>           Held before the first click (default 1)
           --interval <seconds>       Given to each click (default 1.5)
           --tail <seconds>           Held after the last click (default 1.5)
-          --output <folder>          Where the movies go (default the Desktop)
+          --output <folder>          Where they go (default the Desktop)
 
+        Gifs are made with gifski (brew install gifski).
         Without --slide the exporter opens and exports nothing.
         """
 
@@ -90,6 +105,26 @@ extension ExportSettings {
                 return .seconds(number)
             }
 
+            /// The word after the flag, as a list of names separated by
+            /// commas, each once.
+            func list<T: RawRepresentable<String> & CaseIterable & Equatable>(_: T.Type) throws -> [T] {
+                let word = try value()
+                var items: [T] = []
+                for part in word.split(separator: ",") {
+                    guard let item = T(rawValue: String(part)) else {
+                        let names = T.allCases.map(\.rawValue).joined(separator: ", ")
+                        throw ArgumentError(description: "\(flag) takes \(names), not \(part)")
+                    }
+                    if !items.contains(item) {
+                        items.append(item)
+                    }
+                }
+                guard !items.isEmpty else {
+                    throw ArgumentError(description: "\(flag) needs a value")
+                }
+                return items
+            }
+
             switch flag {
             case "--slide":
                 let word = try value()
@@ -103,6 +138,8 @@ extension ExportSettings {
                     }
                     slides.append(number)
                 }
+            case "--format":
+                formats = try list(Format.self)
             case "--width":
                 width = try positive(Int.self)
             case "--fps":
