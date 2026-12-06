@@ -1,8 +1,9 @@
 import SwiftDex
 import SwiftUI
 
-/// A window that plays a deck's slides by themselves and writes each to a
-/// movie or a gif: for a README or a page to show what a slide does.
+/// A window that plays a deck's slides by themselves and writes them to movies
+/// or gifs, for a README or a page to show what a slide does, or draws them to
+/// a PDF to hand out.
 ///
 /// A deck is part of the app that presents it, so exporting it takes an app
 /// of its own built from the same deck:
@@ -23,16 +24,24 @@ import SwiftUI
 ///
 /// ```
 /// Exporter --slide 3,5-7 --format gif --width 960 --output Movies
+/// Exporter --format pdf
 /// ```
 ///
-/// Each slide given is recorded to a file of its own, and each run such as
+/// Without `--slide`, every slide is exported.
+///
+/// To movies and gifs, each slide given is recorded to a file of its own, and each run such as
 /// `5-7` to one file. A slide is recorded from where it starts, one click
 /// after another until its last is played out; the transition into it is not.
 /// A run goes on from each slide to the next, transition and all, until the
 /// last slide's last click is played out. The window shows the
 /// slide as the movie will have it, and it is the window that is recorded, so
 /// it has to stay on screen while it records. Gifs are made with gifski,
-/// installed outside the app. Run with `--help` for the arguments there are.
+/// installed outside the app.
+///
+/// A PDF holds every slide given, drawn rather than recorded, so its shapes
+/// and words stay sharp and can be selected: a page a slide with every click
+/// played, or with `--pdf-pages clicks` a page a click. Run with `--help` for
+/// the arguments there are.
 public struct DeckExporter<D: Deck>: Scene {
     let deck: D
 

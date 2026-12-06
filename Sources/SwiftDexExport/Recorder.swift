@@ -2,7 +2,7 @@ import AppKit
 import SwiftDex
 
 /// Plays slides one click after another in a window and records the window
-/// as they play.
+/// as they play, or draws them to a PDF.
 @MainActor
 struct Recorder<D: Deck> {
     let controller: DeckController<D>
@@ -24,7 +24,8 @@ struct Recorder<D: Deck> {
     /// Records every slide asked for, saying what was written; whether all of
     /// them were.
     func run() async -> Bool {
-        guard WindowCapture.isAvailable else {
+        let records = settings.formats.contains(.mov) || settings.formats.contains(.gif)
+        if records && !WindowCapture.isAvailable {
             print("This macOS offers no way to capture a window, so nothing can be recorded")
             return false
         }
@@ -33,7 +34,7 @@ struct Recorder<D: Deck> {
             print("Gifs are made with gifski, which is not installed: \(Gifski.installation)")
             return false
         }
-        let runs = settings.allSlides ? (1...controller.slideCount).map { $0...$0 } : settings.runs
+        let runs = settings.runs.isEmpty ? (1...controller.slideCount).map { $0...$0 } : settings.runs
         if let missing = runs.map(\.upperBound).first(where: { $0 > controller.slideCount }) {
             print("There is no slide \(missing): the deck has \(controller.slideCount)")
             return false
@@ -57,14 +58,33 @@ struct Recorder<D: Deck> {
         // Long enough for the window to be up and drawn.
         try? await Task.sleep(for: .seconds(1))
 
-        for run in runs {
-            do {
-                for output in try await record(run) {
-                    print(output)
+        if records {
+            for run in runs {
+                do {
+                    for output in try await record(run) {
+                        print(output)
+                    }
+                }
+                catch {
+                    print("Could not record \(Self.name(of: run)): \(error)")
+                    return false
                 }
             }
+        }
+        if settings.formats.contains(.pdf) {
+            // Every slide of every run, each once, in the order given.
+            var slides: [Int] = []
+            for slide in runs.joined() where !slides.contains(slide) {
+                slides.append(slide)
+            }
+            let name = settings.runs.isEmpty ? "\(D.self)" : "\(D.self) \(Self.name(of: settings.runs))"
+            let url = settings.folder.appending(path: "\(name).pdf")
+            do {
+                let pages = try await writePDF(of: slides, to: url)
+                print("\(url.path) — \(pages) pages\(Output.size(of: url).map { ", \($0)" } ?? "")")
+            }
             catch {
-                print("Could not record \(Self.name(of: run)): \(error)")
+                print("Could not write \(url.path): \(error)")
                 return false
             }
         }
@@ -74,7 +94,15 @@ struct Recorder<D: Deck> {
     /// What a run of slides is called, in what is said and in its files'
     /// names.
     static func name(of run: ClosedRange<Int>) -> String {
-        run.count == 1 ? "slide \(run.lowerBound)" : "slides \(run.lowerBound)-\(run.upperBound)"
+        name(of: [run])
+    }
+
+    /// What some runs of slides are called together: `slide 4`, `slides 2-4`
+    /// or `slides 2-4,7`.
+    static func name(of runs: [ClosedRange<Int>]) -> String {
+        let numbers = runs.map { $0.count == 1 ? "\($0.lowerBound)" : "\($0.lowerBound)-\($0.upperBound)" }
+        let isOne = runs.count == 1 && runs[0].count == 1
+        return "\(isOne ? "slide" : "slides") \(numbers.joined(separator: ","))"
     }
 
     /// Records the slides in `run`, numbered from 1, from where the first
@@ -146,7 +174,7 @@ struct Recorder<D: Deck> {
     }
 
     /// Goes to the start of the slide at `index`, even the one it is on.
-    private func go(to index: Int) {
+    func go(to index: Int) {
         if controller.slideNumber == index {
             while controller.currentClick > 0 {
                 controller.backward()
@@ -244,12 +272,17 @@ struct Output: CustomStringConvertible {
     /// How long it took to make, for a file made after capturing.
     var making: Duration?
 
+    /// How big the file at `url` is, as people write it.
+    static func size(of url: URL) -> String? {
+        (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map {
+            ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
+        }
+    }
+
     var description: String {
         let seconds = taken.duration / .seconds(1)
         let rate = Double(taken.frames) / seconds
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map {
-            ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
-        }
+        let size = Self.size(of: url)
         var line = "\(url.path) — \(frames) frames, \(String(format: "%.1f", seconds)) s"
         line += ", captured at \(String(format: "%.1f", rate)) fps"
         if let size {

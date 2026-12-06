@@ -35,8 +35,8 @@ let package = Package(
             dependencies: ["Loom"]
         ),
         // Export takes a deck out of the app that presents it: its slides
-        // played by themselves and written to movies, for a README or a page
-        // to show. It leans on SwiftDex, but SwiftDex knows nothing about it:
+        // played by themselves and written to movies and gifs, for a README
+        // or a page to show, or drawn to a PDF to hand out. It leans on SwiftDex, but SwiftDex knows nothing about it:
         // nothing of it reaches a talk.
         .target(
             name: "SwiftDexExport",
