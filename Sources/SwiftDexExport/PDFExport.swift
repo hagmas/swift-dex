@@ -21,6 +21,7 @@ extension Recorder {
         }
         var pages = 0
         for slide in slides {
+            report(.doing("Drawing slide \(slide)"))
             go(to: slide - 1)
             // Long enough for the slide to be drawn in the window, which is
             // when it registers how many clicks it takes.

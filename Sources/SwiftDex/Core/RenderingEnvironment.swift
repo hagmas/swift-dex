@@ -11,6 +11,24 @@ extension EnvironmentValues {
     }
 }
 
+private struct TakesKeysKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    /// Whether a `DeckView` answers keys: the arrows that step through the
+    /// talk, and those that open and close the overview.
+    ///
+    /// They are shortcuts of the window, which come before a text field's
+    /// own use of the keys, so a window that has text fields beside a deck
+    /// turns them off while one is typed in. Only for SwiftDexExport: a talk
+    /// always wants them.
+    package var takesKeys: Bool {
+        get { self[TakesKeysKey.self] }
+        set { self[TakesKeysKey.self] = newValue }
+    }
+}
+
 private struct IsMirrorKey: EnvironmentKey {
     static let defaultValue = false
 }

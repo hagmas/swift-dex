@@ -11,6 +11,7 @@ import SwiftUI
 struct OverviewStage<D: Deck, Presentation: View>: View {
     @Environment(\.slideSize) private var slideSize
     @Environment(\.colorStyle) private var colorStyle
+    @Environment(\.takesKeys) private var takesKeys
 
     let controller: DeckController<D>
     @ViewBuilder let presentation: () -> Presentation
@@ -34,7 +35,9 @@ struct OverviewStage<D: Deck, Presentation: View>: View {
             presentation: presentation()
         )
         .background {
-            keyboardControls
+            if takesKeys {
+                keyboardControls
+            }
         }
     }
 }

@@ -184,3 +184,77 @@ extension ExportSettings {
         }
     }
 }
+
+extension ExportSettings {
+    /// The arguments that ask for these settings, for an export to be run
+    /// again from a script: the format, the slides, and whatever is not as
+    /// it is by default and matters to the format.
+    var arguments: [String] {
+        let defaults = ExportSettings()
+        var arguments = ["--format", format.rawValue]
+        if !runs.isEmpty {
+            arguments += ["--slide", Self.slides(runs)]
+        }
+        switch format {
+        case .pdf:
+            if pdfPages != defaults.pdfPages {
+                arguments += ["--pdf-pages", pdfPages.rawValue]
+            }
+        case .mov, .gif:
+            if width != defaults.width {
+                arguments += ["--width", "\(width)"]
+            }
+            if fps != defaults.fps {
+                arguments += ["--fps", "\(fps)"]
+            }
+            for (flag, value, byDefault) in [
+                ("--lead", lead, defaults.lead),
+                ("--interval", interval, defaults.interval),
+                ("--tail", tail, defaults.tail),
+            ] where value != byDefault {
+                arguments += [flag, Self.seconds(value)]
+            }
+        }
+        if folder.standardizedFileURL != defaults.folder.standardizedFileURL {
+            arguments += ["--output", folder.path(percentEncoded: false)]
+        }
+        return arguments
+    }
+
+    /// ``arguments`` as they are typed in a shell, each quoted that needs to
+    /// be.
+    var commandLine: String {
+        arguments.map { argument in
+            let plain = argument.allSatisfy { $0.isLetter || $0.isNumber || "-_.,/:+=@%".contains($0) }
+            return plain ? argument : "'" + argument.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
+        }
+        .joined(separator: " ")
+    }
+
+    /// Slides as `--slide` takes them: `2-4,7`.
+    static func slides(_ runs: [ClosedRange<Int>]) -> String {
+        runs.map { $0.count == 1 ? "\($0.lowerBound)" : "\($0.lowerBound)-\($0.upperBound)" }
+            .joined(separator: ",")
+    }
+
+    /// Seconds as they are written: `1.5`, `2`.
+    private static func seconds(_ duration: Duration) -> String {
+        let seconds = duration / .seconds(1)
+        return seconds == seconds.rounded() ? "\(Int(seconds))" : "\(seconds)"
+    }
+
+    /// `slides` as runs in order: each slide a run of its own, or with
+    /// `joined`, slides in a row as one run.
+    static func runs(of slides: some Collection<Int>, joined: Bool) -> [ClosedRange<Int>] {
+        var runs: [ClosedRange<Int>] = []
+        for slide in Set(slides).sorted() {
+            if joined, let last = runs.last, last.upperBound + 1 == slide {
+                runs[runs.count - 1] = last.lowerBound...slide
+            }
+            else {
+                runs.append(slide...slide)
+            }
+        }
+        return runs
+    }
+}

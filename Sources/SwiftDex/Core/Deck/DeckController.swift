@@ -29,7 +29,7 @@ public final class DeckController<D: Deck> {
     public private(set) var slideNumber: Int = 0
 
     /// Cached slide thumbnails, generated once at init.
-    @ObservationIgnored private(set) var thumbnails: [Int: NSImage] = [:]
+    @ObservationIgnored package private(set) var thumbnails: [Int: NSImage] = [:]
 
     /// Slide-local shared state (`@SlideValue`), observed by every surface.
     ///

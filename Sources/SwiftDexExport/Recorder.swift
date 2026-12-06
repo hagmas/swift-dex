@@ -6,9 +6,12 @@ import SwiftDex
 @MainActor
 struct Recorder<D: Deck> {
     let controller: DeckController<D>
-    /// A view just where the slide is, in the window that shows it.
-    let slide: NSView
+    /// A view just where the slide is, in the window that shows it: needed
+    /// to record movies and gifs, and not to draw a PDF.
+    let slide: NSView?
     let settings: ExportSettings
+    /// Told what is being done, what was written, and what went wrong.
+    let report: @MainActor (ExportReport) -> Void
 
     /// The size of a movie `width` pixels wide, as tall as the deck's slides
     /// are for that width.
@@ -21,29 +24,29 @@ struct Recorder<D: Deck> {
         return (width, height)
     }
 
-    /// Records every slide asked for, saying what was written; whether all of
-    /// them were.
+    /// Records every slide asked for, reporting what was written; whether all
+    /// of them were.
     func run() async -> Bool {
         let records = settings.format != .pdf
         if records && !WindowCapture.isAvailable {
-            print("This macOS offers no way to capture a window, so nothing can be recorded")
+            report(.failed("This macOS offers no way to capture a window, so nothing can be recorded"))
             return false
         }
         // Before anything is recorded, rather than after each slide.
         if settings.format == .gif && Gifski.executable == nil {
-            print("Gifs are made with gifski, which is not installed: \(Gifski.installation)")
+            report(.failed("Gifs are made with gifski, which is not installed: \(Gifski.installation)"))
             return false
         }
         let runs = settings.runs.isEmpty ? (1...controller.slideCount).map { $0...$0 } : settings.runs
         if let missing = runs.map(\.upperBound).first(where: { $0 > controller.slideCount }) {
-            print("There is no slide \(missing): the deck has \(controller.slideCount)")
+            report(.failed("There is no slide \(missing): the deck has \(controller.slideCount)"))
             return false
         }
         do {
             try FileManager.default.createDirectory(at: settings.folder, withIntermediateDirectories: true)
         }
         catch {
-            print(error)
+            report(.failed("Could not make \(settings.folder.path): \(error.localizedDescription)"))
             return false
         }
 
@@ -59,14 +62,19 @@ struct Recorder<D: Deck> {
         try? await Task.sleep(for: .seconds(1))
 
         if records {
-            for run in runs {
+            for (number, run) in runs.enumerated() {
+                let counted = runs.count > 1 ? " (\(number + 1) of \(runs.count))" : ""
+                report(.doing("Recording \(Self.name(of: run))\(counted)"))
                 do {
-                    for output in try await record(run) {
-                        print(output)
-                    }
+                    let output = try await record(run)
+                    report(.wrote(output.url, details: output.details))
+                }
+                catch is CancellationError {
+                    report(.failed("Stopped recording \(Self.name(of: run))"))
+                    return false
                 }
                 catch {
-                    print("Could not record \(Self.name(of: run)): \(error)")
+                    report(.failed("Could not record \(Self.name(of: run)): \(error)"))
                     return false
                 }
             }
@@ -81,10 +89,14 @@ struct Recorder<D: Deck> {
             let url = settings.folder.appending(path: "\(name).pdf")
             do {
                 let pages = try await writePDF(of: slides, to: url)
-                print("\(url.path) — \(pages) pages\(Output.size(of: url).map { ", \($0)" } ?? "")")
+                report(.wrote(url, details: "\(pages) pages\(Output.size(of: url).map { ", \($0)" } ?? "")"))
+            }
+            catch is CancellationError {
+                report(.failed("Stopped drawing \(url.lastPathComponent)"))
+                return false
             }
             catch {
-                print("Could not write \(url.path): \(error)")
+                report(.failed("Could not write \(url.path): \(error)"))
                 return false
             }
         }
@@ -100,23 +112,22 @@ struct Recorder<D: Deck> {
     /// What some runs of slides are called together: `slide 4`, `slides 2-4`
     /// or `slides 2-4,7`.
     static func name(of runs: [ClosedRange<Int>]) -> String {
-        let numbers = runs.map { $0.count == 1 ? "\($0.lowerBound)" : "\($0.lowerBound)-\($0.upperBound)" }
         let isOne = runs.count == 1 && runs[0].count == 1
-        return "\(isOne ? "slide" : "slides") \(numbers.joined(separator: ","))"
+        return "\(isOne ? "slide" : "slides") \(ExportSettings.slides(runs))"
     }
 
     /// Records the slides in `run`, numbered from 1, from where the first
-    /// starts to the last click of the last played out, to every format asked
+    /// starts to the last click of the last played out, to the format asked
     /// for.
     ///
     /// Each slide is played through to its last click, then left for the next
     /// with the transition between them.
-    private func record(_ run: ClosedRange<Int>) async throws -> [Output] {
+    private func record(_ run: ClosedRange<Int>) async throws -> Output {
         go(to: run.lowerBound - 1)
         // Long enough for the slide to be drawn before it is recorded.
         try await Task.sleep(for: .seconds(0.5))
 
-        guard let window = self.slide.window else {
+        guard let slide, let window = slide.window else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "The window is gone"])
         }
         let size = Self.movieSize(width: settings.width)
@@ -134,7 +145,7 @@ struct Recorder<D: Deck> {
 
         let capture = Self.capture(
             window: window,
-            slide: self.slide.convert(self.slide.bounds, to: nil),
+            slide: slide.convert(slide.bounds, to: nil),
             into: ([movie, frames] as [(any FrameSink)?]).compactMap { $0 },
             every: .seconds(1) / settings.fps
         )
@@ -144,33 +155,41 @@ struct Recorder<D: Deck> {
         var isPlayedOut: Bool {
             controller.slideNumber == last && controller.currentClick == controller.totalClicks
         }
-        try await Task.sleep(for: settings.lead)
-        if isPlayedOut {
-            try await Task.sleep(for: settings.tail)
+        do {
+            try await Task.sleep(for: settings.lead)
+            if isPlayedOut {
+                try await Task.sleep(for: settings.tail)
+            }
+            while !isPlayedOut {
+                // A click, or the transition to the next slide once there are
+                // none left.
+                controller.forward()
+                try await Task.sleep(for: isPlayedOut ? settings.tail : settings.interval)
+            }
         }
-        while !isPlayedOut {
-            // A click, or the transition to the next slide once there are
-            // none left.
-            controller.forward()
-            try await Task.sleep(for: isPlayedOut ? settings.tail : settings.interval)
+        catch {
+            // Stopped: capturing, off the main actor, is not stopped with it.
+            capture.cancel()
+            _ = try? await capture.value
+            throw error
         }
 
         capture.cancel()
         let taken = try await capture.value
 
-        var outputs: [Output] = []
-        if let movie {
-            outputs.append(Output(url: movie.url, frames: movie.frames, taken: taken))
-        }
         if let frames {
             let sequence = frames.frames(atFPS: settings.fps)
             let url = settings.folder.appending(path: "\(name).gif")
+            report(.doing("Making \(url.lastPathComponent)"))
             let clock = ContinuousClock()
             let start = clock.now
             try await Gifski.makeGif(from: sequence, fps: settings.fps, to: url)
-            outputs.append(Output(url: url, frames: sequence.count, taken: taken, making: clock.now - start))
+            return Output(url: url, frames: sequence.count, taken: taken, making: clock.now - start)
         }
-        return outputs
+        guard let movie else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "Nothing was written"])
+        }
+        return Output(url: movie.url, frames: movie.frames, taken: taken)
     }
 
     /// Goes to the start of the slide at `index`, even the one it is on.
@@ -263,8 +282,31 @@ struct Capture: Sendable {
     let missed: Int
 }
 
+/// What a recorder has to say as it goes.
+enum ExportReport: Sendable {
+    /// What it is doing now.
+    case doing(String)
+    /// A file it wrote, and what it is like.
+    case wrote(URL, details: String)
+    /// What stopped it.
+    case failed(String)
+
+    /// The report as a line for the terminal, for what is worth saying
+    /// there: nothing while the work goes on.
+    var line: String? {
+        switch self {
+        case .doing:
+            nil
+        case .wrote(let url, let details):
+            "\(url.path) — \(details)"
+        case .failed(let message):
+            message
+        }
+    }
+}
+
 /// A file written, and how it went.
-struct Output: CustomStringConvertible {
+struct Output {
     let url: URL
     /// Frames written to it.
     let frames: Int
@@ -279,11 +321,12 @@ struct Output: CustomStringConvertible {
         }
     }
 
-    var description: String {
+    /// What the file is like and how it was taken.
+    var details: String {
         let seconds = taken.duration / .seconds(1)
         let rate = Double(taken.frames) / seconds
         let size = Self.size(of: url)
-        var line = "\(url.path) — \(frames) frames, \(String(format: "%.1f", seconds)) s"
+        var line = "\(frames) frames, \(String(format: "%.1f", seconds)) s"
         line += ", captured at \(String(format: "%.1f", rate)) fps"
         if let size {
             line += ", \(size)"
