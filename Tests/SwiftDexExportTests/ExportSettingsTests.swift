@@ -29,8 +29,8 @@ final class ExportSettingsTests: XCTestCase {
         XCTAssertThrowsError(try settings("--slide", "1-2-3"))
     }
 
-    /// A format alone exports every slide.
-    func testAFormatAloneAsksForEverySlide() throws {
+    /// A PDF alone is of every slide.
+    func testAPDFAloneAsksForEverySlide() throws {
         let settings = try settings("--format", "pdf")
         XCTAssertTrue(settings.asksToExport)
         XCTAssertEqual(settings.runs, [])
@@ -46,13 +46,23 @@ final class ExportSettingsTests: XCTestCase {
         XCTAssertThrowsError(try settings("--pdf-pages", "every"))
     }
 
-    func testFormats() throws {
-        XCTAssertEqual(try settings().formats, [.mov])
-        XCTAssertEqual(try settings("--format", "gif").formats, [.gif])
-        XCTAssertEqual(try settings("--format", "gif,mov,gif").formats, [.gif, .mov])
-        XCTAssertEqual(try settings("--format", "pdf,gif").formats, [.pdf, .gif])
+    func testOneFormatAtATime() throws {
+        XCTAssertEqual(try settings().format, .mov)
+        XCTAssertEqual(try settings("--format", "gif", "--slide", "2").format, .gif)
+        XCTAssertEqual(try settings("--format", "pdf").format, .pdf)
+        XCTAssertThrowsError(try settings("--format", "mov,gif", "--slide", "2"))
         XCTAssertThrowsError(try settings("--format", "png"))
-        XCTAssertThrowsError(try settings("--format", ","))
+    }
+
+    /// Movies and gifs are of slides chosen; a PDF is of every slide unless
+    /// some are given.
+    func testMoviesAndGifsNeedSlides() throws {
+        XCTAssertThrowsError(try settings("--format", "mov"))
+        XCTAssertThrowsError(try settings("--format", "gif"))
+        XCTAssertNoThrow(try settings("--format", "pdf"))
+        XCTAssertNoThrow(try settings("--format", "pdf", "--slide", "2-4"))
+        // Nothing asked: the exporter opens instead.
+        XCTAssertNoThrow(try settings("--width", "960"))
     }
 
     func testEverythingElse() throws {

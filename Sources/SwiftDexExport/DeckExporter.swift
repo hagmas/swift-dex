@@ -27,7 +27,8 @@ import SwiftUI
 /// Exporter --format pdf
 /// ```
 ///
-/// Without `--slide`, every slide is exported.
+/// One format is exported at a time. Movies and gifs need `--slide`; a PDF
+/// without it holds every slide.
 ///
 /// To movies and gifs, each slide given is recorded to a file of its own, and each run such as
 /// `5-7` to one file. A slide is recorded from where it starts, one click
