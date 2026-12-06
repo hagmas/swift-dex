@@ -14,14 +14,10 @@ import SwiftUI
 /// Only for SwiftDexExport, which needs a slide as it stands at a click and
 /// has no window to capture for a page of a PDF; nothing in a talk uses it.
 package struct SlideSnapshot<D: Deck>: View {
-    private let controller: DeckController
+    private let controller: DeckController<D>
 
     /// The slide `controller` is on, at its current click.
-    ///
-    /// - Parameters:
-    ///   - deck: The deck the controller was created with, for its style.
-    ///   - controller: The presentation to take the slide and click from.
-    package init(deck: D, controller: DeckController) {
+    package init(controller: DeckController<D>) {
         self.controller = controller
     }
 

@@ -96,7 +96,7 @@ final class OverviewScrollTests: XCTestCase {
 @MainActor
 private final class Harness {
     let geometry: OverviewGeometry
-    let controller: DeckController
+    let controller: DeckController<ScrollDeck>
 
     private let hostingView: NSHostingView<AnyView>
     private let window: NSWindow
@@ -192,7 +192,7 @@ private final class HarnessState: ObservableObject {
 /// Mirrors how `OverviewTransitionLayer` holds the grid: present only while
 /// the overview is open, so closing really does destroy the ScrollView.
 private struct HarnessRoot: View {
-    let controller: DeckController
+    let controller: DeckController<ScrollDeck>
     let geometry: OverviewGeometry
     @ObservedObject var state: HarnessState
 

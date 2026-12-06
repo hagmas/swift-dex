@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The single source of truth for a running presentation.
+/// The single source of truth for a running presentation of a `D` deck.
 ///
 /// A `DeckController` owns the current slide number and the click position within
 /// it, and exposes the operations that move through the deck. Create one instance
@@ -11,12 +11,15 @@ import SwiftUI
 /// @State private var controller = DeckController(deck: MyDeck())
 ///
 /// var body: some View {
-///     DeckView(deck: MyDeck(), controller: controller)
+///     DeckView(controller: controller)
 /// }
 /// ```
+///
+/// Its type says which deck it presents, so a view given one draws that deck
+/// in that deck's style, and cannot be handed another's.
 @Observable
 @MainActor
-public final class DeckController {
+public final class DeckController<D: Deck> {
     let flow: [(any Slide, SlideTransition)]
 
     var state = SlideState()
@@ -40,21 +43,21 @@ public final class DeckController {
     /// - Parameters:
     ///   - deck: The deck to present.
     ///   - slideNumber: The slide to start on. Defaults to the first slide.
-    public init<T: Deck>(deck: T, slideNumber: Int = 0) {
+    public init(deck: D, slideNumber: Int = 0) {
         self.flow = deck.flow.flatten()
         self.slideNumber = min(max(0, slideNumber), flow.count - 1)
         state = SlideState(actionContainer: flow[self.slideNumber].0.actionContainer)
 
-        let size = T.deckStyle.slideSize
+        let size = D.deckStyle.slideSize
         for (index, (slide, _)) in flow.enumerated() {
             let renderer = ImageRenderer(
                 content: ScaleEffectView(size: size) {
                     slide.createStaticView()
                         .background {
-                            Color(T.deckStyle.colorStyle.backgroundColor)
+                            Color(D.deckStyle.colorStyle.backgroundColor)
                         }
-                        .environment(\.fontStyle, T.deckStyle.fontStyle.self)
-                        .environment(\.colorStyle, T.deckStyle.colorStyle.self)
+                        .environment(\.fontStyle, D.deckStyle.fontStyle.self)
+                        .environment(\.colorStyle, D.deckStyle.colorStyle.self)
                         .environment(\.slideSize, size)
                         .environment(\.isStaticRendering, true)
                 }

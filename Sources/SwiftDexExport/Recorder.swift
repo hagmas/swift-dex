@@ -5,8 +5,7 @@ import SwiftDex
 /// as they play.
 @MainActor
 struct Recorder<D: Deck> {
-    let deck: D
-    let controller: DeckController
+    let controller: DeckController<D>
     /// A view just where the slide is, in the window that shows it.
     let slide: NSView
     let settings: ExportSettings

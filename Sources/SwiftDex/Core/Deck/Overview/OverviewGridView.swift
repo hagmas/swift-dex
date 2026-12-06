@@ -7,8 +7,8 @@ import SwiftUI
 /// without either of them measuring the other. Scrolling itself is left to
 /// `ScrollView`, which is what makes the rubber band, the momentum and the
 /// indicators the ones the platform draws everywhere else.
-struct OverviewGridView: View {
-    let controller: DeckController
+struct OverviewGridView<D: Deck>: View {
+    let controller: DeckController<D>
     let geometry: OverviewGeometry
 
     /// How far the grid is scrolled, published for the travelling slide.
