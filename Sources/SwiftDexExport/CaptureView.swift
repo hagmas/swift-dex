@@ -2,16 +2,29 @@ import AppKit
 import SwiftDex
 import SwiftUI
 
-/// The exporter's window: the slide, drawn as big as the movie will be.
-struct ExporterView<D: Deck>: View {
-    let launch: Launch
+/// The slide, drawn as big as the movie will be, recording itself with
+/// `settings` as soon as it is on screen.
+///
+/// It is the window that is recorded, so the window shows nothing else.
+struct CaptureView<D: Deck>: View {
+    let settings: ExportSettings
+    let report: @MainActor (ExportReport) -> Void
+    /// Called once recording is over, with whether everything was written.
+    let done: @MainActor (Bool) -> Void
 
     @State private var controller: DeckController<D>
     @State private var slide: NSView?
 
-    init(deck: D, launch: Launch) {
-        self.launch = launch
-        let first = launch.settings.runs.first.map { $0.lowerBound - 1 } ?? 0
+    init(
+        deck: D,
+        settings: ExportSettings,
+        report: @escaping @MainActor (ExportReport) -> Void,
+        done: @escaping @MainActor (Bool) -> Void
+    ) {
+        self.settings = settings
+        self.report = report
+        self.done = done
+        let first = settings.runs.first.map { $0.lowerBound - 1 } ?? 0
         _controller = State(initialValue: DeckController(deck: deck, slideNumber: first))
     }
 
@@ -23,13 +36,12 @@ struct ExporterView<D: Deck>: View {
             // would otherwise cut into the slide's.
             .padding(Self.margin)
             .task(id: slide?.window) {
-                guard let slide, slide.window != nil, case .export(let settings) = launch else {
+                guard let slide, slide.window != nil else {
                     return
                 }
                 NSApp.activate()
-                let recorder = Recorder(controller: controller, slide: slide, settings: settings)
-                let succeeded = await recorder.run()
-                exit(succeeded ? 0 : 1)
+                let recorder = Recorder(controller: controller, slide: slide, settings: settings, report: report)
+                done(await recorder.run())
             }
     }
 
@@ -39,7 +51,7 @@ struct ExporterView<D: Deck>: View {
 
     /// The movie's size, in pixels.
     private var pixels: (width: Int, height: Int) {
-        Recorder<D>.movieSize(width: launch.settings.width)
+        Recorder<D>.movieSize(width: settings.width)
     }
 
     /// The movie's size in the points of this screen, so that the window

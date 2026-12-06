@@ -7,6 +7,7 @@ struct TapHandlerView<Content: View>: View {
     /// arrow keys have to be switched off rather than shadowed — otherwise
     /// browsing the grid would quietly advance the talk.
     let isEnabled: Bool
+    @Environment(\.takesKeys) private var takesKeys
     @ViewBuilder let content: () -> Content
     let onLeftTap: () -> Void
     let onRightTap: () -> Void
@@ -35,7 +36,7 @@ struct TapHandlerView<Content: View>: View {
                         }
                         .keyboardShortcut(.rightArrow, modifiers: [])
                     }
-                    .disabled(!isEnabled)
+                    .disabled(!isEnabled || !takesKeys)
                 }
         }
     }

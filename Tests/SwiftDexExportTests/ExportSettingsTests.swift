@@ -91,4 +91,44 @@ final class ExportSettingsTests: XCTestCase {
         XCTAssertThrowsError(try settings("--lead", "soon"))
         XCTAssertThrowsError(try settings("--fps"))
     }
+
+    /// The arguments shown in the window ask for the same settings again.
+    func testArgumentsReadBackAsTheSameSettings() throws {
+        var movie = ExportSettings()
+        movie.format = .gif
+        movie.runs = [2...4, 7...7]
+        movie.width = 960
+        movie.interval = .seconds(2.5)
+        movie.tail = .zero
+        movie.folder = URL(filePath: "/tmp/Some Movies", directoryHint: .isDirectory)
+        movie.asksToExport = true
+        XCTAssertEqual(try ExportSettings(arguments: ["Exporter"] + movie.arguments), movie)
+
+        var pdf = ExportSettings()
+        pdf.format = .pdf
+        pdf.pdfPages = .clicks
+        pdf.asksToExport = true
+        XCTAssertEqual(try ExportSettings(arguments: ["Exporter"] + pdf.arguments), pdf)
+    }
+
+    /// Only what is not as it is by default, and only what the format uses.
+    func testArgumentsSayOnlyWhatMatters() {
+        var settings = ExportSettings()
+        settings.format = .gif
+        settings.runs = [2...4, 7...7]
+        settings.width = 960
+        settings.pdfPages = .clicks
+        XCTAssertEqual(settings.commandLine, "--format gif --slide 2-4,7 --width 960")
+
+        settings.format = .pdf
+        settings.runs = []
+        settings.folder = URL(filePath: "/tmp/it's here", directoryHint: .isDirectory)
+        XCTAssertEqual(settings.commandLine, #"--format pdf --pdf-pages clicks --output '/tmp/it'\''s here/'"#)
+    }
+
+    func testSlidesChosenGoInRuns() {
+        XCTAssertEqual(ExportSettings.runs(of: [7, 2, 3, 4], joined: true), [2...4, 7...7])
+        XCTAssertEqual(ExportSettings.runs(of: [7, 2, 3, 4], joined: false), [2...2, 3...3, 4...4, 7...7])
+        XCTAssertEqual(ExportSettings.runs(of: [], joined: true), [])
+    }
 }

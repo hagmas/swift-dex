@@ -19,8 +19,10 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// Launched with arguments, it exports what they say and quits, which makes it
-/// something a script can run:
+/// Launched without arguments, it opens a window to choose the slides from,
+/// look through them click by click, and export them; the window shows the
+/// arguments that would export the same. Launched with arguments, it exports
+/// what they say and quits, which makes it something a script can run:
 ///
 /// ```
 /// Exporter --slide 3,5-7 --format gif --width 960 --output Movies
@@ -34,9 +36,9 @@ import SwiftUI
 /// `5-7` to one file. A slide is recorded from where it starts, one click
 /// after another until its last is played out; the transition into it is not.
 /// A run goes on from each slide to the next, transition and all, until the
-/// last slide's last click is played out. The window shows the
-/// slide as the movie will have it, and it is the window that is recorded, so
-/// it has to stay on screen while it records. Gifs are made with gifski,
+/// last slide's last click is played out. A window shows the slide as the
+/// movie will have it, and it is the window that is recorded, so it has to
+/// stay on screen while it records. Gifs are made with gifski,
 /// installed outside the app.
 ///
 /// A PDF holds every slide given, drawn rather than recorded, so its shapes
@@ -44,19 +46,42 @@ import SwiftUI
 /// played, or with `--pdf-pages clicks` a page a click. Run with `--help` for
 /// the arguments there are.
 public struct DeckExporter<D: Deck>: Scene {
-    let deck: D
+    private let launch: Launch
+    @State private var model: ExportModel<D>
 
     /// An exporter for `deck`, set by the arguments the app was launched with.
     public init(deck: D) {
-        self.deck = deck
+        let launch = Launch(arguments: CommandLine.arguments)
+        self.launch = launch
+        _model = State(initialValue: ExportModel(deck: deck, settings: launch.settings))
     }
 
-    /// The exporter's one window.
+    /// The exporter's window, and the window movies and gifs are recorded in.
     public var body: some Scene {
         Window(String("\(D.self) Export"), id: "exporter") {
-            ExporterView(deck: deck, launch: Launch(arguments: CommandLine.arguments))
+            switch launch {
+            case .export(let settings):
+                CaptureView(deck: model.deck, settings: settings) { report in
+                    if let line = report.line {
+                        print(line)
+                    }
+                } done: { succeeded in
+                    exit(succeeded ? 0 : 1)
+                }
+            case .open:
+                ExportPanel(model: model)
+            }
         }
         .windowResizability(.contentSize)
+
+        Window(String("Recording"), id: Self.recordingID) {
+            RecordingWindow(model: model)
+        }
+        .windowResizability(.contentSize)
+    }
+
+    static var recordingID: String {
+        "recording"
     }
 }
 
