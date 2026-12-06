@@ -2,8 +2,8 @@ import AppKit
 import SwiftDex
 import SwiftUI
 
-/// The recorder's window: the slide, drawn as big as the movie will be.
-struct RecorderView<D: Deck>: View {
+/// The exporter's window: the slide, drawn as big as the movie will be.
+struct ExporterView<D: Deck>: View {
     let deck: D
     let launch: Launch
 
@@ -25,7 +25,7 @@ struct RecorderView<D: Deck>: View {
             // would otherwise cut into the slide's.
             .padding(Self.margin)
             .task(id: slide?.window) {
-                guard let slide, slide.window != nil, case .record(let settings) = launch else {
+                guard let slide, slide.window != nil, case .export(let settings) = launch else {
                     return
                 }
                 NSApp.activate()

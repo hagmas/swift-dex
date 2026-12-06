@@ -9,7 +9,7 @@ struct Recorder<D: Deck> {
     let controller: DeckController
     /// A view just where the slide is, in the window that shows it.
     let slide: NSView
-    let settings: RecordingSettings
+    let settings: ExportSettings
 
     /// The size of a movie `width` pixels wide, as tall as the deck's slides
     /// are for that width.

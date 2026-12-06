@@ -11,7 +11,7 @@ let package = Package(
     products: [
         .library(name: "SwiftDex", targets: ["SwiftDex"]),
         .library(name: "Loom", targets: ["Loom"]),
-        .library(name: "SwiftDexRecorder", targets: ["SwiftDexRecorder"]),
+        .library(name: "SwiftDexExport", targets: ["SwiftDexExport"]),
     ],
     targets: [
         .target(
@@ -34,16 +34,17 @@ let package = Package(
             name: "LoomTests",
             dependencies: ["Loom"]
         ),
-        // The recorder plays a deck's slides by themselves and writes them to
-        // movies, for a README or a page to show. It leans on SwiftDex, but
-        // SwiftDex knows nothing about it: nothing of it reaches a talk.
+        // Export takes a deck out of the app that presents it: its slides
+        // played by themselves and written to movies, for a README or a page
+        // to show. It leans on SwiftDex, but SwiftDex knows nothing about it:
+        // nothing of it reaches a talk.
         .target(
-            name: "SwiftDexRecorder",
+            name: "SwiftDexExport",
             dependencies: ["SwiftDex"]
         ),
         .testTarget(
-            name: "SwiftDexRecorderTests",
-            dependencies: ["SwiftDexRecorder"]
+            name: "SwiftDexExportTests",
+            dependencies: ["SwiftDexExport"]
         ),
     ],
     swiftLanguageModes: [.v6]

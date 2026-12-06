@@ -1,33 +1,33 @@
 import XCTest
 
-@testable import SwiftDexRecorder
+@testable import SwiftDexExport
 
-final class RecordingSettingsTests: XCTestCase {
-    private func settings(_ arguments: String...) throws -> RecordingSettings {
-        try RecordingSettings(arguments: ["Recorder"] + arguments)
+final class ExportSettingsTests: XCTestCase {
+    private func settings(_ arguments: String...) throws -> ExportSettings {
+        try ExportSettings(arguments: ["Exporter"] + arguments)
     }
 
     func testNothingGivenRecordsNothing() throws {
         let settings = try settings()
-        XCTAssertFalse(settings.asksToRecord)
-        XCTAssertEqual(settings, RecordingSettings())
+        XCTAssertFalse(settings.asksToExport)
+        XCTAssertEqual(settings, ExportSettings())
     }
 
     func testSlidesAreReadFromCommasAndRepeats() throws {
         let settings = try settings("--slide", "3,5", "--slide", "9")
         XCTAssertEqual(settings.slides, [3, 5, 9])
-        XCTAssertTrue(settings.asksToRecord)
+        XCTAssertTrue(settings.asksToExport)
     }
 
     func testAllSlides() throws {
         let settings = try settings("--slide", "all")
         XCTAssertTrue(settings.allSlides)
-        XCTAssertTrue(settings.asksToRecord)
+        XCTAssertTrue(settings.asksToExport)
     }
 
     func testEverythingElse() throws {
-        let settings = try RecordingSettings(
-            arguments: "Recorder --width 1280 --fps 24 --lead 0 --interval 2 --tail 0.5 --output Movies"
+        let settings = try ExportSettings(
+            arguments: "Exporter --width 1280 --fps 24 --lead 0 --interval 2 --tail 0.5 --output Movies"
                 .split(separator: " ").map(String.init)
         )
         XCTAssertEqual(settings.width, 1280)

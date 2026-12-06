@@ -30,9 +30,9 @@ SwiftDex is a Swift Package Manager library for creating presentations in SwiftU
 - In the running lab, scroll to move the figure, pinch or ⌘+ / ⌘− to zoom, and ⌘0 or Actual Size to go back to the usual size in the middle. At the usual size the figure is drawn as its numbers say; zooming magnifies it with `scaleEffect`, so words zoomed in on are soft
 - `make lab ARGS="--snapshot <folder>"` - Draw every scenario (a gallery of figure kinds) into images in the folder and quit, to look through how figures read. Each image is cut to its figure, lines that reach past the nodes included, by `FigureRenderer`. Add a scenario as a file of its own in `Examples/LoomLab/Sources/LoomLab/Gallery/` (its figure, node IDs and styles together): a type conforming to `Scenario`, which is made with a step and a routing, and listed in `scenarios`. Each image draws a scenario's last step with its own routing
 
-### Recorder
-- `make record ARGS="--slide 4"` - Build the example deck's recorder app (`Examples/SwiftDexExampleRecorder`) and record slide 4, numbered from 1 as the overview numbers them, to a `.mov` on the Desktop, then quit. `--slide 4,9` or `--slide all` records several, one movie each; `--output <folder>`, `--width`, `--fps`, `--lead`, `--interval` and `--tail` say where and how, and `--help` lists them
-- A slide is recorded from where it starts, one click after another, until its last click has played out; the transition into it is not. The recorder captures its own window, which needs no screen-recording permission, so the window must stay on screen while it records
+### Export
+- `make export ARGS="--slide 4"` - Build the example deck's exporter app (`Examples/SwiftDexExampleExporter`) and record slide 4, numbered from 1 as the overview numbers them, to a `.mov` on the Desktop, then quit. `--slide 4,9` or `--slide all` records several, one movie each; `--output <folder>`, `--width`, `--fps`, `--lead`, `--interval` and `--tail` say where and how, and `--help` lists them
+- A slide is recorded from where it starts, one click after another, until its last click has played out; the transition into it is not. The exporter captures its own window, which needs no screen-recording permission, so the window must stay on screen while it records
 
 ### Development Dependencies
 Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only included when `SWIFT_DEX_DEVELOPMENT` environment variable is set.
@@ -96,8 +96,8 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 - `Tests/LoomTests/` - Loom's test suite
 - `Examples/SwiftDexExample/` - Example presentation demonstrating features
 - `Examples/LoomLab/` - Loom's workbench (see Loom Lab above)
-- `Sources/SwiftDexRecorder/` - The recorder: `DeckRecorder`, a window that plays a deck's slides by themselves and writes them to movies. It depends on SwiftDex; SwiftDex knows nothing about it
-- `Examples/SwiftDexExampleRecorder/` - The example deck again, as an app that records it (see Recorder above)
+- `Sources/SwiftDexExport/` - Export: `DeckExporter`, a window that plays a deck's slides by themselves and writes them to movies. It depends on SwiftDex; SwiftDex knows nothing about it
+- `Examples/SwiftDexExampleExporter/` - The example deck again, as an app that exports it (see Export above)
 
 ## Platform Requirements
 - macOS 14.0+

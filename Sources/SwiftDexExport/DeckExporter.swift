@@ -4,25 +4,25 @@ import SwiftUI
 /// A window that plays a deck's slides by themselves and writes each to a
 /// movie: for a README or a page to show what a slide does.
 ///
-/// A deck is part of the app that presents it, so recording it takes an app
+/// A deck is part of the app that presents it, so exporting it takes an app
 /// of its own built from the same deck:
 ///
 /// ```swift
-/// import SwiftDexRecorder
+/// import SwiftDexExport
 ///
 /// @main
-/// struct Recorder: App {
+/// struct Exporter: App {
 ///     var body: some Scene {
-///         DeckRecorder(deck: MyDeck())
+///         DeckExporter(deck: MyDeck())
 ///     }
 /// }
 /// ```
 ///
-/// Launched with arguments, it records what they say and quits, which makes it
+/// Launched with arguments, it exports what they say and quits, which makes it
 /// something a script can run:
 ///
 /// ```
-/// Recorder --slide 3,5 --width 1280 --output Movies
+/// Exporter --slide 3,5 --width 1280 --output Movies
 /// ```
 ///
 /// A slide is recorded from where it starts, one click after another until its
@@ -30,18 +30,18 @@ import SwiftUI
 /// slide as the movie will have it, and it is the window that is recorded, so
 /// it has to stay on screen while it records. Run with `--help` for the
 /// arguments there are.
-public struct DeckRecorder<D: Deck>: Scene {
+public struct DeckExporter<D: Deck>: Scene {
     let deck: D
 
-    /// A recorder for `deck`, set by the arguments the app was launched with.
+    /// An exporter for `deck`, set by the arguments the app was launched with.
     public init(deck: D) {
         self.deck = deck
     }
 
-    /// The recorder's one window.
+    /// The exporter's one window.
     public var body: some Scene {
-        Window(String("\(D.self) Recorder"), id: "recorder") {
-            RecorderView(deck: deck, launch: Launch(arguments: CommandLine.arguments))
+        Window(String("\(D.self) Export"), id: "exporter") {
+            ExporterView(deck: deck, launch: Launch(arguments: CommandLine.arguments))
         }
         .windowResizability(.contentSize)
     }
@@ -49,29 +49,29 @@ public struct DeckRecorder<D: Deck>: Scene {
 
 /// What the app was launched to do.
 enum Launch {
-    /// To record, with these settings, and quit.
-    case record(RecordingSettings)
+    /// To export, with these settings, and quit.
+    case export(ExportSettings)
     /// To open, with these settings to start from.
-    case open(RecordingSettings)
+    case open(ExportSettings)
 
     init(arguments: [String]) {
         if arguments.contains("--help") {
-            print(RecordingSettings.usage)
+            print(ExportSettings.usage)
             exit(0)
         }
         do {
-            let settings = try RecordingSettings(arguments: arguments)
-            self = settings.asksToRecord ? .record(settings) : .open(settings)
+            let settings = try ExportSettings(arguments: arguments)
+            self = settings.asksToExport ? .export(settings) : .open(settings)
         }
         catch {
-            print("\(error)\n\n\(RecordingSettings.usage)")
+            print("\(error)\n\n\(ExportSettings.usage)")
             exit(1)
         }
     }
 
-    var settings: RecordingSettings {
+    var settings: ExportSettings {
         switch self {
-        case .record(let settings), .open(let settings):
+        case .export(let settings), .open(let settings):
             settings
         }
     }

@@ -12,7 +12,7 @@ import AppKit
 /// The call that does it, `CGWindowListCreateImage`, is deprecated in favour
 /// of ScreenCaptureKit — which does want that permission — and Swift no longer
 /// offers it, so it is looked up by name. A later macOS may take it away; the
-/// recorder then says so rather than crashing.
+/// exporter then says so rather than crashing.
 ///
 /// Nothing here touches the window itself, only its number, so it can be
 /// called off the main actor while the window goes on animating.

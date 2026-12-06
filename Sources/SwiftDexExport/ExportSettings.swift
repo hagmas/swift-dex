@@ -1,14 +1,14 @@
 import Foundation
 
-/// What to record and how: which slides, how long to dwell on each click, and
+/// What to export and how: which slides, how long to dwell on each click, and
 /// what the movies are like.
-struct RecordingSettings: Sendable, Equatable {
-    /// The slides to record, numbered from 1 as the overview numbers them.
+struct ExportSettings: Sendable, Equatable {
+    /// The slides to export, numbered from 1 as the overview numbers them.
     ///
     /// Empty when nothing was asked for.
     var slides: [Int] = []
 
-    /// Whether every slide is to be recorded, whatever ``slides`` says.
+    /// Whether every slide is to be exported, whatever ``slides`` says.
     var allSlides = false
 
     /// How wide the movies are, in pixels.
@@ -31,18 +31,18 @@ struct RecordingSettings: Sendable, Equatable {
     /// Where the movies are written.
     var folder = URL.desktopDirectory
 
-    /// Whether anything was asked to be recorded.
-    var asksToRecord: Bool {
+    /// Whether anything was asked to be exported.
+    var asksToExport: Bool {
         allSlides || !slides.isEmpty
     }
 }
 
-extension RecordingSettings {
+extension ExportSettings {
     /// What can be given, for when something given cannot be read.
     static let usage = """
         Records slides to movies and quits.
 
-          --slide <n>[,<n>…] | all   The slides to record, numbered from 1
+          --slide <n>[,<n>…] | all   The slides to export, numbered from 1
           --width <pixels>           How wide the movies are (default 1920)
           --fps <n>                  Frames a second, at most (default 30)
           --lead <seconds>           Held before the first click (default 1)
@@ -50,7 +50,7 @@ extension RecordingSettings {
           --tail <seconds>           Held after the last click (default 1.5)
           --output <folder>          Where the movies go (default the Desktop)
 
-        Without --slide the recorder opens and records nothing.
+        Without --slide the exporter opens and exports nothing.
         """
 
     /// Something given that cannot be read.
@@ -61,7 +61,7 @@ extension RecordingSettings {
     /// The settings `arguments` give, the rest left as they are by default.
     ///
     /// The first argument is taken to be the program, as in
-    /// `CommandLine.arguments`. Arguments the recorder does not know are
+    /// `CommandLine.arguments`. Arguments the exporter does not know are
     /// passed over, for those an app or Xcode adds of its own.
     init(arguments: [String]) throws {
         var rest = arguments.dropFirst()
