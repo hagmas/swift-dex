@@ -3,90 +3,113 @@ import SwiftUI
 /// A view that displays code with syntax highlighting.
 ///
 /// This view takes in raw code as a string and applies syntax highlighting based on the specified `XcodeTheme`.
-/// It supports displaying the code in a scrollable view.
+/// The code is drawn at `maxFontSize`, one line per line with no wrapping. When it does not fit the space it is given,
+/// it shrinks as a whole until it does, so a long listing stays whole; it never grows past `maxFontSize`.
 ///
-/// If a line in the provided code exceeds the width of the view, it will not wrap to a new line; instead, it will be truncated due to the use of `.fixedSize()`.
-/// To display the entire content, consider using the `fitWidthToParent` or `isScrollViewEnabled` options.
-/// Note that if either of these options is set to `true`, the view will expand to fill the maximum available space within the parent view.
-/// If set to `false`, the view will size itself according to the content.
+/// The view takes the size of the code as drawn, not the space it is offered: give it a frame to make it larger,
+/// and a background behind that frame to fill it with the theme's colour.
 public struct Code: View {
     private let theme: XcodeTheme
     private let lineGroup: LineGroup
-    private var viewModel: CodeViewModel
+    private let maxFontSize: CGFloat
+    private let isScrollViewEnabled: Bool
+
+    /// The size of the code at `maxFontSize`, measured once it has been laid out.
+    @State private var naturalSize: CGSize?
 
     /// Initializes a `Code` view with the specified theme and code string.
     ///
     /// - Parameters:
     ///   - theme: The `XcodeTheme` to be used for syntax highlighting. Defaults to `BasicTheme` if not specified.
-    ///   - fitWidthToParent: A Boolean indicating whether the content should scale to fit the parent view's width. When `true`, the view expands as much as possible in the parent view; otherwise, it sizes according to the content.
-    ///   - isScrollViewEnabled: A Boolean indicating if the content is placed on a `ScrollView`.
+    ///   - maxFontSize: The size the code is drawn at when it fits; it shrinks below this when it does not.
+    ///     Defaults to 36. The padding around the code follows it.
+    ///   - isScrollViewEnabled: A Boolean indicating if the content is placed on a `ScrollView`. The view then fills
+    ///     the space it is offered, and the code shrinks to its width only and scrolls vertically.
     ///   - code: The raw code string to be displayed and highlighted.
     public init(
         theme: XcodeTheme = BasicTheme(),
-        fitWidthToParent: Bool = false,
+        maxFontSize: CGFloat = 36,
         isScrollViewEnabled: Bool = false,
         code: String
     ) {
         self.theme = theme
         self.lineGroup = CodeTokenizer(language: .swift).lineGroup(for: code)
-        viewModel = CodeViewModel(
-            fitWidthToParent: fitWidthToParent,
-            isScrollViewEnabled: isScrollViewEnabled
-        )
+        self.maxFontSize = maxFontSize
+        self.isScrollViewEnabled = isScrollViewEnabled
     }
 
     /// The content of the view.
     @ViewBuilder
     public var body: some View {
-        if viewModel.isScrollViewEnabled {
-            ScrollView(viewModel.scrollViewAxes) {
-                idealSizedContent
-            }
+        if isScrollViewEnabled {
+            scrolling
         }
         else {
-            idealSizedContent
+            shrinking
         }
     }
 }
 
 private extension Code {
+    /// The code at `maxFontSize`, reporting its size. `scaleEffect` applied after this does not change it.
+    var lines: some View {
+        LineGroupView(theme: theme, lineGroup: lineGroup)
+            .font(.system(size: maxFontSize, weight: .regular, design: .monospaced))
+            .padding(maxFontSize * 2 / 3)
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self, of: \.size) { size in
+                naturalSize = size
+            }
+    }
+
     @ViewBuilder
-    var idealSizedContent: some View {
-        if let idealSize = viewModel.idealSize {
-            content
-                .frame(width: idealSize.width, height: idealSize.height)
+    var shrinking: some View {
+        if let naturalSize, naturalSize.width > 0, naturalSize.height > 0 {
+            GeometryReader { proxy in
+                lines
+                    .scaleEffect(scale(fitting: proxy.size, natural: naturalSize))
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+            }
+            .frame(
+                idealWidth: naturalSize.width,
+                maxWidth: naturalSize.width,
+                idealHeight: naturalSize.height,
+                maxHeight: naturalSize.height
+            )
+            .aspectRatio(naturalSize, contentMode: .fit)
+            .background(theme.background)
+            .clipped()
         }
         else {
-            content
+            // The first layout, before the code has been measured.
+            lines
+                .background(theme.background)
         }
     }
 
-    private var content: some View {
+    var scrolling: some View {
         GeometryReader { proxy in
-            Color.clear
-                .overlay {
-                    LineGroupView(theme: theme, lineGroup: lineGroup)
-                        .font(.system(size: 36, weight: .regular, design: .monospaced))
-                        .padding(24)
-                        .background(
-                            theme.background
-                        )
-                        .scaleEffect(CGSize(width: viewModel.ratio, height: viewModel.ratio), anchor: .center)
-                        .background(
-                            GeometryReader { proxy in
-                                Color.clear
-                                    .preference(key: ContentSizePreference.self, value: proxy.size)
-                                    .onPreferenceChange(ContentSizePreference.self) { value in
-                                        viewModel.set(contentSize: value)
-                                    }
-                            }
-                        )
-                }
-                .preference(key: ParentSizePreference.self, value: proxy.size)
-                .onPreferenceChange(ParentSizePreference.self) { value in
-                    viewModel.set(parentSize: value)
-                }
+            let natural = naturalSize ?? proxy.size
+            let ratio = scale(fitting: CGSize(width: proxy.size.width, height: .infinity), natural: natural)
+            ScrollView(.vertical) {
+                lines
+                    .scaleEffect(ratio, anchor: .topLeading)
+                    .frame(
+                        width: natural.width * ratio,
+                        height: natural.height * ratio,
+                        alignment: .topLeading
+                    )
+            }
         }
+        .background(theme.background)
+    }
+
+    /// How much the code shrinks to fit `space`: 1 when it fits already.
+    func scale(fitting space: CGSize, natural: CGSize) -> CGFloat {
+        guard natural.width > 0, natural.height > 0 else {
+            return 1
+        }
+        return min(space.width / natural.width, space.height / natural.height, 1)
     }
 }
 
@@ -170,27 +193,5 @@ private extension XcodeTheme {
         case .preprocessing:
             preprocessing
         }
-    }
-}
-
-private struct ContentSizePreference: PreferenceKey {
-    static let defaultValue: CGSize = .zero
-
-    static func reduce(
-        value: inout CGSize,
-        nextValue: () -> CGSize
-    ) {
-        value = nextValue()
-    }
-}
-
-private struct ParentSizePreference: PreferenceKey {
-    static let defaultValue: CGSize = .zero
-
-    static func reduce(
-        value: inout CGSize,
-        nextValue: () -> CGSize
-    ) {
-        value = nextValue()
     }
 }

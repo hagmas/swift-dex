@@ -21,7 +21,6 @@ struct AboutAction: StandardLayoutSlide {
                 .frame(maxHeight: .infinity)
                 Code(
                     theme: DefaultDarkTheme(),
-                    fitWidthToParent: true,
                     code: """
                         struct SimpleSlide: StandardLayoutSlide {
                             @ViewBuilder
