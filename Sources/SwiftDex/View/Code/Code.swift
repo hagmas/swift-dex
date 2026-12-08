@@ -3,38 +3,38 @@ import SwiftUI
 /// A view that displays code with syntax highlighting.
 ///
 /// This view takes in raw code as a string and applies syntax highlighting based on the specified `XcodeTheme`.
-/// The code is drawn at `fontSize`, one line per line with no wrapping. When it does not fit the space it is given,
-/// it shrinks as a whole until it does, so a long listing stays whole; it never grows past `fontSize`.
+/// The code is drawn at `maxFontSize`, one line per line with no wrapping. When it does not fit the space it is given,
+/// it shrinks as a whole until it does, so a long listing stays whole; it never grows past `maxFontSize`.
 ///
 /// The view takes the size of the code as drawn, not the space it is offered: give it a frame to make it larger,
 /// and a background behind that frame to fill it with the theme's colour.
 public struct Code: View {
     private let theme: XcodeTheme
     private let lineGroup: LineGroup
-    private let fontSize: CGFloat
+    private let maxFontSize: CGFloat
     private let isScrollViewEnabled: Bool
 
-    /// The size of the code at `fontSize`, measured once it has been laid out.
+    /// The size of the code at `maxFontSize`, measured once it has been laid out.
     @State private var naturalSize: CGSize?
 
     /// Initializes a `Code` view with the specified theme and code string.
     ///
     /// - Parameters:
     ///   - theme: The `XcodeTheme` to be used for syntax highlighting. Defaults to `BasicTheme` if not specified.
-    ///   - fontSize: The size the code is drawn at when it fits. Defaults to 36. The padding around the code
-    ///     follows it.
+    ///   - maxFontSize: The size the code is drawn at when it fits; it shrinks below this when it does not.
+    ///     Defaults to 36. The padding around the code follows it.
     ///   - isScrollViewEnabled: A Boolean indicating if the content is placed on a `ScrollView`. The view then fills
     ///     the space it is offered, and the code shrinks to its width only and scrolls vertically.
     ///   - code: The raw code string to be displayed and highlighted.
     public init(
         theme: XcodeTheme = BasicTheme(),
-        fontSize: CGFloat = 36,
+        maxFontSize: CGFloat = 36,
         isScrollViewEnabled: Bool = false,
         code: String
     ) {
         self.theme = theme
         self.lineGroup = CodeTokenizer(language: .swift).lineGroup(for: code)
-        self.fontSize = fontSize
+        self.maxFontSize = maxFontSize
         self.isScrollViewEnabled = isScrollViewEnabled
     }
 
@@ -51,11 +51,11 @@ public struct Code: View {
 }
 
 private extension Code {
-    /// The code at `fontSize`, reporting its size. `scaleEffect` applied after this does not change it.
+    /// The code at `maxFontSize`, reporting its size. `scaleEffect` applied after this does not change it.
     var lines: some View {
         LineGroupView(theme: theme, lineGroup: lineGroup)
-            .font(.system(size: fontSize, weight: .regular, design: .monospaced))
-            .padding(fontSize * 2 / 3)
+            .font(.system(size: maxFontSize, weight: .regular, design: .monospaced))
+            .padding(maxFontSize * 2 / 3)
             .fixedSize()
             .onGeometryChange(for: CGSize.self, of: \.size) { size in
                 naturalSize = size
