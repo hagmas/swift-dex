@@ -3,49 +3,38 @@ import SwiftUI
 /// A view that displays code with syntax highlighting.
 ///
 /// This view takes in raw code as a string and applies syntax highlighting based on the specified `XcodeTheme`.
-/// The code is laid out at its natural size, one line per line with no wrapping, and then scaled as a whole
-/// according to `sizing`. By default it shrinks to fit the space it is given but never grows past its natural size,
-/// so a long listing stays whole and a short one keeps the size of the text around it.
+/// The code is drawn at `fontSize`, one line per line with no wrapping. When it does not fit the space it is given,
+/// it shrinks as a whole until it does, so a long listing stays whole; it never grows past `fontSize`.
 ///
-/// The view takes the size of the scaled code, not the space it is offered: give it a frame to make it larger,
+/// The view takes the size of the code as drawn, not the space it is offered: give it a frame to make it larger,
 /// and a background behind that frame to fill it with the theme's colour.
 public struct Code: View {
-    /// How `Code` scales its content to the space it is given.
-    public enum Sizing: Sendable {
-        /// Shrink the code until it fits, width and height, but never enlarge it. The default.
-        case shrinkToFit
-        /// Scale the code up or down until it fills the space in one direction and fits in the other.
-        case fit
-        /// Keep the code at its natural size, whatever the space.
-        case natural
-    }
-
     private let theme: XcodeTheme
     private let lineGroup: LineGroup
-    private let sizing: Sizing
+    private let fontSize: CGFloat
     private let isScrollViewEnabled: Bool
 
-    /// The size of the code before scaling, measured once it has been laid out.
+    /// The size of the code at `fontSize`, measured once it has been laid out.
     @State private var naturalSize: CGSize?
 
     /// Initializes a `Code` view with the specified theme and code string.
     ///
     /// - Parameters:
     ///   - theme: The `XcodeTheme` to be used for syntax highlighting. Defaults to `BasicTheme` if not specified.
-    ///   - sizing: How the code is scaled to the space it is given. Defaults to `.shrinkToFit`.
+    ///   - fontSize: The size the code is drawn at when it fits. Defaults to 36. The padding around the code
+    ///     follows it.
     ///   - isScrollViewEnabled: A Boolean indicating if the content is placed on a `ScrollView`. The view then fills
-    ///     the space it is offered; the code is scaled to the width only (per `sizing`) and scrolls vertically, or
-    ///     scrolls both ways with `.natural`.
+    ///     the space it is offered, and the code shrinks to its width only and scrolls vertically.
     ///   - code: The raw code string to be displayed and highlighted.
     public init(
         theme: XcodeTheme = BasicTheme(),
-        sizing: Sizing = .shrinkToFit,
+        fontSize: CGFloat = 36,
         isScrollViewEnabled: Bool = false,
         code: String
     ) {
         self.theme = theme
         self.lineGroup = CodeTokenizer(language: .swift).lineGroup(for: code)
-        self.sizing = sizing
+        self.fontSize = fontSize
         self.isScrollViewEnabled = isScrollViewEnabled
     }
 
@@ -56,17 +45,17 @@ public struct Code: View {
             scrolling
         }
         else {
-            scaled
+            shrinking
         }
     }
 }
 
 private extension Code {
-    /// The code at its natural size, reporting that size. `scaleEffect` applied after this does not change it.
+    /// The code at `fontSize`, reporting its size. `scaleEffect` applied after this does not change it.
     var lines: some View {
         LineGroupView(theme: theme, lineGroup: lineGroup)
-            .font(.system(size: 36, weight: .regular, design: .monospaced))
-            .padding(24)
+            .font(.system(size: fontSize, weight: .regular, design: .monospaced))
+            .padding(fontSize * 2 / 3)
             .fixedSize()
             .onGeometryChange(for: CGSize.self, of: \.size) { size in
                 naturalSize = size
@@ -74,7 +63,7 @@ private extension Code {
     }
 
     @ViewBuilder
-    var scaled: some View {
+    var shrinking: some View {
         if let naturalSize, naturalSize.width > 0, naturalSize.height > 0 {
             GeometryReader { proxy in
                 lines
@@ -83,9 +72,9 @@ private extension Code {
             }
             .frame(
                 idealWidth: naturalSize.width,
-                maxWidth: sizing == .fit ? nil : naturalSize.width,
+                maxWidth: naturalSize.width,
                 idealHeight: naturalSize.height,
-                maxHeight: sizing == .fit ? nil : naturalSize.height
+                maxHeight: naturalSize.height
             )
             .aspectRatio(naturalSize, contentMode: .fit)
             .background(theme.background)
@@ -102,7 +91,7 @@ private extension Code {
         GeometryReader { proxy in
             let natural = naturalSize ?? proxy.size
             let ratio = scale(fitting: CGSize(width: proxy.size.width, height: .infinity), natural: natural)
-            ScrollView(sizing == .natural ? [.vertical, .horizontal] : .vertical) {
+            ScrollView(.vertical) {
                 lines
                     .scaleEffect(ratio, anchor: .topLeading)
                     .frame(
@@ -115,21 +104,12 @@ private extension Code {
         .background(theme.background)
     }
 
+    /// How much the code shrinks to fit `space`: 1 when it fits already.
     func scale(fitting space: CGSize, natural: CGSize) -> CGFloat {
         guard natural.width > 0, natural.height > 0 else {
             return 1
         }
-        let fitting = min(space.width / natural.width, space.height / natural.height)
-        switch sizing {
-        case .shrinkToFit:
-            return min(fitting, 1)
-
-        case .fit:
-            return fitting
-
-        case .natural:
-            return 1
-        }
+        return min(space.width / natural.width, space.height / natural.height, 1)
     }
 }
 
