@@ -2,10 +2,16 @@ import SwiftUI
 
 /// `DeckView` is a View for displaying a Deck.
 ///
-/// It renders the deck's slides and handles input from the user. The presentation
-/// state lives in a `DeckController`: pass your own instance to share one
-/// presentation between multiple views (or windows), or use the convenience
-/// initializer to let the view create a private controller.
+/// It draws the deck as its `DeckController` says: the slide, the click within
+/// it, and the grid overview. It does not move the presentation itself — keys
+/// and taps that step through a talk belong to whatever hosts it, such as
+/// SwiftDexPresenter's `PresentationView`, which calls the controller's
+/// `forward()` and `backward()`. What it does answer is input on what it
+/// draws: a click on a cell of the overview, the trackpad on a slide's camera.
+///
+/// Pass your own controller to share one presentation between multiple views
+/// (or windows), or use the convenience initializer to let the view create a
+/// private controller.
 public struct DeckView<T: Deck>: View {
     // A view's init runs on every parent body evaluation, so a privately owned
     // controller must live in @State to survive; an external one is held as a
@@ -56,19 +62,21 @@ public struct DeckView<T: Deck>: View {
 // MARK: - Slide rendering
 
 private extension DeckView {
-    /// The live presentation surface: the current slide with tap and arrow-key
-    /// navigation, transitioning between slides.
+    /// The live presentation surface: the current slide, transitioning
+    /// between slides.
+    ///
+    /// The clip belongs to a frame that stays put, not to the slide: a push
+    /// slides the slides in and out by a whole width, and each would carry a
+    /// clip of its own along with it, out over the letterbox and whatever is
+    /// beside the deck.
     var presentation: some View {
-        TapHandlerView(isEnabled: !controller.isOverviewPresented) {
+        ZStack {
             currentView
                 .background {
                     T.deckStyle.colorStyle.backgroundColor
                 }
-        } onLeftTap: {
-            controller.backward()
-        } onRightTap: {
-            controller.forward()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
     }
 

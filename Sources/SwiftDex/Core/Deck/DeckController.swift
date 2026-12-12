@@ -147,6 +147,29 @@ public final class DeckController<D: Deck> {
         }
     }
 
+    /// Whether the presenter has moved the camera away from where the
+    /// slide's actions put it.
+    ///
+    /// A movement belongs to the click it was made on, so stepping to another
+    /// click puts the camera back on script without any call.
+    public var isCameraOffScript: Bool {
+        state.effectiveCameraOverride != nil
+    }
+
+    /// Puts the camera back where the slide's actions put it, undoing what the
+    /// presenter did with the trackpad.
+    public func returnCameraToScript() {
+        guard state.cameraOverride != nil else {
+            return
+        }
+        // Animated here rather than by the camera itself: dropping the override
+        // does not move the slide's click, which is what the camera's own
+        // animation is keyed on.
+        withAnimation(.spring()) {
+            state.cameraOverride = nil
+        }
+    }
+
     /// Jumps to the given slide and dismisses the grid overview.
     public func select(slideNumber: Int) {
         randomAccess(slideNumber: slideNumber)

@@ -20,6 +20,8 @@ targets:
         product: SwiftDex
       - package: SwiftDex
         product: Loom
+      - package: SwiftDex
+        product: SwiftDexPresenter
     sources:
         - SwiftDexExample
 

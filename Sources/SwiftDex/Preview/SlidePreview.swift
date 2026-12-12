@@ -55,19 +55,22 @@ private extension SlidePreview {
         viewModel.state.actionContainer.capacity
     }
 
+    /// The slide at the step chosen.
+    ///
+    /// A tap on its right half steps forward and on its left half back. The
+    /// list beside it takes the arrows.
     var content: some View {
         ScaleEffectView(size: deckStyle.slideSize) {
-            TapHandlerView(isEnabled: true) {
-                SlideView(
-                    slide: slide,
-                    state: $viewModel.state
-                )
-                .background {
-                    Color(deckStyle.colorStyle.backgroundColor)
-                }
-            } onLeftTap: {
+            SlideView(
+                slide: slide,
+                state: $viewModel.state
+            )
+            .background {
+                Color(deckStyle.colorStyle.backgroundColor)
+            }
+            .halfTap {
                 viewModel.backward()
-            } onRightTap: {
+            } onRight: {
                 viewModel.forward()
             }
         }

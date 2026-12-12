@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "SwiftDex", targets: ["SwiftDex"]),
         .library(name: "Loom", targets: ["Loom"]),
         .library(name: "SwiftDexExport", targets: ["SwiftDexExport"]),
+        .library(name: "SwiftDexPresenter", targets: ["SwiftDexPresenter"]),
     ],
     targets: [
         .target(
@@ -45,6 +46,18 @@ let package = Package(
         .testTarget(
             name: "SwiftDexExportTests",
             dependencies: ["SwiftDexExport"]
+        ),
+        // The presenter gives a talk: the keys and clicks that step through
+        // it, and (to come) the windows it is shown in. SwiftDex draws a deck
+        // as its controller says and moves nothing by itself; what moves it
+        // is here. SwiftDex knows nothing about it.
+        .target(
+            name: "SwiftDexPresenter",
+            dependencies: ["SwiftDex"]
+        ),
+        .testTarget(
+            name: "SwiftDexPresenterTests",
+            dependencies: ["SwiftDexPresenter"]
         ),
     ],
     swiftLanguageModes: [.v6]

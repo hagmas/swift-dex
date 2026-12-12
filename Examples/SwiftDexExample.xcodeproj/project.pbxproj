@@ -15,9 +15,8 @@
 		1C908BD38CEEC414AF24ED5E /* AboutBullets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5ACA3638B63FD73584EC5A /* AboutBullets.swift */; };
 		1DD6B87CDE44EFDDA0695AF0 /* AboutApply.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93EE49FF7DB4060675933EB /* AboutApply.swift */; };
 		1F681A7BE2855EF8B762BB10 /* Loom in Frameworks */ = {isa = PBXBuildFile; productRef = ADEDEE1EDD30BD596030A298 /* Loom */; };
-		2A964C936EFFD3FD4FB87D13 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE46BC7FF2F4B42204668B45 /* ContentView.swift */; };
+		253759F4F60E7E9A1B1AE34F /* SwiftDexPresenter in Frameworks */ = {isa = PBXBuildFile; productRef = 1B585805723DB15C8BC217F4 /* SwiftDexPresenter */; };
 		2D965C69DCB09F10809E6054 /* AboutFigure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96538E17020B7BE6C4CB7514 /* AboutFigure.swift */; };
-		2EC0AABE1FE0DA0666FDB93B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE46BC7FF2F4B42204668B45 /* ContentView.swift */; };
 		3170123D5A43D7CCCC3A3C12 /* SlideFigureStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11B4301B10FD5F3121658F6 /* SlideFigureStyles.swift */; };
 		32EB5D9C7CA555D972C8AA19 /* AboutStandardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B727C7891235FBB7D368C4A9 /* AboutStandardLayout.swift */; };
 		38323BEA02F9CAE79CF5FCCB /* Layout2.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A17BC3CB6C02ADB509A76B /* Layout2.swift */; };
@@ -102,7 +101,6 @@
 		F11B4301B10FD5F3121658F6 /* SlideFigureStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlideFigureStyles.swift; sourceTree = "<group>"; };
 		F33E50F3C38B6DA824A966BB /* AboutAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutAction.swift; sourceTree = "<group>"; };
 		FA8FABFC622AE7F16B6E6369 /* AboutCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutCanvas.swift; sourceTree = "<group>"; };
-		FE46BC7FF2F4B42204668B45 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		FF13D146E4ACED0DFA40779D /* AboutCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutCode.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -123,6 +121,7 @@
 			files = (
 				74A3546B6459532D9FC788BB /* SwiftDex in Frameworks */,
 				6118543FB2ED7015F30E309F /* Loom in Frameworks */,
+				253759F4F60E7E9A1B1AE34F /* SwiftDexPresenter in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -172,7 +171,6 @@
 			isa = PBXGroup;
 			children = (
 				AAC5BDDB4254D1D61F5EAEE8 /* Assets.xcassets */,
-				FE46BC7FF2F4B42204668B45 /* ContentView.swift */,
 				461ABD1D9D01D34EED6CFA3F /* MyDeck.swift */,
 				1914BA586BA4C9DEEA1C1F1B /* SwiftDexExample.entitlements */,
 				5BD7255273A93DB0FEF98C81 /* SwiftDexExampleApp.swift */,
@@ -313,6 +311,7 @@
 			packageProductDependencies = (
 				901786E0D97D642D5C0CE960 /* SwiftDex */,
 				C128EA7F3E6D3B8D52E85EDE /* Loom */,
+				1B585805723DB15C8BC217F4 /* SwiftDexPresenter */,
 			);
 			productName = SwiftDexExample;
 			productReference = 1CF0C9952FE28D81CF2AAC16 /* SwiftDexExample.app */;
@@ -399,7 +398,6 @@
 				32EB5D9C7CA555D972C8AA19 /* AboutStandardLayout.swift in Sources */,
 				864818E5202D35F51C508736 /* AboutTransition.swift in Sources */,
 				4EE5D8E416520127DA6F5D70 /* AboutVideo.swift in Sources */,
-				2A964C936EFFD3FD4FB87D13 /* ContentView.swift in Sources */,
 				CB1687152630DD3D402B3497 /* ElementTransition+Extensions.swift in Sources */,
 				CE8886D7F6E5006D4FE05845 /* FigureStyles.swift in Sources */,
 				41EDA80C0FB3207CFE8ED445 /* Introduction.swift in Sources */,
@@ -431,7 +429,6 @@
 				BF8B1EB74D5E7AB1733AF644 /* AboutStandardLayout.swift in Sources */,
 				8694581A2D3B2A70D7DCFEDA /* AboutTransition.swift in Sources */,
 				70F84D07D59ACDDBC062B2A0 /* AboutVideo.swift in Sources */,
-				2EC0AABE1FE0DA0666FDB93B /* ContentView.swift in Sources */,
 				8AFBCEE242DF52041D4AA5D5 /* ElementTransition+Extensions.swift in Sources */,
 				4E344941A6493AD0CA7B9BCB /* FigureStyles.swift in Sources */,
 				08A00A0ED8699C4FA377EC26 /* Introduction.swift in Sources */,
@@ -686,6 +683,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		1B585805723DB15C8BC217F4 /* SwiftDexPresenter */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SwiftDexPresenter;
+		};
 		7612A4E2889AC006DD759B1D /* SwiftDexExport */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SwiftDexExport;

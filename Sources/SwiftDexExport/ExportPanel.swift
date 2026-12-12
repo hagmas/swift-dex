@@ -10,10 +10,6 @@ struct ExportPanel<D: Deck>: View {
 
     @Environment(\.openWindow) private var openWindow
 
-    /// The setting being typed in, if one is: the preview leaves the keys to
-    /// it, arrows included.
-    @FocusState private var typing: ExportForm<D>.Field?
-
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
@@ -21,9 +17,8 @@ struct ExportPanel<D: Deck>: View {
                     .frame(width: 230)
                 Divider()
                 SlidePreview(controller: model.preview)
-                    .environment(\.takesKeys, typing == nil)
                 Divider()
-                ExportForm(model: model, typing: $typing)
+                ExportForm(model: model)
                     .frame(width: 300)
             }
             .disabled(model.isExporting)
@@ -178,13 +173,26 @@ private struct SlideChooser<D: Deck>: View {
     }
 }
 
-/// The slide chosen, played as in a talk, to step through its clicks.
+/// The slide chosen, played as in a talk, to step through its clicks: with
+/// the buttons below it, a click on its right or left half, or the arrows.
+///
+/// The arrows are read with `onKeyPress`, which hears a key only once the
+/// focused view has passed on it, so a setting being typed in keeps them.
 private struct SlidePreview<D: Deck>: View {
     let controller: DeckController<D>
+
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(spacing: 12) {
             DeckView(controller: controller)
+                .halfTap {
+                    isFocused = true
+                    controller.backward()
+                } onRight: {
+                    isFocused = true
+                    controller.forward()
+                }
                 .aspectRatio(D.deckStyle.slideSize, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .shadow(radius: 2)
@@ -210,6 +218,24 @@ private struct SlidePreview<D: Deck>: View {
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background.secondary)
+        .focusable()
+        .focusEffectDisabled()
+        .focused($isFocused)
+        .onAppear {
+            isFocused = true
+        }
+        .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { press in
+            guard press.modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else {
+                return .ignored
+            }
+            if press.key == .rightArrow {
+                controller.forward()
+            }
+            else {
+                controller.backward()
+            }
+            return .handled
+        }
     }
 }
 
@@ -217,12 +243,6 @@ private struct SlidePreview<D: Deck>: View {
 /// files written.
 private struct ExportForm<D: Deck>: View {
     @Bindable var model: ExportModel<D>
-    var typing: FocusState<Field?>.Binding
-
-    /// The settings typed in.
-    enum Field: Hashable {
-        case width, fps, lead, interval, tail
-    }
 
     var body: some View {
         Form {
@@ -242,21 +262,16 @@ private struct ExportForm<D: Deck>: View {
                             TextField("Width", value: positive(\.width), format: .number.grouping(.never))
                                 .labelsHidden()
                                 .frame(width: 70)
-                                .focused(typing, equals: .width)
                             Text("× \(Recorder<D>.movieSize(width: model.settings.width).height) pixels")
                                 .foregroundStyle(.secondary)
                         }
                     }
                     TextField("Frames a second", value: positive(\.fps), format: .number)
-                        .focused(typing, equals: .fps)
                 }
                 Section {
                     TextField("Before the first click", value: seconds(\.lead), format: .number)
-                        .focused(typing, equals: .lead)
                     TextField("Each click", value: seconds(\.interval), format: .number)
-                        .focused(typing, equals: .interval)
                     TextField("After the last click", value: seconds(\.tail), format: .number)
-                        .focused(typing, equals: .tail)
                 } header: {
                     Text("Seconds")
                 }
