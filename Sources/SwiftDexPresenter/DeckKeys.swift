@@ -38,11 +38,16 @@ private struct DeckKeys<D: Deck>: ViewModifier {
     /// Keys reach it while it, or a view inside it, holds the focus. It takes
     /// the focus when it appears, and a view inside may take it from there —
     /// a camera the presenter moves does. It takes it back when the slide
-    /// changes: the view that held it may be gone, and with the focus nowhere
-    /// no key would reach the talk at all.
+    /// changes and the focus is left nowhere: the view inside that held it is
+    /// gone, and with the focus nowhere no key would reach the talk at all.
+    /// Focus elsewhere in the window, such as on a list of slides beside the
+    /// talk, stays where it is.
     ///
     /// Not `defaultFocus`: while it is set, no view inside can take the focus.
     @FocusState private var isFocused: Bool
+
+    /// The window the view is in, to see where its focus is.
+    @State private var window = WeakWindow()
 
     func body(content: Content) -> some View {
         content
@@ -53,8 +58,15 @@ private struct DeckKeys<D: Deck>: ViewModifier {
                 isFocused = true
             }
             .onChange(of: controller.slideNumber) {
-                isFocused = true
+                // Once the old slide's views have gone, with any focus they
+                // held.
+                DispatchQueue.main.async {
+                    if isFocusNowhere {
+                        isFocused = true
+                    }
+                }
             }
+            .onWindow { window.window = $0 }
             .onKeyPress(phases: [.down, .repeat]) { press in
                 guard
                     let command = DeckCommand.command(
@@ -81,6 +93,15 @@ private struct DeckKeys<D: Deck>: ViewModifier {
                 }
                 onExit?()
             }
+    }
+
+    /// Whether the view's window has no view in it holding the focus.
+    private var isFocusNowhere: Bool {
+        guard let window = window.window else {
+            return false
+        }
+        let responder = window.firstResponder
+        return responder == nil || responder === window
     }
 
     /// Whether the focus is in a view that is typed in.
