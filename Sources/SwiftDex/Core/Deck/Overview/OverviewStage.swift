@@ -11,7 +11,6 @@ import SwiftUI
 struct OverviewStage<D: Deck, Presentation: View>: View {
     @Environment(\.slideSize) private var slideSize
     @Environment(\.colorStyle) private var colorStyle
-    @Environment(\.takesKeys) private var takesKeys
 
     let controller: DeckController<D>
     @ViewBuilder let presentation: () -> Presentation
@@ -34,11 +33,6 @@ struct OverviewStage<D: Deck, Presentation: View>: View {
             grid: grid,
             presentation: presentation()
         )
-        .background {
-            if takesKeys {
-                keyboardControls
-            }
-        }
     }
 }
 
@@ -65,19 +59,5 @@ private extension OverviewStage {
     func select(slideNumber: Int) {
         scrollAnchor = OverviewScrollAnchor(slideNumber: slideNumber, offset: scrollY)
         controller.select(slideNumber: slideNumber)
-    }
-
-    @ViewBuilder
-    var keyboardControls: some View {
-        Button("") {
-            controller.toggleOverview()
-        }
-        .keyboardShortcut("g", modifiers: [])
-        if controller.isOverviewPresented {
-            Button("") {
-                controller.toggleOverview()
-            }
-            .keyboardShortcut(.cancelAction)
-        }
     }
 }

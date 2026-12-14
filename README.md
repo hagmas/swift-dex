@@ -85,9 +85,23 @@ struct MyDeck: Deck {
 ```
 `Flow` is a struct for specifying the sequence of slides and transition information. You can also specify a `DeckStyle` to be applied to the entire Deck. Define a type that conforms to the `DeckStyle` protocol and set it within the Deck.
 
-## 3. Displaying a Deck with `DeckView`
-`DeckView` can be initialized from an instance of a Deck. The `DeckView` scales the slides while maintaining the aspect ratio to fit the size of the view.
+## 3. Presenting a Deck with `PresentationView`
+`PresentationView`, in the `SwiftDexPresenter` library, presents a Deck. It scales the slides while maintaining the aspect ratio to fit the size of the view.
+```swift
+import SwiftDexPresenter
+import SwiftUI
+
+@main
+struct MyApp: App {
+    var body: some Scene {
+        WindowGroup {
+            PresentationView(deck: MyDeck())
+        }
+    }
+}
+```
+`DeckView`, in `SwiftDex` itself, only draws a Deck as its `DeckController` says. Use it with a controller of your own to step through a Deck by other means.
 
 ## 4. Interacting with the Screen
-The `DeckView` can be clicked to advance the scenario set in the Deck (move the slide forward, execute an action). The left half of the screen is assigned the "backward" operation, and the right half is assigned the "forward" operation.
+`PresentationView` can be clicked to advance the scenario set in the Deck (move the slide forward, execute an action). The left half of the screen is assigned the "backward" operation, and the right half is assigned the "forward" operation. The arrow keys do the same, `G` opens and closes the overview of every slide, and `Escape` closes it, or puts back the camera when it has been moved with the trackpad. No key is a command while something in the slide that is typed in, such as a text field or a web page, has the focus.
 

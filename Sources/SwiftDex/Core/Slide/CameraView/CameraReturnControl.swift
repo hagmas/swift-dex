@@ -7,6 +7,9 @@ import SwiftUI
 /// signal that it is back on. That is why it is not hidden from the audience:
 /// it is part of the performance, like the grid overview, rather than chrome.
 ///
+/// Escape does the same: the camera takes the focus when the presenter moves
+/// it, and answers the key itself (`CameraView`).
+///
 /// It belongs outside the camera transform. Inside it, the control would travel
 /// with the canvas and leave the screen exactly when it is needed.
 struct CameraReturnControl: View {
@@ -28,13 +31,6 @@ struct CameraReturnControl: View {
             }
             .buttonStyle(.plain)
             .padding(40)
-            // Present the shortcut only alongside the control, so it is not
-            // competing for Escape with anything else on the surface.
-            .background {
-                Button("", action: returnToScript)
-                    .keyboardShortcut(.cancelAction)
-                    .opacity(0)
-            }
         }
         .opacity(isPresented ? 1 : 0)
         .allowsHitTesting(isPresented)

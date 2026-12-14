@@ -14,6 +14,15 @@ struct CameraView<Content: View, Background: View>: View {
     // from here instead of closing over values that change every click.
     @State private var live = LiveCameraFrame()
 
+    /// Whether the camera holds the focus, so that keys come to it first.
+    ///
+    /// The trackpad does not give it the focus — scrolls and pinches go to
+    /// whatever is under the pointer, not to the focused view — so the camera
+    /// takes it when the presenter moves it. Escape then puts it back, if
+    /// whatever steps the talk leaves Escape alone (`PresentationView` does
+    /// unless its overview is open).
+    @FocusState private var isFocused: Bool
+
     var body: some View {
         GeometryReader { proxy in
             // Slide-scoped: the action itself is not bound to an element — its
@@ -41,6 +50,21 @@ struct CameraView<Content: View, Background: View>: View {
             }
         }
         .clipped()
+        .focusable(cameraControl == .interactive)
+        .focusEffectDisabled()
+        .focused($isFocused)
+        .onChange(of: slideViewModel.cameraOverride != nil) { _, isOffScript in
+            if isOffScript {
+                isFocused = true
+            }
+        }
+        .onKeyPress(.escape, phases: .down) { _ in
+            guard slideViewModel.cameraOverride != nil else {
+                return .ignored
+            }
+            returnToScript()
+            return .handled
+        }
         .modifier(
             TrackpadCameraInput(
                 isEnabled: cameraControl == .interactive,
