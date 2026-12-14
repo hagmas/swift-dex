@@ -133,6 +133,29 @@ public final class DeckController<D: Deck> {
         state.latestUserOperation = .randomAccess
     }
 
+    /// Starts the talk afresh at the beginning of the given slide, the current
+    /// one included, with the overview shut.
+    ///
+    /// Unlike `randomAccess(slideNumber:)`, which does nothing for the slide
+    /// it is on, this always rewinds: whatever was clicked through, moved or
+    /// played on the slide before is gone.
+    public func begin(at slideNumber: Int) {
+        guard 0 <= slideNumber && slideNumber < flow.count else {
+            return
+        }
+        slideValueStore.clear()
+        self.slideNumber = slideNumber
+        slideID = UUID()
+        state = SlideState(actionContainer: flow[slideNumber].0.actionContainer)
+        state.latestUserOperation = .randomAccess
+        isOverviewPresented = false
+    }
+
+    /// The notes of the slide currently being presented.
+    public var notes: String {
+        flow[slideNumber].0.notes
+    }
+
     /// Whether the grid overview is currently presented on the deck's surfaces.
     ///
     /// The overview is a performance state, not chrome: it is shown to the

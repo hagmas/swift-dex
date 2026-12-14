@@ -160,6 +160,39 @@ final class DeckControllerTests: XCTestCase {
         XCTAssertEqual(controller.slideNumber, 0)
         XCTAssertEqual(controller.state.actionContainer.capacity, 2)
     }
+    func test_begin_rewindsTheSlideItIsOn() {
+        let controller = DeckController(deck: MyDeck())
+        controller.forward()
+        controller.toggleOverview()
+        controller.state.cameraOverride = CameraOverride(anchorClick: 1)
+
+        controller.begin(at: 0)
+
+        // `randomAccess` would leave the slide it is on as it was.
+        XCTAssertEqual(controller.slideNumber, 0)
+        XCTAssertEqual(controller.state.position, .click(0))
+        XCTAssertNil(controller.state.cameraOverride)
+        XCTAssertFalse(controller.isOverviewPresented)
+    }
+
+    func test_begin_movesToTheSlideGiven_andIgnoresOneOutOfRange() {
+        let controller = DeckController(deck: MyDeck())
+
+        controller.begin(at: 1)
+        XCTAssertEqual(controller.slideNumber, 1)
+
+        controller.begin(at: 99)
+        XCTAssertEqual(controller.slideNumber, 1)
+    }
+
+    func test_notes_areTheCurrentSlides() {
+        let controller = DeckController(deck: MyDeck())
+        XCTAssertEqual(controller.notes, "")
+
+        controller.randomAccess(slideNumber: 1)
+        XCTAssertEqual(controller.notes, "Say why.")
+    }
+
     func test_overview() {
         let controller = DeckController(deck: OverviewDeck())
         XCTAssertFalse(controller.isOverviewPresented)
@@ -208,6 +241,10 @@ private struct Slide02: Slide {
         Element(.element(0)) {
             EmptyView()
         }
+    }
+
+    var notes: String {
+        "Say why."
     }
 }
 

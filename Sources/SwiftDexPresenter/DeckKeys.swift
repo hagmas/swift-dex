@@ -13,13 +13,25 @@ extension View {
     /// equivalent) would — so the presenter has to stand aside itself. A
     /// SwiftUI view inside that holds the focus, such as a moved camera, hears
     /// only the keys passed on here: Escape, while the overview is shut.
-    func deckKeys<D: Deck>(_ controller: DeckController<D>) -> some View {
-        modifier(DeckKeys(controller: controller))
+    ///
+    /// - Parameters:
+    ///   - controller: The talk the keys step.
+    ///   - onExit: What Escape does last of all, if anything: once a moved
+    ///     camera has put itself back and the overview is shut. It comes as
+    ///     the window's cancel command, which reaches this view only when
+    ///     the focused view inside has not used Escape itself.
+    /// - Returns: The view, stepping the talk with the keys.
+    func deckKeys<D: Deck>(
+        _ controller: DeckController<D>,
+        onExit: (() -> Void)? = nil
+    ) -> some View {
+        modifier(DeckKeys(controller: controller, onExit: onExit))
     }
 }
 
 private struct DeckKeys<D: Deck>: ViewModifier {
     let controller: DeckController<D>
+    let onExit: (() -> Void)?
 
     /// Whether the view holds the focus itself.
     ///
@@ -59,6 +71,15 @@ private struct DeckKeys<D: Deck>: ViewModifier {
                 }
                 command.perform(on: controller)
                 return .handled
+            }
+            // Unlike onKeyPress, the cancel command goes to the focused view
+            // first and comes out here only if it passes it on, so a moved
+            // camera answers Escape before the talk ends.
+            .onExitCommand {
+                guard !isTyping else {
+                    return
+                }
+                onExit?()
             }
     }
 
