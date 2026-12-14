@@ -194,14 +194,7 @@ struct Recorder<D: Deck> {
 
     /// Goes to the start of the slide at `index`, even the one it is on.
     func go(to index: Int) {
-        if controller.slideNumber == index {
-            while controller.currentClick > 0 {
-                controller.backward()
-            }
-        }
-        else {
-            controller.randomAccess(slideNumber: index)
-        }
+        controller.randomAccess(slideNumber: index)
     }
 
     /// Captures the part of `window` that `slide` covers, handing each frame

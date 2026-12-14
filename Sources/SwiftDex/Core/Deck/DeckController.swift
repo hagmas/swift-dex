@@ -121,25 +121,12 @@ public final class DeckController<D: Deck> {
     }
 
     /// Jumps directly to the beginning of the given slide.
-    public func randomAccess(slideNumber: Int) {
-        guard self.slideNumber != slideNumber,
-            0 <= slideNumber && slideNumber < flow.count
-        else {
-            return
-        }
-        slideValueStore.clear()
-        self.slideNumber = slideNumber
-        state = SlideState(actionContainer: flow[slideNumber].0.actionContainer)
-        state.latestUserOperation = .randomAccess
-    }
-
-    /// Starts the talk afresh at the beginning of the given slide, the current
-    /// one included, with the overview shut.
     ///
-    /// Unlike `randomAccess(slideNumber:)`, which does nothing for the slide
-    /// it is on, this always rewinds: whatever was clicked through, moved or
-    /// played on the slide before is gone.
-    public func begin(at slideNumber: Int) {
+    /// The slide it is on is no exception: it is started afresh, and whatever
+    /// was clicked through, moved or played on it before is gone. A caller
+    /// that wants to leave the current slide as it is, such as a list whose
+    /// selected row is clicked again, checks for it before calling.
+    public func randomAccess(slideNumber: Int) {
         guard 0 <= slideNumber && slideNumber < flow.count else {
             return
         }
@@ -148,7 +135,6 @@ public final class DeckController<D: Deck> {
         slideID = UUID()
         state = SlideState(actionContainer: flow[slideNumber].0.actionContainer)
         state.latestUserOperation = .randomAccess
-        isOverviewPresented = false
     }
 
     /// The notes of the slide currently being presented.
@@ -171,8 +157,13 @@ public final class DeckController<D: Deck> {
     }
 
     /// Jumps to the given slide and dismisses the grid overview.
+    ///
+    /// Choosing the slide it is on only dismisses the overview, leaving the
+    /// slide where it was.
     public func select(slideNumber: Int) {
-        randomAccess(slideNumber: slideNumber)
+        if slideNumber != self.slideNumber {
+            randomAccess(slideNumber: slideNumber)
+        }
         withAnimation(overviewAnimation) {
             isOverviewPresented = false
         }

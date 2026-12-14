@@ -19,6 +19,15 @@ final class DeckSessionTests: XCTestCase {
         XCTAssertEqual(session.controller.currentClick, 0)
     }
 
+    func test_play_shutsTheOverview() {
+        let session = DeckSession(deck: TwoSlides())
+        session.controller.toggleOverview()
+
+        session.play()
+
+        XCTAssertFalse(session.controller.isOverviewPresented)
+    }
+
     func test_end_leavesThePreviewWhereTheTalkEnded_withTheOverviewShut() {
         let session = DeckSession(deck: TwoSlides())
         session.play()

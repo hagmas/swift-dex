@@ -42,7 +42,8 @@ struct PreviewView<D: Deck>: View {
             selection: Binding(
                 get: { controller.slideNumber },
                 set: { number in
-                    if let number {
+                    // Clicking the selected row again leaves the slide as it is.
+                    if let number, number != controller.slideNumber {
                         controller.randomAccess(slideNumber: number)
                     }
                 }

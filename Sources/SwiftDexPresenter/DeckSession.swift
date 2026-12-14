@@ -18,7 +18,10 @@ final class DeckSession<D: Deck> {
 
     /// Starts the talk at the beginning of the slide the preview is on.
     func play() {
-        controller.begin(at: controller.slideNumber)
+        if controller.isOverviewPresented {
+            controller.toggleOverview()
+        }
+        controller.randomAccess(slideNumber: controller.slideNumber)
         isPlaying = true
     }
 

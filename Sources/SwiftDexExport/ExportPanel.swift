@@ -129,7 +129,8 @@ private struct SlideChooser<D: Deck>: View {
         Binding(
             get: { model.preview.slideNumber },
             set: { index in
-                if let index {
+                // Clicking the selected row again leaves the slide as it is.
+                if let index, index != model.preview.slideNumber {
                     model.preview.randomAccess(slideNumber: index)
                 }
             }

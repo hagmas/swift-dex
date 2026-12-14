@@ -39,7 +39,8 @@ extension DeckPreview {
         Binding(
             get: { controller.slideNumber },
             set: { newValue in
-                if let newValue {
+                // Clicking the selected row again leaves the slide as it is.
+                if let newValue, newValue != controller.slideNumber {
                     controller.randomAccess(slideNumber: newValue)
                 }
             }

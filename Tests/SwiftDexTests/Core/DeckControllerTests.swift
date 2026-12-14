@@ -160,28 +160,27 @@ final class DeckControllerTests: XCTestCase {
         XCTAssertEqual(controller.slideNumber, 0)
         XCTAssertEqual(controller.state.actionContainer.capacity, 2)
     }
-    func test_begin_rewindsTheSlideItIsOn() {
+
+    func test_randomAccess_rewindsTheSlideItIsOn() {
         let controller = DeckController(deck: MyDeck())
         controller.forward()
-        controller.toggleOverview()
         controller.state.cameraOverride = CameraOverride(anchorClick: 1)
+        let slideID = controller.slideID
 
-        controller.begin(at: 0)
+        controller.randomAccess(slideNumber: 0)
 
-        // `randomAccess` would leave the slide it is on as it was.
         XCTAssertEqual(controller.slideNumber, 0)
         XCTAssertEqual(controller.state.position, .click(0))
         XCTAssertNil(controller.state.cameraOverride)
-        XCTAssertFalse(controller.isOverviewPresented)
+        // The slide's views are made afresh.
+        XCTAssertNotEqual(controller.slideID, slideID)
     }
 
-    func test_begin_movesToTheSlideGiven_andIgnoresOneOutOfRange() {
+    func test_randomAccess_ignoresASlideOutOfRange() {
         let controller = DeckController(deck: MyDeck())
+        controller.randomAccess(slideNumber: 1)
 
-        controller.begin(at: 1)
-        XCTAssertEqual(controller.slideNumber, 1)
-
-        controller.begin(at: 99)
+        controller.randomAccess(slideNumber: 99)
         XCTAssertEqual(controller.slideNumber, 1)
     }
 
@@ -206,11 +205,15 @@ final class DeckControllerTests: XCTestCase {
         XCTAssertEqual(controller.slideNumber, 2)
         XCTAssertEqual(controller.state.latestUserOperation, .randomAccess)
 
-        // Selecting the current slide still dismisses.
+        // Selecting the current slide still dismisses, and leaves the slide
+        // where it was.
+        controller.forward()
+        let position = controller.state.position
         controller.toggleOverview()
         controller.select(slideNumber: 2)
         XCTAssertFalse(controller.isOverviewPresented)
         XCTAssertEqual(controller.slideNumber, 2)
+        XCTAssertEqual(controller.state.position, position)
     }
 }
 
