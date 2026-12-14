@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// A click on the right half of the slide moves a click on, on the left half
 /// a click back. The keys are the arrows, G to open and close the overview,
-/// and Escape to close it or to put back a camera the presenter has moved.
+/// and Escape to close it. A slide's own views have the keys first: Escape on
+/// a camera the presenter has moved puts it back.
 ///
 /// ```swift
 /// @main

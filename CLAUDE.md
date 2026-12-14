@@ -64,7 +64,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 
 **DeckView / PresentationView**: Drawing a deck, and presenting one
 - `DeckView` (SwiftDex) draws a deck as its `DeckController` says and moves nothing by itself. It answers only input on what it draws: a click on a cell of the overview, the trackpad on a slide's camera
-- `PresentationView` (SwiftDexPresenter) is `DeckView` stepped through with clicks and keys. Keys are read with `onKeyPress` (`DeckKeys`), not `keyboardShortcut`: a shortcut takes its key before the focused view sees it, so a text field or web page in a slide could never be typed in. What a key means is `DeckCommand`, testable without a window
+- `PresentationView` (SwiftDexPresenter) is `DeckView` stepped through with clicks and keys. Keys are read with `onKeyPress` (`DeckKeys`), not `keyboardShortcut`. Either way an outer view hears a key before the focused view inside it does, so `DeckKeys` takes no key while a view that is typed in (an AppKit `NSTextInputClient`: a text field, a web page) holds the focus; a SwiftUI view that holds the focus, such as a moved camera, gets only the keys `DeckKeys` passes on. What a key means is `DeckCommand`, testable without a window
 
 **Action**: Animations and dynamic behaviors within slides
 - Applied sequentially when advancing through a slide

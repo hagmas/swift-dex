@@ -1,15 +1,18 @@
+import AppKit
 import SwiftDex
 import SwiftUI
 
 extension View {
     /// Steps the talk with the keys: the arrows, G for the overview, and
-    /// Escape to close it or to put a moved camera back.
+    /// Escape to close it.
     ///
-    /// The keys are read with `onKeyPress`, which hears a key only after the
-    /// focused view inside has passed on it. That is the point: a shortcut
-    /// (`keyboardShortcut`, or a menu's key equivalent) takes its key before
-    /// the focused view sees it, so a text field or a web page in a slide
-    /// could never be typed in.
+    /// The keys are read with `onKeyPress`, and none is taken while a view
+    /// that is typed in holds the focus: a text field, or a web page in a
+    /// slide. `onKeyPress` on an outer view hears a key before the focused view
+    /// inside does — as a shortcut (`keyboardShortcut`, or a menu's key
+    /// equivalent) would — so the presenter has to stand aside itself. A
+    /// SwiftUI view inside that holds the focus, such as a moved camera, hears
+    /// only the keys passed on here: Escape, while the overview is shut.
     func deckKeys<D: Deck>(_ controller: DeckController<D>) -> some View {
         modifier(DeckKeys(controller: controller))
     }
@@ -18,9 +21,15 @@ extension View {
 private struct DeckKeys<D: Deck>: ViewModifier {
     let controller: DeckController<D>
 
-    /// Whether the view holds the focus, which it must for any key to reach it.
+    /// Whether the view holds the focus itself.
     ///
-    /// It takes it when it appears; a view inside may take it from there.
+    /// Keys reach it while it, or a view inside it, holds the focus. It takes
+    /// the focus when it appears, and a view inside may take it from there —
+    /// a camera the presenter moves does. It takes it back when the slide
+    /// changes: the view that held it may be gone, and with the focus nowhere
+    /// no key would reach the talk at all.
+    ///
+    /// Not `defaultFocus`: while it is set, no view inside can take the focus.
     @FocusState private var isFocused: Bool
 
     func body(content: Content) -> some View {
@@ -28,8 +37,10 @@ private struct DeckKeys<D: Deck>: ViewModifier {
             .focusable()
             .focusEffectDisabled()
             .focused($isFocused)
-            .defaultFocus($isFocused, true)
             .onAppear {
+                isFocused = true
+            }
+            .onChange(of: controller.slideNumber) {
                 isFocused = true
             }
             .onKeyPress(phases: [.down, .repeat]) { press in
@@ -38,7 +49,10 @@ private struct DeckKeys<D: Deck>: ViewModifier {
                         for: press.key,
                         modifiers: press.modifiers,
                         isRepeat: press.phase == .repeat,
-                        in: controller.commandContext
+                        in: DeckCommand.Context(
+                            isOverviewPresented: controller.isOverviewPresented,
+                            isTyping: isTyping
+                        )
                     )
                 else {
                     return .ignored
@@ -46,5 +60,14 @@ private struct DeckKeys<D: Deck>: ViewModifier {
                 command.perform(on: controller)
                 return .handled
             }
+    }
+
+    /// Whether the focus is in a view that is typed in.
+    ///
+    /// Read from AppKit: a SwiftUI `TextField` and a web page both hold the
+    /// focus as an AppKit view that takes text input, while a SwiftUI view
+    /// that is merely focusable does not.
+    private var isTyping: Bool {
+        NSApp.keyWindow?.firstResponder is NSTextInputClient
     }
 }

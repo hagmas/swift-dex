@@ -7,8 +7,8 @@ import SwiftUI
 /// signal that it is back on. That is why it is not hidden from the audience:
 /// it is part of the performance, like the grid overview, rather than chrome.
 ///
-/// The key that does the same, Escape in a talk, is the host's to give: it
-/// calls `DeckController.returnCameraToScript()`.
+/// Escape does the same: the camera takes the focus when the presenter moves
+/// it, and answers the key itself (`CameraView`).
 ///
 /// It belongs outside the camera transform. Inside it, the control would travel
 /// with the canvas and leave the screen exactly when it is needed.

@@ -103,5 +103,5 @@ struct MyApp: App {
 `DeckView`, in `SwiftDex` itself, only draws a Deck as its `DeckController` says. Use it with a controller of your own to step through a Deck by other means.
 
 ## 4. Interacting with the Screen
-`PresentationView` can be clicked to advance the scenario set in the Deck (move the slide forward, execute an action). The left half of the screen is assigned the "backward" operation, and the right half is assigned the "forward" operation. The arrow keys do the same, `G` opens and closes the overview of every slide, and `Escape` closes it, or puts back the camera when it has been moved with the trackpad. A key is a command only when nothing focused in the slide, such as a text field, uses it first.
+`PresentationView` can be clicked to advance the scenario set in the Deck (move the slide forward, execute an action). The left half of the screen is assigned the "backward" operation, and the right half is assigned the "forward" operation. The arrow keys do the same, `G` opens and closes the overview of every slide, and `Escape` closes it, or puts back the camera when it has been moved with the trackpad. No key is a command while something in the slide that is typed in, such as a text field or a web page, has the focus.
 

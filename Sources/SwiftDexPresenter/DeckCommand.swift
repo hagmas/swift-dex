@@ -3,27 +3,29 @@ import SwiftUI
 
 /// What a key asks of a talk: one of the moves a `DeckController` makes.
 ///
-/// Keys are read here, outside `DeckView`, so that a view in the deck that
-/// wants the keys — a text field, a web page in a demo — has them first. Only
-/// a key it leaves unhandled reaches the presenter and becomes a command.
+/// Keys are read here, outside `DeckView`, and none becomes a command while a
+/// view that is typed in — a text field, a web page in a demo — holds the
+/// focus: the keys are its own.
 enum DeckCommand: Equatable {
     case forward
     case backward
     case toggleOverview
     case closeOverview
-    case returnCameraToScript
 
     /// What the talk is doing when a key arrives, which decides what the key
     /// means.
     struct Context: Equatable {
         var isOverviewPresented: Bool
-        var isCameraOffScript: Bool
+
+        /// Whether a view that is typed in holds the focus.
+        var isTyping = false
     }
 
     /// The command a key press asks for, if any.
     ///
-    /// Keys held down with ⌘, ⌥, ⌃ or ⇧ are never commands: they are left for
-    /// the menus and for whatever else the window holds.
+    /// No key is a command while something is typed in. Keys held down with
+    /// ⌘, ⌥, ⌃ or ⇧ are never commands: they are left for the menus and for
+    /// whatever else the window holds.
     ///
     /// - Parameters:
     ///   - key: The key pressed.
@@ -37,6 +39,9 @@ enum DeckCommand: Equatable {
         isRepeat: Bool,
         in context: Context
     ) -> DeckCommand? {
+        guard !context.isTyping else {
+            return nil
+        }
         guard modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else {
             return nil
         }
@@ -50,13 +55,9 @@ enum DeckCommand: Equatable {
         case "g":
             return isRepeat ? nil : .toggleOverview
         case .escape:
-            if isRepeat {
-                return nil
-            }
-            if context.isOverviewPresented {
-                return .closeOverview
-            }
-            return context.isCameraOffScript ? .returnCameraToScript : nil
+            // Left alone otherwise, for a view inside that has something of
+            // its own to undo, such as a camera the presenter has moved.
+            return context.isOverviewPresented && !isRepeat ? .closeOverview : nil
         default:
             return nil
         }
@@ -72,17 +73,6 @@ enum DeckCommand: Equatable {
             controller.backward()
         case .toggleOverview, .closeOverview:
             controller.toggleOverview()
-        case .returnCameraToScript:
-            controller.returnCameraToScript()
         }
-    }
-}
-
-extension DeckController {
-    var commandContext: DeckCommand.Context {
-        DeckCommand.Context(
-            isOverviewPresented: isOverviewPresented,
-            isCameraOffScript: isCameraOffScript
-        )
     }
 }

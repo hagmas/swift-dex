@@ -4,9 +4,9 @@ import XCTest
 @testable import SwiftDexPresenter
 
 final class DeckCommandTests: XCTestCase {
-    private let presenting = DeckCommand.Context(isOverviewPresented: false, isCameraOffScript: false)
-    private let browsing = DeckCommand.Context(isOverviewPresented: true, isCameraOffScript: false)
-    private let cameraMoved = DeckCommand.Context(isOverviewPresented: false, isCameraOffScript: true)
+    private let presenting = DeckCommand.Context(isOverviewPresented: false)
+    private let browsing = DeckCommand.Context(isOverviewPresented: true)
+    private let typing = DeckCommand.Context(isOverviewPresented: false, isTyping: true)
 
     private func command(
         _ key: KeyEquivalent,
@@ -43,16 +43,14 @@ final class DeckCommandTests: XCTestCase {
         XCTAssertNil(command("g", isRepeat: true, in: presenting))
     }
 
-    func test_escape_closesTheOverviewFirst() {
-        let both = DeckCommand.Context(isOverviewPresented: true, isCameraOffScript: true)
-        XCTAssertEqual(command(.escape, in: both), .closeOverview)
+    func test_escape_closesTheOverview() {
+        XCTAssertEqual(command(.escape, in: browsing), .closeOverview)
+        XCTAssertNil(command(.escape, isRepeat: true, in: browsing))
     }
 
-    func test_escape_returnsAMovedCamera() {
-        XCTAssertEqual(command(.escape, in: cameraMoved), .returnCameraToScript)
-    }
-
-    func test_escape_isLeftAloneWhenThereIsNothingToUndo() {
+    func test_escape_isLeftToTheSlideWhilePresenting() {
+        // A camera the presenter has moved takes Escape itself, as the view
+        // that holds the focus.
         XCTAssertNil(command(.escape, in: presenting))
     }
 
@@ -61,6 +59,14 @@ final class DeckCommandTests: XCTestCase {
             XCTAssertNil(command(.rightArrow, modifier, in: presenting))
             XCTAssertNil(command("g", modifier, in: presenting))
         }
+    }
+
+    func test_noKey_isACommand_whileSomethingIsTypedIn() {
+        for key: KeyEquivalent in [.rightArrow, .leftArrow, "g", .escape] {
+            XCTAssertNil(command(key, in: typing))
+        }
+        let typingOverOverview = DeckCommand.Context(isOverviewPresented: true, isTyping: true)
+        XCTAssertNil(command(.escape, in: typingOverOverview))
     }
 
     func test_otherKeys_areLeftAlone() {

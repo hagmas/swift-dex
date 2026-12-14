@@ -176,8 +176,10 @@ private struct SlideChooser<D: Deck>: View {
 /// The slide chosen, played as in a talk, to step through its clicks: with
 /// the buttons below it, a click on its right or left half, or the arrows.
 ///
-/// The arrows are read with `onKeyPress`, which hears a key only once the
-/// focused view has passed on it, so a setting being typed in keeps them.
+/// The arrows are read with `onKeyPress`, so they reach the preview only while
+/// the focus is in it: a setting being typed in, beside it, keeps them. Within
+/// it they are left to anything typed in that a slide holds, as a talk leaves
+/// them.
 private struct SlidePreview<D: Deck>: View {
     let controller: DeckController<D>
 
@@ -225,7 +227,9 @@ private struct SlidePreview<D: Deck>: View {
             isFocused = true
         }
         .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { press in
-            guard press.modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else {
+            guard press.modifiers.isDisjoint(with: [.command, .option, .control, .shift]),
+                !(NSApp.keyWindow?.firstResponder is NSTextInputClient)
+            else {
                 return .ignored
             }
             if press.key == .rightArrow {

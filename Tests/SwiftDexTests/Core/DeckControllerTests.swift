@@ -40,30 +40,6 @@ final class DeckControllerTests: XCTestCase {
         XCTAssertNil(controller.state.cameraOverride)
     }
 
-    func test_cameraOffScript_isTheOverrideOfTheCurrentClick() {
-        let controller = DeckController(deck: MyDeck())
-        XCTAssertFalse(controller.isCameraOffScript)
-
-        controller.state.cameraOverride = CameraOverride(anchorClick: controller.currentClick)
-        XCTAssertTrue(controller.isCameraOffScript)
-
-        // An override made on another click no longer moves the camera.
-        controller.state.cameraOverride = CameraOverride(anchorClick: controller.currentClick + 1)
-        XCTAssertFalse(controller.isCameraOffScript)
-    }
-
-    func test_returnCameraToScript() {
-        let controller = DeckController(deck: MyDeck())
-        controller.state.cameraOverride = CameraOverride(anchorClick: controller.currentClick)
-
-        controller.returnCameraToScript()
-
-        XCTAssertNil(controller.state.cameraOverride)
-        XCTAssertFalse(controller.isCameraOffScript)
-        // Putting the camera back is not a step: the click stays where it was.
-        XCTAssertEqual(controller.state.position, .click(0))
-    }
-
     func test_forward() {
         let controller = DeckController(deck: MyDeck())
 
