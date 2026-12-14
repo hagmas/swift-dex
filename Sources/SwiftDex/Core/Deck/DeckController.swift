@@ -160,7 +160,7 @@ public final class DeckController<D: Deck> {
     ///
     /// Choosing the slide it is on only dismisses the overview, leaving the
     /// slide where it was.
-    public func select(slideNumber: Int) {
+    func select(slideNumber: Int) {
         if slideNumber != self.slideNumber {
             randomAccess(slideNumber: slideNumber)
         }
