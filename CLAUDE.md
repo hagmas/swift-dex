@@ -62,9 +62,10 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 - Supports nested flows for organizing complex presentations
 - Example transitions: `.push()`, `.matched()`, `.customPush()`
 
-**DeckView / PresentationView**: Drawing a deck, and presenting one
+**DeckView / PresentationView / DeckScenes**: Drawing a deck, and presenting one
 - `DeckView` (SwiftDex) draws a deck as its `DeckController` says and moves nothing by itself. It answers only input on what it draws: a click on a cell of the overview, the trackpad on a slide's camera
 - `PresentationView` (SwiftDexPresenter) is `DeckView` stepped through with clicks and keys. Keys are read with `onKeyPress` (`DeckKeys`), not `keyboardShortcut`. Either way an outer view hears a key before the focused view inside it does, so `DeckKeys` takes no key while a view that is typed in (an AppKit `NSTextInputClient`: a text field, a web page) holds the focus; a SwiftUI view that holds the focus, such as a moved camera, gets only the keys `DeckKeys` passes on. What a key means is `DeckCommand`, testable without a window
+- `DeckScenes` (SwiftDexPresenter) is the app's scenes: two `Window`s, the audience's (`PresentationView`) and the presenter's (`PresenterView`), on one `DeckController` the scene owns, so closing a window loses nothing. Both draw everything themselves, and either steps the talk
 
 **Action**: Animations and dynamic behaviors within slides
 - Applied sequentially when advancing through a slide
@@ -77,7 +78,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 2. **Result Builders**: Uses `@ActionContainerBuilder` and `@ViewBuilder` extensively  
 3. **Protocol-Based Design**: Core functionality defined through protocols (`Deck`, `Slide`, `Flow`, `Action`)
 4. **State in Slides**: What changes on a click goes through Actions. Views inside a slide may still keep their own state with `@State` — interactive views are fine — but navigating back discards it, so a rewound slide renders as it did on first entry
-5. **State shared across windows**: Plain `@State` forks between the presentation window and its mirrors (e.g. a presenter display). Use `@SlideValue` instead when both should show the same value: it is keyed by `ElementID`, lives in the controller's `SlideValueStore`, and is cleared on any backward step, jump, or slide transition. `VideoView` is the worked example. `\.isMirror` tells a view it is drawing on a mirror
+5. **State shared across windows**: Plain `@State` forks between the presentation window and its mirrors (e.g. a presenter display). Use `@SlideValue` instead when both should show the same value: it is keyed by `ElementID`, lives in the controller's `SlideValueStore`, and is cleared on any backward step, jump, or slide transition. `VideoView` is the worked example.
 
 ### Custom Views
 - **Bullets**: Bulleted list with item-by-item animations
@@ -101,7 +102,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 - `Tests/LoomTests/` - Loom's test suite
 - `Examples/SwiftDexExample/` - Example presentation demonstrating features
 - `Examples/LoomLab/` - Loom's workbench (see Loom Lab above)
-- `Sources/SwiftDexPresenter/` - Presenting: `PresentationView`, and the keys and clicks that step a talk (the windows it is shown in are to come). It depends on SwiftDex; SwiftDex knows nothing about it
+- `Sources/SwiftDexPresenter/` - Presenting: `DeckScenes` (the audience and presenter windows), `PresentationView`, `PresenterView`, and the keys and clicks that step a talk. It depends on SwiftDex; SwiftDex knows nothing about it
 - `Sources/SwiftDexExport/` - Export: `DeckExporter`, a window that plays a deck's slides by themselves and writes them to movies, gifs and PDFs. It depends on SwiftDex; SwiftDex knows nothing about it
 - `Examples/SwiftDexExampleExporter/` - The example deck again, as an app that exports it (see Export above)
 
