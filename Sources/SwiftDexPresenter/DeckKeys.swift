@@ -61,6 +61,16 @@ private struct DeckKeys<D: Deck>: ViewModifier {
             .onAppear {
                 isFocused = true
             }
+            // A view put in place of another, as a talk takes the preview's
+            // place, may ask for the focus before it is in its window, and
+            // the window then holds no focus at all. Taken whenever the window
+            // becomes key with the focus nowhere, it is there by the first key.
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) {
+                guard let key = $0.object as? NSWindow, key === window.window, isFocusNowhere else {
+                    return
+                }
+                isFocused = true
+            }
             .onChange(of: controller.slideNumber) {
                 // Once the old slide's views have gone, with any focus they
                 // held.
