@@ -6,7 +6,8 @@ import SwiftUI
 /// The deck's window opens on its preview: every slide in a list, the one
 /// chosen played a click at a time, and its notes. The play button starts the
 /// talk at that slide. Played in this window, the talk takes the window's
-/// place, ready to be shared as it is, and the presenter's window opens beside
+/// place, its title bar hidden until the pointer comes up to it, ready to be
+/// shared as it is, and the presenter's window opens beside
 /// it with the slide's notes, the two stepping the same talk. The stop button,
 /// or Escape once nothing else is there to undo, ends it, and the window is
 /// the preview again.
@@ -83,6 +84,7 @@ private struct DeckWindowContent<D: Deck>: View {
                 PresentationView(controller: session.controller, isOverviewPresented: $talk.isOverviewPresented) {
                     session.end()
                 }
+                .hoverTitleBar()
             }
             else {
                 PreviewView(session: session)
