@@ -43,7 +43,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 ### Primary Components
 
 **Deck**: Top-level container that defines a presentation flow
-- Implements `Deck` protocol with a `flow` property
+- Implements `Deck` protocol with a `title` (names its windows and exported files) and a `flow` property
 - Can specify custom `DeckStyle` for presentation-wide styling
 - Example: `MyDeck` in `Examples/SwiftDexExample/MyDeck.swift`
 

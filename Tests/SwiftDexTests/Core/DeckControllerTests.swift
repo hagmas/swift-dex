@@ -218,6 +218,8 @@ final class DeckControllerTests: XCTestCase {
 }
 
 private struct MyDeck: Deck {
+    let title = "MyDeck"
+
     var flow: some Flow {
         Slide01()
             .next(Slide02())
@@ -266,6 +268,8 @@ private struct Slide03: Slide {
 }
 
 private struct OverviewDeck: Deck {
+    let title = "OverviewDeck"
+
     var flow: some Flow {
         Slide02()
             .next(Slide02())

@@ -215,6 +215,8 @@ private struct ScrollDeckStyle: DeckStyle {}
 
 /// Twenty slides: five rows, which is more than the viewport holds.
 private struct ScrollDeck: Deck {
+    let title = "ScrollDeck"
+
     typealias Style = ScrollDeckStyle
 
     var flow: some Flow {

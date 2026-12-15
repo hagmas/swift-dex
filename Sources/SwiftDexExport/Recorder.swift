@@ -85,7 +85,7 @@ struct Recorder<D: Deck> {
             for slide in runs.joined() where !slides.contains(slide) {
                 slides.append(slide)
             }
-            let name = settings.runs.isEmpty ? "\(D.self)" : "\(D.self) \(Self.name(of: settings.runs))"
+            let name = settings.runs.isEmpty ? fileTitle : "\(fileTitle) \(Self.name(of: settings.runs))"
             let url = settings.folder.appending(path: "\(name).pdf")
             do {
                 let pages = try await writePDF(of: slides, to: url)
@@ -101,6 +101,12 @@ struct Recorder<D: Deck> {
             }
         }
         return true
+    }
+
+    /// The deck's title as the start of a file's name: a slash or a colon,
+    /// which a name cannot hold, becomes a dash.
+    private var fileTitle: String {
+        String(controller.title.map { $0 == "/" || $0 == ":" ? "-" : $0 })
     }
 
     /// What a run of slides is called, in what is said and in its files'
@@ -131,7 +137,7 @@ struct Recorder<D: Deck> {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "The window is gone"])
         }
         let size = Self.movieSize(width: settings.width)
-        let name = "\(D.self) \(Self.name(of: run))"
+        let name = "\(fileTitle) \(Self.name(of: run))"
         let movie =
             settings.format == .mov
             ? try MovieWriter(

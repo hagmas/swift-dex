@@ -2,6 +2,8 @@ import SwiftDex
 import SwiftUI
 
 struct MyDeck: Deck {
+    let title = "Introducing SwiftDex"
+
     var flow: some Flow {
         Title(title: "Introducing SwiftDex")
             .next(Introduction(), transition: .customPush())

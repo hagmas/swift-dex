@@ -44,6 +44,8 @@ final class DeckSessionTests: XCTestCase {
 }
 
 private struct TwoSlides: Deck {
+    let title = "TwoSlides"
+
     var flow: some Flow {
         Plain()
             .next(Stepped())

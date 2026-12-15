@@ -22,6 +22,9 @@ import SwiftUI
 public final class DeckController<D: Deck> {
     let flow: [(any Slide, SlideTransition)]
 
+    /// The deck's title.
+    public let title: String
+
     var state = SlideState()
     private(set) var slideID = UUID()
 
@@ -45,6 +48,7 @@ public final class DeckController<D: Deck> {
     ///   - slideNumber: The slide to start on. Defaults to the first slide.
     public init(deck: D, slideNumber: Int = 0) {
         self.flow = deck.flow.flatten()
+        self.title = deck.title
         self.slideNumber = min(max(0, slideNumber), flow.count - 1)
         state = SlideState(actionContainer: flow[self.slideNumber].0.actionContainer)
 

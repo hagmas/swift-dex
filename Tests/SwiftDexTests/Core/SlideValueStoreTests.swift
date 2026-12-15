@@ -75,6 +75,8 @@ final class SlideValueStoreTests: XCTestCase {
 }
 
 private struct StoreDeck: Deck {
+    let title = "StoreDeck"
+
     var flow: some Flow {
         ActionSlide()
             .next(PlainSlide())

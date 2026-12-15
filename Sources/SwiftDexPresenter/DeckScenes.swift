@@ -35,7 +35,7 @@ public struct DeckScenes<D: Deck>: Scene {
 
     /// The deck's window and the presenter's.
     public var body: some Scene {
-        Window(String(describing: D.self), id: DeckWindow.deck.rawValue) {
+        Window(session.controller.title, id: DeckWindow.deck.rawValue) {
             DeckWindowContent(session: session)
         }
         .defaultSize(width: 1100, height: 700)
