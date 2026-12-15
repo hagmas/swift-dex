@@ -27,6 +27,14 @@ struct Introduction: StandardLayoutSlide {
     var actionContainer: ActionContainer {
         ApplyByItem(.fadeInFromUp, to: .bullets)
     }
+
+    var notes: String {
+        """
+        - One line on what SwiftDex is: slides written as SwiftUI.
+        - Each click brings in the next point.
+        - Mention that `Bullets`, `Code` and `Flipper` come later.
+        """
+    }
 }
 
 #Preview {

@@ -1,37 +1,49 @@
 import SwiftDex
 import SwiftUI
 
-/// The presenter's window: the talk as the audience sees it, and buttons to
-/// step it.
+/// The presenter's window while a talk is played in the deck's own window:
+/// the slide's notes, and buttons to step the talk and to stop it.
 ///
-/// The slide is a `PresentationView` of its own on the same controller, so it
-/// is clicked and keyed through as the audience's is.
+/// It shows no slide. The talk is in the window beside it, and is clicked and
+/// keyed through there as well as stepped from here.
 public struct PresenterView<D: Deck>: View {
     let controller: DeckController<D>
+    private let onStop: (() -> Void)?
 
     /// Shows the talk the given controller drives.
     ///
-    /// - Parameter controller: The presentation state to observe and drive.
-    public init(controller: DeckController<D>) {
+    /// - Parameters:
+    ///   - controller: The presentation state to observe and drive.
+    ///   - onStop: What the stop button does. Without it there is no stop
+    ///     button.
+    public init(controller: DeckController<D>, onStop: (() -> Void)? = nil) {
         self.controller = controller
+        self.onStop = onStop
     }
 
-    /// The slide, with the controls under it.
+    /// The notes, with the controls under them.
     public var body: some View {
-        VStack(spacing: 12) {
-            PresentationView(controller: controller)
-                .aspectRatio(D.deckStyle.slideSize, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .shadow(radius: 2)
+        VStack(spacing: 0) {
+            NotesView(notes: controller.notes)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Divider()
             controls
+                .padding(12)
         }
-        .padding(20)
-        .background(.background.secondary)
+        .deckKeys(controller, onExit: onStop)
     }
 
     private var controls: some View {
         HStack(spacing: 16) {
+            if let onStop {
+                Button {
+                    onStop()
+                } label: {
+                    Image(systemName: "stop.fill")
+                }
+                .help("Stop the talk and go back to the preview")
+            }
+            Spacer()
             Button {
                 controller.backward()
             } label: {
@@ -43,13 +55,14 @@ public struct PresenterView<D: Deck>: View {
                     + "click \(controller.currentClick) of \(controller.totalClicks)"
             )
             .monospacedDigit()
-            .frame(minWidth: 220)
+            .frame(minWidth: 200)
             Button {
                 controller.forward()
             } label: {
                 Image(systemName: "chevron.right")
             }
             .help("A click on")
+            Spacer()
         }
     }
 }

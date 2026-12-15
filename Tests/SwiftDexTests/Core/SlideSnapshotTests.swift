@@ -57,6 +57,8 @@ final class SlideSnapshotTests: XCTestCase {
 
 /// One small slide: a red square that fades in on the first click.
 private struct SquareDeck: Deck {
+    let title = "SquareDeck"
+
     struct Style: DeckStyle {
         static var slideSize: CGSize {
             CGSize(width: 200, height: 100)

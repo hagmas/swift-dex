@@ -58,7 +58,7 @@ public struct DeckExporter<D: Deck>: Scene {
 
     /// The exporter's window, and the window movies and gifs are recorded in.
     public var body: some Scene {
-        Window(String("\(D.self) Export"), id: "exporter") {
+        Window("\(model.deck.title) Export", id: "exporter") {
             switch launch {
             case .export(let settings):
                 CaptureView(deck: model.deck, settings: settings) { report in

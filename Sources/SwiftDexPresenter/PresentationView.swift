@@ -23,6 +23,9 @@ public struct PresentationView<D: Deck>: View {
     // As in `DeckView`: a privately owned controller lives in @State to survive
     // the parent's body, an external one is held as a plain reference.
     private let externalController: DeckController<D>?
+
+    /// What Escape does once nothing in the talk is left for it to undo.
+    private var onEnd: (() -> Void)?
     @State private var ownedController: DeckController<D>?
 
     private var controller: DeckController<D> {
@@ -47,6 +50,17 @@ public struct PresentationView<D: Deck>: View {
         self._ownedController = State(initialValue: nil)
     }
 
+    /// Presents the deck the given controller drives, ended by Escape.
+    ///
+    /// - Parameters:
+    ///   - controller: The presentation state to observe and drive.
+    ///   - onEnd: Called for Escape when a moved camera and the overview have
+    ///     had theirs, and nothing is being typed in.
+    init(controller: DeckController<D>, onEnd: @escaping () -> Void) {
+        self.init(controller: controller)
+        self.onEnd = onEnd
+    }
+
     /// The deck, with a click and the keys to step through it.
     public var body: some View {
         DeckView(controller: controller)
@@ -56,6 +70,6 @@ public struct PresentationView<D: Deck>: View {
             } onRight: {
                 controller.forward()
             }
-            .deckKeys(controller)
+            .deckKeys(controller, onExit: onEnd)
     }
 }

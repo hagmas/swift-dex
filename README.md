@@ -72,6 +72,8 @@ It's possible to specify multiple `Action`s within a Slide. Advancing the slide 
 A Deck can be defined with the slide instances and information about transitions between slides.
 ```swift
 struct MyDeck: Deck {
+    let title = "My Talk"
+
     var flow: some Flow {
         Slide01()
             .next(Slide02(), transition: .push())
@@ -83,10 +85,10 @@ struct MyDeck: Deck {
     }
 }
 ```
-`Flow` is a struct for specifying the sequence of slides and transition information. You can also specify a `DeckStyle` to be applied to the entire Deck. Define a type that conforms to the `DeckStyle` protocol and set it within the Deck.
+`title` names the windows the Deck is shown in and the files it is exported to. `Flow` is a struct for specifying the sequence of slides and transition information. You can also specify a `DeckStyle` to be applied to the entire Deck. Define a type that conforms to the `DeckStyle` protocol and set it within the Deck.
 
 ## 3. Presenting a Deck with `DeckScenes`
-`DeckScenes`, in the `SwiftDexPresenter` library, presents a Deck in two windows: one for the audience, and one for the presenter, with the slide and buttons to step through it. Both show the same talk, and either window steps it. Each can be closed and opened again from the Window menu.
+`DeckScenes`, in the `SwiftDexPresenter` library, opens a Deck in a window of its own, previewed: every slide in a list, the one chosen played a click at a time, and its notes. The play button starts the talk at that slide. **Play in this Window** plays it in the same window, ready to be shared (in a video call, say) as it is, and opens the presenter's window beside it, with the slide's notes and buttons to step the talk or stop it. Either window steps the talk. The stop button, or `Escape`, ends it and brings the preview back.
 ```swift
 import SwiftDexPresenter
 import SwiftUI
@@ -100,8 +102,17 @@ struct MyApp: App {
 ```
 For a single window, use `PresentationView(deck: MyDeck())` in a `WindowGroup` instead. Either way the slides are scaled to fit, keeping their aspect ratio.
 
+A slide's notes, shown to the presenter, are its `notes`. Inline Markdown is drawn.
+```swift
+struct Intro: Slide {
+    var notes: String {
+        "Start with **why**."
+    }
+}
+```
+
 `DeckView`, in `SwiftDex` itself, only draws a Deck as its `DeckController` says. Use it with a controller of your own to step through a Deck by other means.
 
 ## 4. Interacting with the Screen
-A slide can be clicked, in either window, to advance the scenario set in the Deck (move the slide forward, execute an action). The left half of the screen is assigned the "backward" operation, and the right half is assigned the "forward" operation. The arrow keys do the same, `G` opens and closes the overview of every slide, and `Escape` closes it, or puts back the camera when it has been moved with the trackpad. No key is a command while something in the slide that is typed in, such as a text field or a web page, has the focus.
+A slide can be clicked, in either window, to advance the scenario set in the Deck (move the slide forward, execute an action). The left half of the screen is assigned the "backward" operation, and the right half is assigned the "forward" operation. The arrow keys do the same, `G` opens and closes the overview of every slide, and `Escape` closes it, or puts back the camera when it has been moved with the trackpad, or else, once there is neither, ends the talk. No key is a command while something in the slide that is typed in, such as a text field or a web page, has the focus.
 

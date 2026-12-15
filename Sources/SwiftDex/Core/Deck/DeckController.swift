@@ -22,6 +22,9 @@ import SwiftUI
 public final class DeckController<D: Deck> {
     let flow: [(any Slide, SlideTransition)]
 
+    /// The deck's title.
+    public let title: String
+
     var state = SlideState()
     private(set) var slideID = UUID()
 
@@ -45,6 +48,7 @@ public final class DeckController<D: Deck> {
     ///   - slideNumber: The slide to start on. Defaults to the first slide.
     public init(deck: D, slideNumber: Int = 0) {
         self.flow = deck.flow.flatten()
+        self.title = deck.title
         self.slideNumber = min(max(0, slideNumber), flow.count - 1)
         state = SlideState(actionContainer: flow[self.slideNumber].0.actionContainer)
 
@@ -121,16 +125,25 @@ public final class DeckController<D: Deck> {
     }
 
     /// Jumps directly to the beginning of the given slide.
+    ///
+    /// The slide it is on is no exception: it is started afresh, and whatever
+    /// was clicked through, moved or played on it before is gone. A caller
+    /// that wants to leave the current slide as it is, such as a list whose
+    /// selected row is clicked again, checks for it before calling.
     public func randomAccess(slideNumber: Int) {
-        guard self.slideNumber != slideNumber,
-            0 <= slideNumber && slideNumber < flow.count
-        else {
+        guard 0 <= slideNumber && slideNumber < flow.count else {
             return
         }
         slideValueStore.clear()
         self.slideNumber = slideNumber
+        slideID = UUID()
         state = SlideState(actionContainer: flow[slideNumber].0.actionContainer)
         state.latestUserOperation = .randomAccess
+    }
+
+    /// The notes of the slide currently being presented.
+    public var notes: String {
+        flow[slideNumber].0.notes
     }
 
     /// Whether the grid overview is currently presented on the deck's surfaces.
@@ -148,8 +161,13 @@ public final class DeckController<D: Deck> {
     }
 
     /// Jumps to the given slide and dismisses the grid overview.
-    public func select(slideNumber: Int) {
-        randomAccess(slideNumber: slideNumber)
+    ///
+    /// Choosing the slide it is on only dismisses the overview, leaving the
+    /// slide where it was.
+    func select(slideNumber: Int) {
+        if slideNumber != self.slideNumber {
+            randomAccess(slideNumber: slideNumber)
+        }
         withAnimation(overviewAnimation) {
             isOverviewPresented = false
         }

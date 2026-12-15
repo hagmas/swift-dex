@@ -43,12 +43,12 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 ### Primary Components
 
 **Deck**: Top-level container that defines a presentation flow
-- Implements `Deck` protocol with a `flow` property
+- Implements `Deck` protocol with a `title` (names its windows and exported files) and a `flow` property
 - Can specify custom `DeckStyle` for presentation-wide styling
 - Example: `MyDeck` in `Examples/SwiftDexExample/MyDeck.swift`
 
 **Slide**: Individual presentation slides
-- Implement `Slide` protocol with `content` and optional `background` views  
+- Implement `Slide` protocol with `content` and optional `background` views, and optional `notes` for the presenter  
 - Can define `actionContainer` for animations using `@ActionContainerBuilder`
 - Click-driven changes go through Actions; views inside a slide may still hold their own state (see State in Slides below)
 
@@ -65,7 +65,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 **DeckView / PresentationView / DeckScenes**: Drawing a deck, and presenting one
 - `DeckView` (SwiftDex) draws a deck as its `DeckController` says and moves nothing by itself. It answers only input on what it draws: a click on a cell of the overview, the trackpad on a slide's camera
 - `PresentationView` (SwiftDexPresenter) is `DeckView` stepped through with clicks and keys. Keys are read with `onKeyPress` (`DeckKeys`), not `keyboardShortcut`. Either way an outer view hears a key before the focused view inside it does, so `DeckKeys` takes no key while a view that is typed in (an AppKit `NSTextInputClient`: a text field, a web page) holds the focus; a SwiftUI view that holds the focus, such as a moved camera, gets only the keys `DeckKeys` passes on. What a key means is `DeckCommand`, testable without a window
-- `DeckScenes` (SwiftDexPresenter) is the app's scenes: two `Window`s, the audience's (`PresentationView`) and the presenter's (`PresenterView`), on one `DeckController` the scene owns, so closing a window loses nothing. Both draw everything themselves, and either steps the talk
+- `DeckScenes` (SwiftDexPresenter) is the app's scenes: the deck's window, which opens on a preview (`PreviewView`: slide list, the chosen slide, its notes) and plays the talk in place when Play in this Window is chosen, and the presenter's window (`PresenterView`: notes, buttons to step and to stop, no slide), opened while the talk plays. Both run on one `DeckController` in a `DeckSession`, which a talk starts afresh on (`randomAccess(slideNumber:)`, which rewinds even the slide it is on). Escape ends the talk last of all, through `onExitCommand`, which unlike `onKeyPress` reaches the focused view first, so a moved camera answers it before the talk ends
 
 **Action**: Animations and dynamic behaviors within slides
 - Applied sequentially when advancing through a slide
@@ -102,7 +102,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 - `Tests/LoomTests/` - Loom's test suite
 - `Examples/SwiftDexExample/` - Example presentation demonstrating features
 - `Examples/LoomLab/` - Loom's workbench (see Loom Lab above)
-- `Sources/SwiftDexPresenter/` - Presenting: `DeckScenes` (the audience and presenter windows), `PresentationView`, `PresenterView`, and the keys and clicks that step a talk. It depends on SwiftDex; SwiftDex knows nothing about it
+- `Sources/SwiftDexPresenter/` - Presenting: `DeckScenes` (the deck's window, previewed or played, and the presenter's window), `PreviewView`, `PresentationView`, `PresenterView`, and the keys and clicks that step a talk. It depends on SwiftDex; SwiftDex knows nothing about it
 - `Sources/SwiftDexExport/` - Export: `DeckExporter`, a window that plays a deck's slides by themselves and writes them to movies, gifs and PDFs. It depends on SwiftDex; SwiftDex knows nothing about it
 - `Examples/SwiftDexExampleExporter/` - The example deck again, as an app that exports it (see Export above)
 

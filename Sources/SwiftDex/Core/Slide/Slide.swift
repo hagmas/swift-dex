@@ -28,9 +28,22 @@ public protocol Slide: Flow {
     /// Derived from `canvas` by default: a slide with somewhere to go can be
     /// moved. Write it to override that in either direction.
     var cameraControl: CameraControl { get }
+
+    /// What the presenter means to say over this slide, shown to them and not
+    /// to the audience.
+    ///
+    /// Inline Markdown is drawn: `**bold**`, `*italic*`, `` `code` `` and
+    /// links. One text for the whole slide, however many clicks it has; a
+    /// list that follows the clicks reads well. Empty by default.
+    var notes: String { get }
 }
 
 public extension Slide {
+    /// Default value for `notes`: none.
+    var notes: String {
+        ""
+    }
+
     /// Default value for `background`.
     var background: some View {
         EmptyView()

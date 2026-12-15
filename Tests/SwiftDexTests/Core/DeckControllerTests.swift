@@ -160,6 +160,38 @@ final class DeckControllerTests: XCTestCase {
         XCTAssertEqual(controller.slideNumber, 0)
         XCTAssertEqual(controller.state.actionContainer.capacity, 2)
     }
+
+    func test_randomAccess_rewindsTheSlideItIsOn() {
+        let controller = DeckController(deck: MyDeck())
+        controller.forward()
+        controller.state.cameraOverride = CameraOverride(anchorClick: 1)
+        let slideID = controller.slideID
+
+        controller.randomAccess(slideNumber: 0)
+
+        XCTAssertEqual(controller.slideNumber, 0)
+        XCTAssertEqual(controller.state.position, .click(0))
+        XCTAssertNil(controller.state.cameraOverride)
+        // The slide's views are made afresh.
+        XCTAssertNotEqual(controller.slideID, slideID)
+    }
+
+    func test_randomAccess_ignoresASlideOutOfRange() {
+        let controller = DeckController(deck: MyDeck())
+        controller.randomAccess(slideNumber: 1)
+
+        controller.randomAccess(slideNumber: 99)
+        XCTAssertEqual(controller.slideNumber, 1)
+    }
+
+    func test_notes_areTheCurrentSlides() {
+        let controller = DeckController(deck: MyDeck())
+        XCTAssertEqual(controller.notes, "")
+
+        controller.randomAccess(slideNumber: 1)
+        XCTAssertEqual(controller.notes, "Say why.")
+    }
+
     func test_overview() {
         let controller = DeckController(deck: OverviewDeck())
         XCTAssertFalse(controller.isOverviewPresented)
@@ -173,15 +205,21 @@ final class DeckControllerTests: XCTestCase {
         XCTAssertEqual(controller.slideNumber, 2)
         XCTAssertEqual(controller.state.latestUserOperation, .randomAccess)
 
-        // Selecting the current slide still dismisses.
+        // Selecting the current slide still dismisses, and leaves the slide
+        // where it was.
+        controller.forward()
+        let position = controller.state.position
         controller.toggleOverview()
         controller.select(slideNumber: 2)
         XCTAssertFalse(controller.isOverviewPresented)
         XCTAssertEqual(controller.slideNumber, 2)
+        XCTAssertEqual(controller.state.position, position)
     }
 }
 
 private struct MyDeck: Deck {
+    let title = "MyDeck"
+
     var flow: some Flow {
         Slide01()
             .next(Slide02())
@@ -209,6 +247,10 @@ private struct Slide02: Slide {
             EmptyView()
         }
     }
+
+    var notes: String {
+        "Say why."
+    }
 }
 
 private struct Slide03: Slide {
@@ -226,6 +268,8 @@ private struct Slide03: Slide {
 }
 
 private struct OverviewDeck: Deck {
+    let title = "OverviewDeck"
+
     var flow: some Flow {
         Slide02()
             .next(Slide02())
