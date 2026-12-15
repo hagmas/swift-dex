@@ -2,12 +2,17 @@ import SwiftUI
 
 /// `DeckView` is a View for displaying a Deck.
 ///
-/// It draws the deck as its `DeckController` says: the slide, the click within
-/// it, and the grid overview. It does not move the presentation itself — keys
-/// and taps that step through a talk belong to whatever hosts it, such as
+/// It draws the deck as its `DeckController` says: the slide, and the click
+/// within it. It does not move the presentation itself — keys and taps that
+/// step through a talk belong to whatever hosts it, such as
 /// SwiftDexPresenter's `PresentationView`, which calls the controller's
 /// `forward()` and `backward()`. What it does answer is input on what it
 /// draws: a click on a cell of the overview, the trackpad on a slide's camera.
+///
+/// It draws the grid overview too, but whether the overview is open is not
+/// the controller's to say: it is the host's, given as a binding, as a sheet
+/// is given `isPresented`. A host with no overview, such as a preview, gives
+/// none. A click on a cell jumps to its slide and shuts the overview.
 ///
 /// Pass your own controller to share one presentation between multiple views
 /// (or windows), or use the convenience initializer to let the view create a
@@ -18,6 +23,7 @@ public struct DeckView<T: Deck>: View {
     // plain reference. Each initializer sets exactly one of the two.
     private let externalController: DeckController<T>?
     @State private var ownedController: DeckController<T>?
+    private let isOverviewPresented: Binding<Bool>
 
     var controller: DeckController<T> {
         // swift-format-ignore: NeverForceUnwrap
@@ -32,6 +38,7 @@ public struct DeckView<T: Deck>: View {
     public init(deck: T) {
         self.externalController = nil
         self._ownedController = State(initialValue: DeckController(deck: deck))
+        self.isOverviewPresented = .constant(false)
     }
 
     /// Initializes a `DeckView` driven by the given controller.
@@ -39,16 +46,23 @@ public struct DeckView<T: Deck>: View {
     /// Multiple views observing the same controller stay in sync: advancing the
     /// presentation in one advances all of them.
     ///
-    /// - Parameter controller: The presentation state to observe and drive.
-    public init(controller: DeckController<T>) {
+    /// - Parameters:
+    ///   - controller: The presentation state to observe and drive.
+    ///   - isOverviewPresented: Whether the grid overview is open. Without it
+    ///     there is none.
+    public init(
+        controller: DeckController<T>,
+        isOverviewPresented: Binding<Bool> = .constant(false)
+    ) {
         self.externalController = controller
         self._ownedController = State(initialValue: nil)
+        self.isOverviewPresented = isOverviewPresented
     }
 
     /// The body of the `DeckView` view.
     public var body: some View {
         ScaleEffectView(size: T.deckStyle.slideSize) {
-            OverviewStage(controller: controller) {
+            OverviewStage(controller: controller, isPresented: isOverviewPresented) {
                 presentation
             }
         }

@@ -8,16 +8,24 @@ import SwiftUI
 /// keyed through there as well as stepped from here.
 public struct PresenterView<D: Deck>: View {
     let controller: DeckController<D>
+    private let isOverviewPresented: Binding<Bool>?
     private let onStop: (() -> Void)?
 
     /// Shows the talk the given controller drives.
     ///
     /// - Parameters:
     ///   - controller: The presentation state to observe and drive.
+    ///   - isOverviewPresented: Whether the talk's overview is open, which G
+    ///     opens and closes from here too. Without it G does nothing.
     ///   - onStop: What the stop button does. Without it there is no stop
     ///     button.
-    public init(controller: DeckController<D>, onStop: (() -> Void)? = nil) {
+    public init(
+        controller: DeckController<D>,
+        isOverviewPresented: Binding<Bool>? = nil,
+        onStop: (() -> Void)? = nil
+    ) {
         self.controller = controller
+        self.isOverviewPresented = isOverviewPresented
         self.onStop = onStop
     }
 
@@ -30,7 +38,7 @@ public struct PresenterView<D: Deck>: View {
             controls
                 .padding(12)
         }
-        .deckKeys(controller, onExit: onStop)
+        .deckKeys(controller, isOverviewPresented: isOverviewPresented, onExit: onStop)
     }
 
     private var controls: some View {

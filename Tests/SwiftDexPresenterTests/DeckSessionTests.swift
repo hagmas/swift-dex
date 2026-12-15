@@ -19,27 +19,37 @@ final class DeckSessionTests: XCTestCase {
         XCTAssertEqual(session.controller.currentClick, 0)
     }
 
-    func test_play_shutsTheOverview() {
+    func test_aPreview_hasNoTalk() {
         let session = DeckSession(deck: TwoSlides())
-        session.controller.toggleOverview()
 
-        session.play()
-
-        XCTAssertFalse(session.controller.isOverviewPresented)
+        XCTAssertFalse(session.isPlaying)
+        XCTAssertNil(session.talk)
     }
 
-    func test_end_leavesThePreviewWhereTheTalkEnded_withTheOverviewShut() {
+    func test_play_startsATalk_withItsOverviewShut() {
+        let session = DeckSession(deck: TwoSlides())
+
+        session.play()
+
+        XCTAssertEqual(session.talk?.isOverviewPresented, false)
+    }
+
+    func test_end_leavesThePreviewWhereTheTalkEnded_andNothingOfTheTalk() {
         let session = DeckSession(deck: TwoSlides())
         session.play()
         session.controller.forward()
         session.controller.forward()
-        session.controller.toggleOverview()
+        session.talk?.isOverviewPresented = true
 
         session.end()
 
         XCTAssertFalse(session.isPlaying)
+        XCTAssertNil(session.talk)
         XCTAssertEqual(session.controller.slideNumber, 1)
-        XCTAssertFalse(session.controller.isOverviewPresented)
+
+        // The next talk starts with its overview shut.
+        session.play()
+        XCTAssertEqual(session.talk?.isOverviewPresented, false)
     }
 }
 

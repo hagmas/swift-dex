@@ -145,41 +145,10 @@ public final class DeckController<D: Deck> {
     public var notes: String {
         flow[slideNumber].0.notes
     }
-
-    /// Whether the grid overview is currently presented on the deck's surfaces.
-    ///
-    /// The overview is a performance state, not chrome: it is shown to the
-    /// audience intentionally (e.g. jumping to a slide during Q&A), and every
-    /// view observing this controller presents it in sync.
-    public private(set) var isOverviewPresented = false
-
-    /// Presents or dismisses the grid overview.
-    public func toggleOverview() {
-        withAnimation(overviewAnimation) {
-            isOverviewPresented.toggle()
-        }
-    }
-
-    /// Jumps to the given slide and dismisses the grid overview.
-    ///
-    /// Choosing the slide it is on only dismisses the overview, leaving the
-    /// slide where it was.
-    func select(slideNumber: Int) {
-        if slideNumber != self.slideNumber {
-            randomAccess(slideNumber: slideNumber)
-        }
-        withAnimation(overviewAnimation) {
-            isOverviewPresented = false
-        }
-    }
 }
 
 extension DeckController {
     fileprivate var transitionAnimation: Animation? {
         slideNumber + 1 < flow.count ? flow[slideNumber + 1].1.animation : nil
-    }
-
-    var overviewAnimation: Animation {
-        .spring(duration: 0.4)
     }
 }
