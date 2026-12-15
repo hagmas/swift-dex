@@ -13,7 +13,20 @@ struct OverviewStage<D: Deck, Presentation: View>: View {
     @Environment(\.colorStyle) private var colorStyle
 
     let controller: DeckController<D>
+
+    /// Whether the overview is open: the host's to say.
+    @Binding var isPresented: Bool
     @ViewBuilder let presentation: () -> Presentation
+
+    /// Whether the overview is open as drawn, following `isPresented` with an
+    /// animation of its own.
+    ///
+    /// The host only flips a value; how the overview opens is this view's
+    /// business. Following it here, rather than animating whatever changes
+    /// with it, keeps a jump to another slide out of the animation: picking a
+    /// cell changes the slide and shuts the overview at once, and the slide
+    /// must not push in while the grid closes.
+    @State private var isShown = false
 
     /// How far the grid is scrolled, in slide units.
     ///
@@ -24,7 +37,7 @@ struct OverviewStage<D: Deck, Presentation: View>: View {
 
     var body: some View {
         OverviewTransitionLayer(
-            progress: controller.isOverviewPresented ? 1 : 0,
+            progress: isShown ? 1 : 0,
             geometry: geometry,
             slideNumber: controller.slideNumber,
             scrollY: scrollY,
@@ -33,6 +46,14 @@ struct OverviewStage<D: Deck, Presentation: View>: View {
             grid: grid,
             presentation: presentation()
         )
+        .onAppear {
+            isShown = isPresented
+        }
+        .onChange(of: isPresented) { _, isPresented in
+            withAnimation(.spring(duration: 0.4)) {
+                isShown = isPresented
+            }
+        }
     }
 }
 
@@ -53,11 +74,17 @@ private extension OverviewStage {
 
     /// Jumps to a slide the presenter picked out of the grid.
     ///
+    /// The overview shuts. Picking the slide it is on only shuts it, leaving
+    /// the slide where it was.
+    ///
     /// The scroll anchor moves with it, so the cell they tapped is still under
     /// their cursor if they open the overview again: coming straight back is
     /// the one case where the grid must not re-aim.
     func select(slideNumber: Int) {
         scrollAnchor = OverviewScrollAnchor(slideNumber: slideNumber, offset: scrollY)
-        controller.select(slideNumber: slideNumber)
+        if slideNumber != controller.slideNumber {
+            controller.randomAccess(slideNumber: slideNumber)
+        }
+        isPresented = false
     }
 }

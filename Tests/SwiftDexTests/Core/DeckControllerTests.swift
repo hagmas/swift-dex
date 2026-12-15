@@ -191,30 +191,6 @@ final class DeckControllerTests: XCTestCase {
         controller.randomAccess(slideNumber: 1)
         XCTAssertEqual(controller.notes, "Say why.")
     }
-
-    func test_overview() {
-        let controller = DeckController(deck: OverviewDeck())
-        XCTAssertFalse(controller.isOverviewPresented)
-
-        controller.toggleOverview()
-        XCTAssertTrue(controller.isOverviewPresented)
-
-        // Selecting a slide jumps there and dismisses the overview.
-        controller.select(slideNumber: 2)
-        XCTAssertFalse(controller.isOverviewPresented)
-        XCTAssertEqual(controller.slideNumber, 2)
-        XCTAssertEqual(controller.state.latestUserOperation, .randomAccess)
-
-        // Selecting the current slide still dismisses, and leaves the slide
-        // where it was.
-        controller.forward()
-        let position = controller.state.position
-        controller.toggleOverview()
-        controller.select(slideNumber: 2)
-        XCTAssertFalse(controller.isOverviewPresented)
-        XCTAssertEqual(controller.slideNumber, 2)
-        XCTAssertEqual(controller.state.position, position)
-    }
 }
 
 private struct MyDeck: Deck {
@@ -264,15 +240,5 @@ private struct Slide03: Slide {
     var actionContainer: ActionContainer {
         FakeAction(elementID: .element(0))
         FakeAction1(elementID: .element(0))
-    }
-}
-
-private struct OverviewDeck: Deck {
-    let title = "OverviewDeck"
-
-    var flow: some Flow {
-        Slide02()
-            .next(Slide02())
-            .next(Slide02())
     }
 }

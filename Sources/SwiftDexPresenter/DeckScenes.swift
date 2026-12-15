@@ -43,8 +43,14 @@ public struct DeckScenes<D: Deck>: Scene {
         .restorationBehavior(.disabled)
 
         Window("Presenter", id: DeckWindow.presenter.rawValue) {
-            PresenterView(controller: session.controller) {
-                session.end()
+            if let talk = session.talk {
+                @Bindable var talk = talk
+                PresenterView(controller: session.controller, isOverviewPresented: $talk.isOverviewPresented) {
+                    session.end()
+                }
+            }
+            else {
+                PresenterView(controller: session.controller)
             }
         }
         .defaultSize(width: 480, height: 320)
@@ -72,8 +78,9 @@ private struct DeckWindowContent<D: Deck>: View {
 
     var body: some View {
         Group {
-            if session.isPlaying {
-                PresentationView(controller: session.controller) {
+            if let talk = session.talk {
+                @Bindable var talk = talk
+                PresentationView(controller: session.controller, isOverviewPresented: $talk.isOverviewPresented) {
                     session.end()
                 }
             }

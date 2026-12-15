@@ -16,6 +16,8 @@ extension View {
     ///
     /// - Parameters:
     ///   - controller: The talk the keys step.
+    ///   - isOverviewPresented: Whether the talk's overview is open, which G
+    ///     opens and closes. Without it, as in a preview, G does nothing.
     ///   - onExit: What Escape does last of all, if anything: once a moved
     ///     camera has put itself back and the overview is shut. It comes as
     ///     the window's cancel command, which reaches this view only when
@@ -23,14 +25,16 @@ extension View {
     /// - Returns: The view, stepping the talk with the keys.
     func deckKeys<D: Deck>(
         _ controller: DeckController<D>,
+        isOverviewPresented: Binding<Bool>? = nil,
         onExit: (() -> Void)? = nil
     ) -> some View {
-        modifier(DeckKeys(controller: controller, onExit: onExit))
+        modifier(DeckKeys(controller: controller, isOverviewPresented: isOverviewPresented, onExit: onExit))
     }
 }
 
 private struct DeckKeys<D: Deck>: ViewModifier {
     let controller: DeckController<D>
+    let isOverviewPresented: Binding<Bool>?
     let onExit: (() -> Void)?
 
     /// Whether the view holds the focus itself.
@@ -74,14 +78,15 @@ private struct DeckKeys<D: Deck>: ViewModifier {
                         modifiers: press.modifiers,
                         isRepeat: press.phase == .repeat,
                         in: DeckCommand.Context(
-                            isOverviewPresented: controller.isOverviewPresented,
+                            isOverviewPresented: isOverviewPresented?.wrappedValue ?? false,
+                            hasOverview: isOverviewPresented != nil,
                             isTyping: isTyping
                         )
                     )
                 else {
                     return .ignored
                 }
-                command.perform(on: controller)
+                command.perform(on: controller, isOverviewPresented: isOverviewPresented)
                 return .handled
             }
             // Unlike onKeyPress, the cancel command goes to the focused view

@@ -17,6 +17,10 @@ enum DeckCommand: Equatable {
     struct Context: Equatable {
         var isOverviewPresented: Bool
 
+        /// Whether there is an overview to open: a talk has one, a preview
+        /// does not.
+        var hasOverview = true
+
         /// Whether a view that is typed in holds the focus.
         var isTyping = false
     }
@@ -53,7 +57,7 @@ enum DeckCommand: Equatable {
         case .leftArrow:
             return context.isOverviewPresented ? nil : .backward
         case "g":
-            return isRepeat ? nil : .toggleOverview
+            return isRepeat || !context.hasOverview ? nil : .toggleOverview
         case .escape:
             // Left alone otherwise, for a view inside that has something of
             // its own to undo, such as a camera the presenter has moved.
@@ -63,16 +67,21 @@ enum DeckCommand: Equatable {
         }
     }
 
-    /// Makes the move on the controller.
+    /// Does the command to the talk.
+    ///
+    /// - Parameters:
+    ///   - controller: Where in the deck the talk is.
+    ///   - isOverviewPresented: Whether the talk's overview is open, if it has
+    ///     one.
     @MainActor
-    func perform<D: Deck>(on controller: DeckController<D>) {
+    func perform<D: Deck>(on controller: DeckController<D>, isOverviewPresented: Binding<Bool>?) {
         switch self {
         case .forward:
             controller.forward()
         case .backward:
             controller.backward()
         case .toggleOverview, .closeOverview:
-            controller.toggleOverview()
+            isOverviewPresented?.wrappedValue.toggle()
         }
     }
 }

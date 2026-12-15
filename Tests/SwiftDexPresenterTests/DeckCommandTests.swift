@@ -43,6 +43,13 @@ final class DeckCommandTests: XCTestCase {
         XCTAssertNil(command("g", isRepeat: true, in: presenting))
     }
 
+    func test_g_doesNothing_withoutAnOverview() {
+        // A preview has none.
+        let previewing = DeckCommand.Context(isOverviewPresented: false, hasOverview: false)
+        XCTAssertNil(command("g", in: previewing))
+        XCTAssertEqual(command(.rightArrow, in: previewing), .forward)
+    }
+
     func test_escape_closesTheOverview() {
         XCTAssertEqual(command(.escape, in: browsing), .closeOverview)
         XCTAssertNil(command(.escape, isRepeat: true, in: browsing))
