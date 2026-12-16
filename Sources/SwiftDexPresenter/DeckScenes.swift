@@ -46,7 +46,11 @@ public struct DeckScenes<D: Deck>: Scene {
         Window("Presenter", id: DeckWindow.presenter.rawValue) {
             if let talk = session.talk {
                 @Bindable var talk = talk
-                PresenterView(controller: session.controller, isOverviewPresented: $talk.isOverviewPresented) {
+                PresenterView(
+                    controller: session.controller,
+                    isOverviewPresented: $talk.isOverviewPresented,
+                    startedAt: $talk.startedAt
+                ) {
                     session.end()
                 }
             }
@@ -54,7 +58,7 @@ public struct DeckScenes<D: Deck>: Scene {
                 PresenterView(controller: session.controller)
             }
         }
-        .defaultSize(width: 480, height: 320)
+        .defaultSize(width: 820, height: 480)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
     }

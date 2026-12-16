@@ -34,6 +34,18 @@ final class DeckSessionTests: XCTestCase {
         XCTAssertEqual(session.talk?.isOverviewPresented, false)
     }
 
+    func test_play_startsTheTalksClock() {
+        let session = DeckSession(deck: TwoSlides())
+        let before = Date.now
+
+        session.play()
+
+        let startedAt = try? XCTUnwrap(session.talk?.startedAt)
+        XCTAssertNotNil(startedAt)
+        XCTAssertGreaterThanOrEqual(startedAt ?? .distantPast, before)
+        XCTAssertLessThanOrEqual(startedAt ?? .distantFuture, .now)
+    }
+
     func test_end_leavesThePreviewWhereTheTalkEnded_andNothingOfTheTalk() {
         let session = DeckSession(deck: TwoSlides())
         session.play()
@@ -47,9 +59,11 @@ final class DeckSessionTests: XCTestCase {
         XCTAssertNil(session.talk)
         XCTAssertEqual(session.controller.slideNumber, 1)
 
-        // The next talk starts with its overview shut.
+        // The next talk starts with its overview shut, and its own clock.
+        let ended = Date.now
         session.play()
         XCTAssertEqual(session.talk?.isOverviewPresented, false)
+        XCTAssertGreaterThanOrEqual(session.talk?.startedAt ?? .distantPast, ended)
     }
 }
 

@@ -48,4 +48,12 @@ final class Talk {
     /// It is shown to the audience on purpose, to jump to a slide during
     /// questions say, so every window of the talk shows it together.
     var isOverviewPresented = false
+
+    /// When the talk's clock started: when the talk did, unless the clock has
+    /// been started again since.
+    var startedAt: Date
+
+    init(startedAt: Date = .now) {
+        self.startedAt = startedAt
+    }
 }
