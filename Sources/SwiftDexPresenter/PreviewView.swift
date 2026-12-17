@@ -75,10 +75,10 @@ struct PreviewView<D: Deck>: View {
         .clipShape(RoundedRectangle(cornerRadius: 3))
     }
 
-    /// Plays in this window, or opens the menu of where else to play.
+    /// Plays in a window, or opens the menu of where else to play.
     private var playButton: some View {
         Menu {
-            Button("Play in this Window") {
+            Button("Play in a Window") {
                 session.play()
             }
             // On an external display, full screen: to come.
