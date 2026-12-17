@@ -1,13 +1,13 @@
 import SwiftDex
 import SwiftUI
 
-/// The presenter's window while a talk is played in the deck's own window:
-/// the slide's notes, the next slide, the talk's clock, and buttons to step
+/// The presenter's console: what only the presenter sees of a talk, the
+/// slide's notes, the next slide, the talk's clock, and buttons to step
 /// the talk and to stop it.
 ///
 /// It shows no slide. The talk is in the window beside it, and is clicked and
 /// keyed through there as well as stepped from here.
-public struct PresenterView<D: Deck>: View {
+public struct ConsoleView<D: Deck>: View {
     let controller: DeckController<D>
     private let isOverviewPresented: Binding<Bool>?
     private let startedAt: Binding<Date>?

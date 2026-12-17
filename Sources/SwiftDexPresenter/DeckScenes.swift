@@ -7,7 +7,7 @@ import SwiftUI
 /// chosen played a click at a time, and its notes. The play button starts the
 /// talk at that slide. Played in this window, the talk takes the window's
 /// place, its title bar hidden until the pointer comes up to it, ready to be
-/// shared as it is, and the presenter's window opens beside
+/// shared as it is, and the console's window opens beside
 /// it with the slide's notes, the two stepping the same talk. The stop button,
 /// or Escape once nothing else is there to undo, ends it, and the window is
 /// the preview again.
@@ -34,7 +34,7 @@ public struct DeckScenes<D: Deck>: Scene {
         self._session = State(initialValue: DeckSession(deck: deck))
     }
 
-    /// The deck's window and the presenter's.
+    /// The deck's window and the console's.
     public var body: some Scene {
         Window(session.controller.title, id: DeckWindow.deck.rawValue) {
             DeckWindowContent(session: session)
@@ -43,10 +43,10 @@ public struct DeckScenes<D: Deck>: Scene {
         .defaultLaunchBehavior(.presented)
         .restorationBehavior(.disabled)
 
-        Window("Presenter", id: DeckWindow.presenter.rawValue) {
+        Window("Console", id: DeckWindow.console.rawValue) {
             if let talk = session.talk {
                 @Bindable var talk = talk
-                PresenterView(
+                ConsoleView(
                     controller: session.controller,
                     isOverviewPresented: $talk.isOverviewPresented,
                     startedAt: $talk.startedAt
@@ -55,7 +55,7 @@ public struct DeckScenes<D: Deck>: Scene {
                 }
             }
             else {
-                PresenterView(controller: session.controller)
+                ConsoleView(controller: session.controller)
             }
         }
         .defaultSize(width: 820, height: 480)
@@ -70,8 +70,8 @@ public enum DeckWindow: String, Sendable {
     /// this window.
     case deck = "swiftdex.deck"
 
-    /// The presenter's window, open while the talk is played.
-    case presenter = "swiftdex.presenter"
+    /// The console's window, open while the talk is played.
+    case console = "swiftdex.console"
 }
 
 /// The deck's window: the preview, or the talk while it is played here.
@@ -96,10 +96,10 @@ private struct DeckWindowContent<D: Deck>: View {
         }
         .onChange(of: session.isPlaying) { _, isPlaying in
             if isPlaying {
-                openWindow(id: DeckWindow.presenter.rawValue)
+                openWindow(id: DeckWindow.console.rawValue)
             }
             else {
-                dismissWindow(id: DeckWindow.presenter.rawValue)
+                dismissWindow(id: DeckWindow.console.rawValue)
             }
         }
     }
