@@ -107,6 +107,6 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 - `Examples/SwiftDexExampleExporter/` - The example deck again, as an app that exports it (see Export above)
 
 ## Platform Requirements
-- macOS 14.0+
-- Swift 5.9+
-- Depends on Splash 0.16.0 for syntax highlighting
+- macOS 26.0+
+- Xcode 27+ (Swift 6.4, `swift-tools-version:6.4`). Nothing older is supported, so there is no fallback for older toolchains: Xcode 27's SDK builds toolbars with `ViewBuilder`, and its CoreSimulator takes a simulator's input only over DTUHID, not the legacy Indigo path
+- No dependencies but the development ones (see Development Dependencies)

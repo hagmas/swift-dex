@@ -9,13 +9,15 @@ on:
       - main
   workflow_dispatch:
 
+# SwiftDex needs Xcode 27 (Swift 6.4 tools), which only the xcode-27 image
+# has; the macos-26 image stops at Xcode 26.6.
 env:
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app
 
 jobs:
   test:
     name: Test
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
       - name: Test library
@@ -23,7 +25,7 @@ jobs:
 
   validation:
     name: Validation
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
       - name: Show environments

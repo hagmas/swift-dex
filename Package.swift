@@ -1,4 +1,9 @@
-// swift-tools-version:6.2
+// swift-tools-version:6.4
+
+// Swift 6.4 is Xcode 27's, and Xcode 27 is what SwiftDex is built with: its
+// SDK builds toolbars and other content with `ViewBuilder`, and its
+// CoreSimulator takes a simulator's input only over DTUHID, the one way the
+// presenter knows to touch a simulator in a talk.
 
 import Foundation
 import PackageDescription
