@@ -48,8 +48,7 @@ public struct DeckScenes<D: Deck>: Scene {
         Window("\(session.controller.title) – Presentation", id: DeckWindow.presentation.rawValue) {
             Group {
                 if let talk = session.talk {
-                    @Bindable var talk = talk
-                    PresentationView(controller: session.controller, isOverviewPresented: $talk.isOverviewPresented) {
+                    PresentationView(controller: session.controller, talk: talk) {
                         session.end()
                     }
                     .hoverTitleBar()
@@ -68,12 +67,7 @@ public struct DeckScenes<D: Deck>: Scene {
         Window("Console", id: DeckWindow.console.rawValue) {
             Group {
                 if let talk = session.talk {
-                    @Bindable var talk = talk
-                    ConsoleView(
-                        controller: session.controller,
-                        isOverviewPresented: $talk.isOverviewPresented,
-                        startedAt: $talk.startedAt
-                    ) {
+                    ConsoleView(controller: session.controller, talk: talk) {
                         session.end()
                     }
                 }

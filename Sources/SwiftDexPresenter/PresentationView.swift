@@ -9,96 +9,62 @@ import SwiftUI
 /// and Escape to close it. A slide's own views have the keys first: Escape on
 /// a camera the presenter has moved puts it back.
 ///
-/// Presented with a deck, it keeps its overview itself. Presented with a
-/// controller, the overview is the caller's, as a binding, so that every
-/// window of one talk opens it together; without one there is no overview.
-///
-/// ```swift
-/// @main
-/// struct MyApp: App {
-///     var body: some Scene {
-///         WindowGroup {
-///             PresentationView(deck: MyDeck())
-///         }
-///     }
-/// }
-/// ```
-public struct PresentationView<D: Deck>: View {
-    // As in `DeckView`: a privately owned controller lives in @State to survive
-    // the parent's body, an external one is held as a plain reference.
-    private let externalController: DeckController<D>?
+/// Given a talk, it is that talk: G opens its overview, and Escape ends it
+/// once nothing else is left to undo. Without one it only steps through the
+/// deck, as the preview does.
+struct PresentationView<D: Deck>: View {
+    let controller: DeckController<D>
 
-    @State private var ownedController: DeckController<D>?
-
-    /// The caller's overview, if it gives one; `nil` for the view's own, when
-    /// it owns its controller, or for none.
-    private let externalOverview: Binding<Bool>?
-    @State private var ownedOverview = false
+    /// The talk, if the deck is being played as one: the one every window of
+    /// it shows.
+    private let talk: Talk?
 
     /// What Escape does once nothing in the talk is left for it to undo.
-    private var onEnd: (() -> Void)?
+    private let onEnd: (() -> Void)?
 
-    private var controller: DeckController<D> {
-        // swift-format-ignore: NeverForceUnwrap
-        externalController ?? ownedController!
-    }
-
-    /// Presents the given deck with a controller of its own.
+    /// Steps through the deck the given controller drives, with no overview.
     ///
-    /// - Parameter deck: The deck to present.
-    @MainActor
-    public init(deck: D) {
-        self.externalController = nil
-        self._ownedController = State(initialValue: DeckController(deck: deck))
-        self.externalOverview = nil
+    /// - Parameter controller: The presentation state to observe and drive.
+    init(controller: DeckController<D>) {
+        self.controller = controller
+        self.talk = nil
+        self.onEnd = nil
     }
 
-    /// Presents the deck the given controller drives.
+    /// Presents the given talk of the deck the controller drives, ended by
+    /// Escape.
     ///
     /// - Parameters:
     ///   - controller: The presentation state to observe and drive.
-    ///   - isOverviewPresented: Whether the grid overview is open. Without it
-    ///     there is none, and G does nothing.
-    public init(controller: DeckController<D>, isOverviewPresented: Binding<Bool>? = nil) {
-        self.externalController = controller
-        self._ownedController = State(initialValue: nil)
-        self.externalOverview = isOverviewPresented
-    }
-
-    /// Presents the deck the given controller drives, ended by Escape.
-    ///
-    /// - Parameters:
-    ///   - controller: The presentation state to observe and drive.
-    ///   - isOverviewPresented: Whether the grid overview is open, if there is
-    ///     one.
+    ///   - talk: The talk, shared by every window it is shown in.
     ///   - onEnd: Called for Escape when a moved camera and the overview have
     ///     had theirs, and nothing is being typed in.
-    init(
-        controller: DeckController<D>,
-        isOverviewPresented: Binding<Bool>?,
-        onEnd: @escaping () -> Void
-    ) {
-        self.init(controller: controller, isOverviewPresented: isOverviewPresented)
+    init(controller: DeckController<D>, talk: Talk, onEnd: @escaping () -> Void) {
+        self.controller = controller
+        self.talk = talk
         self.onEnd = onEnd
     }
 
-    /// The overview: the caller's, the view's own, or none.
-    private var overview: Binding<Bool>? {
-        if let externalOverview {
-            return externalOverview
+    /// Whether the talk's overview is open, as `DeckView` takes it: always
+    /// shut without a talk.
+    ///
+    /// `DeckView` shuts it itself when a cell is picked.
+    private var isOverviewPresented: Binding<Bool> {
+        guard let talk else {
+            return .constant(false)
         }
-        return externalController == nil ? $ownedOverview : nil
+        return Binding(get: { talk.isOverviewPresented }, set: { talk.isOverviewPresented = $0 })
     }
 
     /// The deck, with a click and the keys to step through it.
-    public var body: some View {
-        DeckView(controller: controller, isOverviewPresented: overview ?? .constant(false))
+    var body: some View {
+        DeckView(controller: controller, isOverviewPresented: isOverviewPresented)
             // The grid is clicked to pick a slide, not to step the talk.
-            .halfTap(isEnabled: overview?.wrappedValue != true) {
-                controller.backward()
+            .halfTap(isEnabled: talk?.coversSlides != true) {
+                DeckCommand.backward.perform(on: controller, in: talk)
             } onRight: {
-                controller.forward()
+                DeckCommand.forward.perform(on: controller, in: talk)
             }
-            .deckKeys(controller, isOverviewPresented: overview, onExit: onEnd)
+            .deckKeys(controller, talk: talk, onExit: onEnd)
     }
 }

@@ -15,9 +15,9 @@ extension View {
     /// only the keys passed on here: Escape, while the overview is shut.
     ///
     /// - Parameters:
-    ///   - controller: The talk the keys step.
-    ///   - isOverviewPresented: Whether the talk's overview is open, which G
-    ///     opens and closes. Without it, as in a preview, G does nothing.
+    ///   - controller: Where in the deck the keys step.
+    ///   - talk: The talk, whose overview G opens and closes. Without it, as
+    ///     in a preview, G does nothing.
     ///   - onExit: What Escape does last of all, if anything: once a moved
     ///     camera has put itself back and the overview is shut. It comes as
     ///     the window's cancel command, which reaches this view only when
@@ -25,16 +25,16 @@ extension View {
     /// - Returns: The view, stepping the talk with the keys.
     func deckKeys<D: Deck>(
         _ controller: DeckController<D>,
-        isOverviewPresented: Binding<Bool>? = nil,
+        talk: Talk? = nil,
         onExit: (() -> Void)? = nil
     ) -> some View {
-        modifier(DeckKeys(controller: controller, isOverviewPresented: isOverviewPresented, onExit: onExit))
+        modifier(DeckKeys(controller: controller, talk: talk, onExit: onExit))
     }
 }
 
 private struct DeckKeys<D: Deck>: ViewModifier {
     let controller: DeckController<D>
-    let isOverviewPresented: Binding<Bool>?
+    let talk: Talk?
     let onExit: (() -> Void)?
 
     /// Whether the view holds the focus itself.
@@ -82,21 +82,19 @@ private struct DeckKeys<D: Deck>: ViewModifier {
             }
             .onWindow { window.window = $0 }
             .onKeyPress(phases: [.down, .repeat]) { press in
+                // The keys are the typed-in view's own, Escape included.
                 guard
+                    !isTyping,
                     let command = DeckCommand.command(
                         for: press.key,
                         modifiers: press.modifiers,
                         isRepeat: press.phase == .repeat,
-                        in: DeckCommand.Context(
-                            isOverviewPresented: isOverviewPresented?.wrappedValue ?? false,
-                            hasOverview: isOverviewPresented != nil,
-                            isTyping: isTyping
-                        )
+                        talk: talk
                     )
                 else {
                     return .ignored
                 }
-                command.perform(on: controller, isOverviewPresented: isOverviewPresented)
+                command.perform(on: controller, in: talk)
                 return .handled
             }
             // Unlike onKeyPress, the cancel command goes to the focused view

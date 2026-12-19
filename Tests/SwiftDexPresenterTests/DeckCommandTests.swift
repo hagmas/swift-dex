@@ -3,18 +3,30 @@ import XCTest
 
 @testable import SwiftDexPresenter
 
+@MainActor
 final class DeckCommandTests: XCTestCase {
-    private let presenting = DeckCommand.Context(isOverviewPresented: false)
-    private let browsing = DeckCommand.Context(isOverviewPresented: true)
-    private let typing = DeckCommand.Context(isOverviewPresented: false, isTyping: true)
+    /// A talk with its slides showing.
+    private var presenting: Talk? {
+        Talk()
+    }
+
+    /// A talk with its overview open.
+    private var browsing: Talk? {
+        let talk = Talk()
+        talk.isOverviewPresented = true
+        return talk
+    }
+
+    /// A preview: no talk, so no overview.
+    private let previewing: Talk? = nil
 
     private func command(
         _ key: KeyEquivalent,
         _ modifiers: EventModifiers = [],
         isRepeat: Bool = false,
-        in context: DeckCommand.Context
+        in talk: Talk?
     ) -> DeckCommand? {
-        DeckCommand.command(for: key, modifiers: modifiers, isRepeat: isRepeat, in: context)
+        DeckCommand.command(for: key, modifiers: modifiers, isRepeat: isRepeat, talk: talk)
     }
 
     func test_arrows_stepTheTalk() {
@@ -45,7 +57,6 @@ final class DeckCommandTests: XCTestCase {
 
     func test_g_doesNothing_withoutAnOverview() {
         // A preview has none.
-        let previewing = DeckCommand.Context(isOverviewPresented: false, hasOverview: false)
         XCTAssertNil(command("g", in: previewing))
         XCTAssertEqual(command(.rightArrow, in: previewing), .forward)
     }
@@ -66,14 +77,6 @@ final class DeckCommandTests: XCTestCase {
             XCTAssertNil(command(.rightArrow, modifier, in: presenting))
             XCTAssertNil(command("g", modifier, in: presenting))
         }
-    }
-
-    func test_noKey_isACommand_whileSomethingIsTypedIn() {
-        for key: KeyEquivalent in [.rightArrow, .leftArrow, "g", .escape] {
-            XCTAssertNil(command(key, in: typing))
-        }
-        let typingOverOverview = DeckCommand.Context(isOverviewPresented: true, isTyping: true)
-        XCTAssertNil(command(.escape, in: typingOverOverview))
     }
 
     func test_otherKeys_areLeftAlone() {

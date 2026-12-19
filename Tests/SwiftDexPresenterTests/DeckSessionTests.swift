@@ -67,7 +67,9 @@ final class DeckSessionTests: XCTestCase {
     }
 }
 
-private struct TwoSlides: Deck {
+/// A deck of a slide with no clicks, then one with a click: shared by the
+/// presenter's tests.
+struct TwoSlides: Deck {
     let title = "TwoSlides"
 
     var flow: some Flow {

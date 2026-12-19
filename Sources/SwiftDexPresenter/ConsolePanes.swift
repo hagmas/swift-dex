@@ -32,24 +32,16 @@ struct NextSlidePane<D: Deck>: View {
 }
 
 /// How long the talk has been going, and the time of day.
-///
-/// Clicking the time taken starts the clock again, to time a rehearsal afresh
-/// part way through.
 struct ClockPane: View {
-    @Binding var startedAt: Date
+    /// When the talk started.
+    let startedAt: Date
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             VStack(alignment: .leading, spacing: 2) {
-                Button {
-                    startedAt = .now
-                } label: {
-                    Text(Self.elapsed(from: startedAt, to: context.date))
-                        .font(.system(size: 34, weight: .medium))
-                        .monospacedDigit()
-                }
-                .buttonStyle(.plain)
-                .help("Start the clock again")
+                Text(Self.elapsed(from: startedAt, to: context.date))
+                    .font(.system(size: 34, weight: .medium))
+                    .monospacedDigit()
                 Text(context.date, format: .dateTime.hour().minute())
                     .font(.title3)
                     .monospacedDigit()
