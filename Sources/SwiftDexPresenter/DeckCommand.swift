@@ -1,10 +1,11 @@
 import SwiftDex
 import SwiftUI
 
-/// What a key asks of a talk: one of the moves a `DeckController` makes.
+/// What a key or a button asks of a talk: every change a talk's windows make
+/// to it goes through one.
 ///
-/// Keys are read here, outside `DeckView`, and none becomes a command while a
-/// view that is typed in — a text field, a web page in a demo — holds the
+/// Keys are read outside `DeckView`, by `DeckKeys`, which passes none on while
+/// a view that is typed in — a text field, a web page in a demo — holds the
 /// focus: the keys are its own.
 enum DeckCommand: Equatable {
     case forward
@@ -12,40 +13,25 @@ enum DeckCommand: Equatable {
     case toggleOverview
     case closeOverview
 
-    /// What the talk is doing when a key arrives, which decides what the key
-    /// means.
-    struct Context: Equatable {
-        var isOverviewPresented: Bool
-
-        /// Whether there is an overview to open: a talk has one, a preview
-        /// does not.
-        var hasOverview = true
-
-        /// Whether a view that is typed in holds the focus.
-        var isTyping = false
-    }
-
     /// The command a key press asks for, if any.
     ///
-    /// No key is a command while something is typed in. Keys held down with
-    /// ⌘, ⌥, ⌃ or ⇧ are never commands: they are left for the menus and for
+    /// Keys held down with ⌘, ⌥, ⌃ or ⇧ are never commands: they are left for the menus and for
     /// whatever else the window holds.
     ///
     /// - Parameters:
     ///   - key: The key pressed.
     ///   - modifiers: The modifier keys held with it.
     ///   - isRepeat: Whether the press is the key repeating while held.
-    ///   - context: What the talk is doing.
+    ///   - talk: The talk, if the deck is being played as one. Without it, as
+    ///     in a preview, there is no overview for G to open.
     /// - Returns: The command, or `nil` if the key is not one.
+    @MainActor
     static func command(
         for key: KeyEquivalent,
         modifiers: EventModifiers,
         isRepeat: Bool,
-        in context: Context
+        talk: Talk?
     ) -> DeckCommand? {
-        guard !context.isTyping else {
-            return nil
-        }
         guard modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else {
             return nil
         }
@@ -53,35 +39,37 @@ enum DeckCommand: Equatable {
         case .rightArrow:
             // The live slide lies underneath the grid while it is open, and
             // browsing the grid must not quietly advance the talk.
-            return context.isOverviewPresented ? nil : .forward
+            return talk?.coversSlides == true ? nil : .forward
         case .leftArrow:
-            return context.isOverviewPresented ? nil : .backward
+            return talk?.coversSlides == true ? nil : .backward
         case "g":
-            return isRepeat || !context.hasOverview ? nil : .toggleOverview
+            return isRepeat || talk == nil ? nil : .toggleOverview
         case .escape:
             // Left alone otherwise, for a view inside that has something of
             // its own to undo, such as a camera the presenter has moved.
-            return context.isOverviewPresented && !isRepeat ? .closeOverview : nil
+            return talk?.isOverviewPresented == true && !isRepeat ? .closeOverview : nil
         default:
             return nil
         }
     }
 
-    /// Does the command to the talk.
+    /// Does the command.
     ///
     /// - Parameters:
     ///   - controller: Where in the deck the talk is.
-    ///   - isOverviewPresented: Whether the talk's overview is open, if it has
-    ///     one.
+    ///   - talk: The talk, if the deck is being played as one. Without it,
+    ///     only stepping does anything.
     @MainActor
-    func perform<D: Deck>(on controller: DeckController<D>, isOverviewPresented: Binding<Bool>?) {
+    func perform<D: Deck>(on controller: DeckController<D>, in talk: Talk?) {
         switch self {
         case .forward:
             controller.forward()
         case .backward:
             controller.backward()
-        case .toggleOverview, .closeOverview:
-            isOverviewPresented?.wrappedValue.toggle()
+        case .toggleOverview:
+            talk?.isOverviewPresented.toggle()
+        case .closeOverview:
+            talk?.isOverviewPresented = false
         }
     }
 }

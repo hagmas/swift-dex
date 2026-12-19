@@ -7,38 +7,18 @@ import SwiftUI
 ///
 /// It shows no slide. The talk is in the window beside it, and is clicked and
 /// keyed through there as well as stepped from here.
-public struct ConsoleView<D: Deck>: View {
+struct ConsoleView<D: Deck>: View {
     let controller: DeckController<D>
-    private let isOverviewPresented: Binding<Bool>?
-    private let startedAt: Binding<Date>?
-    private let onStop: (() -> Void)?
 
-    /// Shows the talk the given controller drives.
-    ///
-    /// - Parameters:
-    ///   - controller: The presentation state to observe and drive.
-    ///   - isOverviewPresented: Whether the talk's overview is open, which G
-    ///     opens and closes from here too. Without it G does nothing.
-    ///   - startedAt: When the talk's clock started, which is shown as the
-    ///     time taken and started again by clicking it. Without it there is
-    ///     no clock.
-    ///   - onStop: What the stop button does. Without it there is no stop
-    ///     button.
-    public init(
-        controller: DeckController<D>,
-        isOverviewPresented: Binding<Bool>? = nil,
-        startedAt: Binding<Date>? = nil,
-        onStop: (() -> Void)? = nil
-    ) {
-        self.controller = controller
-        self.isOverviewPresented = isOverviewPresented
-        self.startedAt = startedAt
-        self.onStop = onStop
-    }
+    /// The talk: its overview, opened with G from here too, and its clock.
+    let talk: Talk
+
+    /// What the stop button does.
+    let onStop: () -> Void
 
     /// The notes, the next slide and the clock beside them, and the controls
     /// under them all.
-    public var body: some View {
+    var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 NotesView(notes: controller.notes)
@@ -46,9 +26,7 @@ public struct ConsoleView<D: Deck>: View {
                 Divider()
                 VStack(alignment: .leading, spacing: 20) {
                     NextSlidePane(controller: controller)
-                    if let startedAt {
-                        ClockPane(startedAt: startedAt)
-                    }
+                    ClockPane(startedAt: talk.startedAt)
                     Spacer(minLength: 0)
                 }
                 .padding(16)
@@ -58,22 +36,24 @@ public struct ConsoleView<D: Deck>: View {
             controls
                 .padding(12)
         }
-        .deckKeys(controller, isOverviewPresented: isOverviewPresented, onExit: onStop)
+        .deckKeys(controller, talk: talk, onExit: onStop)
+    }
+
+    private func perform(_ command: DeckCommand) {
+        command.perform(on: controller, in: talk)
     }
 
     private var controls: some View {
         HStack(spacing: 16) {
-            if let onStop {
-                Button {
-                    onStop()
-                } label: {
-                    Image(systemName: "stop.fill")
-                }
-                .help("Stop the talk and go back to the preview")
+            Button {
+                onStop()
+            } label: {
+                Image(systemName: "stop.fill")
             }
+            .help("Stop the talk and go back to the preview")
             Spacer()
             Button {
-                controller.backward()
+                perform(.backward)
             } label: {
                 Image(systemName: "chevron.left")
             }
@@ -85,7 +65,7 @@ public struct ConsoleView<D: Deck>: View {
             .monospacedDigit()
             .frame(minWidth: 200)
             Button {
-                controller.forward()
+                perform(.forward)
             } label: {
                 Image(systemName: "chevron.right")
             }

@@ -40,6 +40,10 @@ final class DeckSession<D: Deck> {
 
 /// What a talk has that a preview does not, shared by every window the talk
 /// is shown in.
+///
+/// The windows read it whole and change it only through `DeckCommand`, so
+/// what may happen when — such as no click stepping the slides while the
+/// overview covers them — is decided in one place.
 @Observable
 @MainActor
 final class Talk {
@@ -49,11 +53,17 @@ final class Talk {
     /// questions say, so every window of the talk shows it together.
     var isOverviewPresented = false
 
-    /// When the talk's clock started: when the talk did, unless the clock has
-    /// been started again since.
-    var startedAt: Date
+    /// When the talk started, which its clock counts from.
+    let startedAt: Date
 
     init(startedAt: Date = .now) {
         self.startedAt = startedAt
+    }
+
+    /// Whether something lies over the slides, which the arrows and clicks
+    /// then leave alone: browsing the overview must not quietly step the
+    /// talk.
+    var coversSlides: Bool {
+        isOverviewPresented
     }
 }
