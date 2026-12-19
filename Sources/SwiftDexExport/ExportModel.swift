@@ -23,7 +23,16 @@ final class ExportModel<D: Deck> {
     ///
     /// Made once it is first shown: a deck exported from the command line has
     /// no use for it.
-    @ObservationIgnored private(set) lazy var preview = DeckController(deck: deck)
+    var preview: DeckController<D> {
+        if let madePreview {
+            return madePreview
+        }
+        let made = DeckController(deck: deck)
+        madePreview = made
+        return made
+    }
+
+    @ObservationIgnored private var madePreview: DeckController<D>?
 
     /// Whether an export is under way.
     private(set) var isExporting = false
@@ -116,8 +125,10 @@ final class ExportModel<D: Deck> {
         status = ""
         if job.format == .pdf {
             Task {
-                let recorder = Recorder(controller: preview, slide: nil, settings: job) { [weak self] in
-                    self?.take($0)
+                // The task holds the model until the PDF is drawn; nothing
+                // holds the task.
+                let recorder = Recorder(controller: preview, slide: nil, settings: job) {
+                    self.take($0)
                 }
                 finish(await recorder.run())
             }

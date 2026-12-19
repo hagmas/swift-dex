@@ -201,11 +201,14 @@ public struct FigureView<Content: Figure>: View {
                             // Lines can reach past the nodes — a loop, a line
                             // going round the outside, the words on them — so
                             // what the figure draws is measured from all of it.
+                            // The nodes and lines are measured here, the words
+                            // where the geometry places them.
+                            let drawn = extent(nodes: rects.values, routes: routes)
                             Color.clear
                                 .onGeometryChange(for: CGRect.self) { space in
                                     // From the middle, where the nodes are
                                     // centred, however big the view turns out.
-                                    extent(nodes: rects.values, routes: routes, labels: labels.map { space[$0] })
+                                    labels.reduce(drawn) { $0.union(space[$1]) }
                                         .offsetBy(dx: -space.size.width / 2, dy: -space.size.height / 2)
                                 } action: {
                                     figureExtentAction($0)
@@ -345,10 +348,10 @@ private extension FigureView {
         }
     }
 
-    /// Everything the figure draws, in the space the lines are drawn in: its
-    /// nodes and clusters, its lines with their arrowheads, and the words on
-    /// them.
-    func extent(nodes: some Sequence<CGRect>, routes: [RoutedLine], labels: [CGRect]) -> CGRect {
+    /// What the figure draws but the words on its lines, in the space the
+    /// lines are drawn in: its nodes and clusters, and its lines with their
+    /// arrowheads.
+    func extent(nodes: some Sequence<CGRect>, routes: [RoutedLine]) -> CGRect {
         var extent = CGRect.null
         for rect in nodes {
             extent = extent.union(rect)
@@ -361,9 +364,6 @@ private extension FigureView {
             for point in route.points {
                 extent = extent.union(CGRect(x: point.x - reach, y: point.y - reach, width: reach * 2, height: reach * 2))
             }
-        }
-        for label in labels {
-            extent = extent.union(label)
         }
         return extent
     }
