@@ -71,6 +71,14 @@ struct ConsoleView<D: Deck>: View {
             }
             .help("A click on")
             Spacer()
+            if talk.simulator != nil {
+                Toggle(isOn: Binding(get: { talk.isSimulatorPresented }, set: { _ in perform(.toggleSimulator) })) {
+                    Image(systemName: "iphone")
+                }
+                .toggleStyle(.button)
+                .disabled(!talk.hasSimulator && !talk.isSimulatorPresented)
+                .help("Show the simulator over the slides (S)")
+            }
         }
     }
 }
