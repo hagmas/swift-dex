@@ -10,6 +10,10 @@ final class DeckSession<D: Deck> {
     /// ended.
     let controller: DeckController<D>
 
+    /// The simulator to show in a talk, connected while the deck is
+    /// previewed and kept across talks.
+    let simulator = SimulatorLink()
+
     /// The talk being played, if one is.
     ///
     /// It holds what only a talk has, such as its overview. It is made afresh
@@ -29,7 +33,7 @@ final class DeckSession<D: Deck> {
     /// Starts the talk at the beginning of the slide the preview is on.
     func play() {
         controller.randomAccess(slideNumber: controller.slideNumber)
-        talk = Talk()
+        talk = Talk(simulator: simulator)
     }
 
     /// Ends the talk, leaving the preview on the slide it ended on.
@@ -53,17 +57,30 @@ final class Talk {
     /// questions say, so every window of the talk shows it together.
     var isOverviewPresented = false
 
+    /// The simulator the talk can show over its slides, for a demo, if it can
+    /// show one: the session's.
+    let simulator: SimulatorLink?
+
+    /// Whether the simulator is shown over the slides.
+    var isSimulatorPresented = false
+
     /// When the talk started, which its clock counts from.
     let startedAt: Date
 
-    init(startedAt: Date = .now) {
+    init(startedAt: Date = .now, simulator: SimulatorLink? = nil) {
         self.startedAt = startedAt
+        self.simulator = simulator
     }
 
-    /// Whether something lies over the slides, which the arrows and clicks
-    /// then leave alone: browsing the overview must not quietly step the
-    /// talk.
+    /// Whether there is a simulator to show: one connected.
+    var hasSimulator: Bool {
+        simulator?.device != nil
+    }
+
+    /// Whether something lies over the slides, the overview or the
+    /// simulator, which the arrows and clicks then leave alone: neither must
+    /// quietly step the talk.
     var coversSlides: Bool {
-        isOverviewPresented
+        isOverviewPresented || isSimulatorPresented
     }
 }

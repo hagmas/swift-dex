@@ -52,6 +52,10 @@ public struct DeckScenes<D: Deck>: Scene {
                         session.end()
                     }
                     .hoverTitleBar()
+                    // Lets go of a simulator that stops during the talk.
+                    .task {
+                        await session.simulator.watch()
+                    }
                     // Closing the window ends the talk.
                     .onDisappear {
                         session.end()

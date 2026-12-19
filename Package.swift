@@ -58,7 +58,15 @@ let package = Package(
         // is here. SwiftDex knows nothing about it.
         .target(
             name: "SwiftDexPresenter",
-            dependencies: ["SwiftDex"]
+            dependencies: ["SwiftDex", "SimulatorBridge"]
+        ),
+        // What the presenter needs of Xcode's private simulator frameworks, to
+        // show a running simulator in a talk: in Objective-C, which reaches
+        // into another process's objects as Swift cannot, and kept to itself
+        // so that nothing else leans on private API.
+        .target(
+            name: "SimulatorBridge",
+            linkerSettings: [.linkedFramework("IOSurface")]
         ),
         .testTarget(
             name: "SwiftDexPresenterTests",

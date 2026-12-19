@@ -91,6 +91,8 @@ struct MyDeck: Deck {
 
 ## 3. Presenting a Deck with `DeckScenes`
 `DeckScenes`, in the `SwiftDexPresenter` library, opens a Deck in windows of its own, one part each. The preview window shows every slide in a list, the one chosen played a click at a time, and its notes. The play button starts the talk at that slide. **Play in a Window** closes the preview window and opens the presentation window: the slides alone, its title bar hidden until the pointer comes up to the top, ready to be shared (in a video call, say) as it is. The console window opens beside it, the presenter's own, with the slide's notes, the next slide, the time the talk has taken and the time of day, and buttons to step the talk or stop it. Either window steps the talk. The stop button, `Escape`, or closing the presentation window ends it and brings the preview window back.
+
+For a demo, a running iOS simulator can be shown in the talk. Connect it from the preview window's **Simulator** menu before the talk; during the talk, `S` shows it over the slides, in a phone drawn around its screen, and hides it again. The slides stay where they are while it is shown, and `Escape` hides it. It needs Xcode, and reaches the simulator through Xcode's private frameworks, as Xcode's Simulator app does.
 ```swift
 import SwiftDexPresenter
 import SwiftUI

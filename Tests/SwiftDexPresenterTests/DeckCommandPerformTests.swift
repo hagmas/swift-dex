@@ -36,6 +36,18 @@ final class DeckCommandPerformTests: XCTestCase {
         XCTAssertEqual(session.controller.currentClick, 1)
     }
 
+    func test_s_showsAndHidesTheSimulator() {
+        let session = DeckSession(deck: TwoSlides())
+        let talk = Talk(simulator: session.simulator)
+
+        DeckCommand.toggleSimulator.perform(on: session.controller, in: talk)
+        XCTAssertTrue(talk.isSimulatorPresented)
+        XCTAssertTrue(talk.coversSlides)
+
+        DeckCommand.closeSimulator.perform(on: session.controller, in: talk)
+        XCTAssertFalse(talk.isSimulatorPresented)
+    }
+
     func test_aTalk_coversItsSlides_whileTheOverviewIsOpen() {
         let talk = Talk()
         XCTAssertFalse(talk.coversSlides)

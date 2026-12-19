@@ -29,9 +29,17 @@ struct PreviewView<D: Deck>: View {
             .background(.background.secondary)
         }
         .toolbar {
+            ToolbarItem {
+                SimulatorMenu(link: session.simulator)
+            }
             ToolbarItem(placement: .primaryAction) {
                 playButton
             }
+        }
+        // Keeps the list of running simulators fresh while the deck is
+        // previewed, where one is connected.
+        .task {
+            await session.simulator.watch()
         }
     }
 

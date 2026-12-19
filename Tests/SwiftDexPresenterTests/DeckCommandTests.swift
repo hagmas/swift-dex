@@ -17,6 +17,24 @@ final class DeckCommandTests: XCTestCase {
         return talk
     }
 
+    /// A talk with a simulator connected, not shown.
+    private var connected: Talk? {
+        Talk(simulator: Self.connectedLink())
+    }
+
+    /// A talk showing its simulator over the slides.
+    private var demoing: Talk? {
+        let talk = Talk(simulator: Self.connectedLink())
+        talk.isSimulatorPresented = true
+        return talk
+    }
+
+    private static func connectedLink() -> SimulatorLink {
+        let link = SimulatorLink()
+        link.device = SimulatorDevice(id: "demo", name: "iPhone", runtimeName: "iOS")
+        return link
+    }
+
     /// A preview: no talk, so no overview.
     private let previewing: Talk? = nil
 
@@ -77,6 +95,40 @@ final class DeckCommandTests: XCTestCase {
             XCTAssertNil(command(.rightArrow, modifier, in: presenting))
             XCTAssertNil(command("g", modifier, in: presenting))
         }
+    }
+
+    func test_s_togglesTheSimulator_once() {
+        XCTAssertEqual(command("s", in: connected), .toggleSimulator)
+        XCTAssertEqual(command("s", in: demoing), .toggleSimulator)
+        XCTAssertNil(command("s", isRepeat: true, in: connected))
+    }
+
+    func test_s_doesNothing_withNoSimulatorConnected() {
+        XCTAssertNil(command("s", in: presenting))
+        XCTAssertNil(command("s", in: previewing))
+    }
+
+    func test_s_putsAwayTheSimulator_evenOnceItHasGone() {
+        let gone = Talk(simulator: SimulatorLink())
+        gone.isSimulatorPresented = true
+        XCTAssertEqual(command("s", in: gone), .toggleSimulator)
+    }
+
+    func test_s_doesNothing_whileTheOverviewIsOpen() {
+        let talk = Talk(simulator: Self.connectedLink())
+        talk.isOverviewPresented = true
+        XCTAssertNil(command("s", in: talk))
+    }
+
+    func test_theSimulator_stopsTheTalkStepping() {
+        XCTAssertNil(command(.rightArrow, in: demoing))
+        XCTAssertNil(command(.leftArrow, in: demoing))
+        XCTAssertNil(command("g", in: demoing))
+    }
+
+    func test_escape_closesTheSimulator() {
+        XCTAssertEqual(command(.escape, in: demoing), .closeSimulator)
+        XCTAssertNil(command(.escape, isRepeat: true, in: demoing))
     }
 
     func test_otherKeys_areLeftAlone() {

@@ -37,8 +37,8 @@ struct PresentationView<D: Deck>: View {
     /// - Parameters:
     ///   - controller: The presentation state to observe and drive.
     ///   - talk: The talk, shared by every window it is shown in.
-    ///   - onEnd: Called for Escape when a moved camera and the overview have
-    ///     had theirs, and nothing is being typed in.
+    ///   - onEnd: Called for Escape when a moved camera, the simulator and the
+    ///     overview have had theirs, and nothing is being typed in.
     init(controller: DeckController<D>, talk: Talk, onEnd: @escaping () -> Void) {
         self.controller = controller
         self.talk = talk
@@ -56,15 +56,30 @@ struct PresentationView<D: Deck>: View {
         return Binding(get: { talk.isOverviewPresented }, set: { talk.isOverviewPresented = $0 })
     }
 
+    /// Whether the talk's simulator is shown over the slides.
+    private var isSimulatorPresented: Bool {
+        talk?.isSimulatorPresented == true
+    }
+
     /// The deck, with a click and the keys to step through it.
     var body: some View {
         DeckView(controller: controller, isOverviewPresented: isOverviewPresented)
-            // The grid is clicked to pick a slide, not to step the talk.
+            // The grid is clicked to pick a slide, not to step the talk, and
+            // the slides under the simulator are not clicked at all.
             .halfTap(isEnabled: talk?.coversSlides != true) {
                 DeckCommand.backward.perform(on: controller, in: talk)
             } onRight: {
                 DeckCommand.forward.perform(on: controller, in: talk)
             }
+            .blur(radius: isSimulatorPresented ? 24 : 0)
+            .overlay {
+                if let simulator = talk?.simulator {
+                    SimulatorStage(link: simulator, isPresented: isSimulatorPresented)
+                        // Lets clicks through to the slides while it is hidden.
+                        .allowsHitTesting(isSimulatorPresented)
+                }
+            }
+            .animation(.easeInOut(duration: 0.3), value: isSimulatorPresented)
             .deckKeys(controller, talk: talk, onExit: onEnd)
     }
 }
