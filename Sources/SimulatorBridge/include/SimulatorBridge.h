@@ -1,9 +1,15 @@
 // The one place SwiftDexPresenter reaches into Xcode's private simulator
 // frameworks, CoreSimulator and SimulatorKit. Nothing here is public API: it
 // follows what Xcode's own Simulator app does, as idb (meta/idb) does, and may
-// need following again when Xcode changes. Every call that touches
-// CoreSimulator blocks on another process, and answers on the main queue, so
-// none may be made from the main thread.
+// need following again when Xcode changes.
+//
+// Every call that touches CoreSimulator waits on another process: the device
+// and its screen live in CoreSimulator's service, reached through proxies.
+// Any thread may make them, the main thread included, and none was seen to
+// stop it (2026-12, Xcode 27). Reading a screen's surface takes well under a
+// millisecond; finding the devices or a screen takes up to a tenth of a
+// second the first time, and waits on the service if it is busy, so those
+// are best made on a queue of their own.
 
 #import <Foundation/Foundation.h>
 #import <IOSurface/IOSurface.h>
@@ -49,22 +55,24 @@ NS_SWIFT_SENDABLE
 /// The screen as it is now, or `nil` while the device has none.
 @property (readonly, nullable) IOSurfaceRef surface;
 
-/// The radius of the screen's corners, as a fraction of its width, read from
-/// where the mask turns the surface clear. 0 for a screen with square corners.
-@property (readonly) CGFloat cornerRadiusFraction;
-
 /// Starts telling of changes to the screen, on the given queue: `damaged`
 /// when the device has drawn into the surface, `surfaceChanged` when it has
-/// put a new surface in its place. Blocks.
+/// put a new surface in its place.
 - (void)startOnQueue:(dispatch_queue_t)queue
       surfaceChanged:(void (NS_SWIFT_SENDABLE ^)(IOSurfaceRef _Nullable surface))surfaceChanged
              damaged:(void (NS_SWIFT_SENDABLE ^)(void))damaged;
 
-/// Stops telling of changes. Blocks.
+/// Stops telling of changes.
 - (void)stop;
 
 - (instancetype)init NS_UNAVAILABLE;
 
 @end
+
+/// The radius of a screen's corners, as a fraction of its width, read from
+/// where its mask turns the surface clear. 0 for a screen with square corners.
+///
+/// It reads the surface alone, not the device, so it costs only the reading.
+CGFloat SDXCornerRadiusFraction(IOSurfaceRef surface) NS_SWIFT_NAME(cornerRadiusFraction(of:));
 
 NS_ASSUME_NONNULL_END

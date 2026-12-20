@@ -57,7 +57,7 @@ final class DeckSessionTests: XCTestCase {
         let session = DeckSession(deck: TwoSlides())
 
         XCTAssertNil(session.simulator.device)
-        XCTAssertNil(session.simulator.screen)
+        XCTAssertNil(session.simulator.surface)
     }
 
     func test_play_startsTheTalksClock() {

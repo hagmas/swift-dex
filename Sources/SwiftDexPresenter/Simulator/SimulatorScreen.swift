@@ -10,8 +10,11 @@ struct SimulatorPhone: View {
     let link: SimulatorLink
 
     var body: some View {
-        if let screen = link.screen {
-            PhoneFrame(screenSize: screen.pixelSize, cornerRadiusFraction: screen.cornerRadiusFraction) {
+        if let surface = link.surface {
+            PhoneFrame(
+                screenSize: CGSize(width: IOSurfaceGetWidth(surface), height: IOSurfaceGetHeight(surface)),
+                cornerRadiusFraction: link.cornerRadiusFraction
+            ) {
                 SimulatorScreen(link: link)
             }
         }

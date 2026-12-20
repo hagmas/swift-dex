@@ -9,9 +9,10 @@ import SwiftUI
 /// first slide, and it stays connected until it is disconnected or the device
 /// stops. It shows the device's screen live; touching it comes later.
 ///
-/// Every call into CoreSimulator is made on a queue of its own, never the
-/// main thread: CoreSimulator answers on the main queue, and would wait on
-/// itself.
+/// Looking for the running simulators and connecting to one are done on a
+/// queue of its own: they wait on CoreSimulator's service, up to a tenth of a
+/// second the first time. Everything else, the surface the screen is drawn
+/// into included, is quick enough for the main thread.
 @Observable
 @MainActor
 final class SimulatorLink {
@@ -24,13 +25,20 @@ final class SimulatorLink {
     /// simulator connected without one running.
     var device: SimulatorDevice?
 
-    /// The screen of the simulator connected, while it has one to show.
-    private(set) var screen: SimulatorScreenImage?
+    /// The surface the simulator connected draws its screen into, while it
+    /// has one to show.
+    private(set) var surface: IOSurfaceRef?
+
+    /// The radius of the screen's corners, as a fraction of its width:
+    /// measured from the surface whenever it changes.
+    private(set) var cornerRadiusFraction: CGFloat = 0
 
     /// Why the last look or connection failed, if it did.
     private(set) var problem: String?
 
-    @ObservationIgnored private var connection: SDXSimulatorScreen?
+    /// The screen of the simulator connected, through which its surface and
+    /// its drawing are reached.
+    @ObservationIgnored private var simulatorScreen: SDXSimulatorScreen?
 
     /// The layers showing the screen, told when the device draws into it.
     @ObservationIgnored private let layers = NSHashTable<CALayer>.weakObjects()
@@ -79,9 +87,9 @@ final class SimulatorLink {
             return
         }
         switch connected {
-        case .success(let connection):
-            self.connection = connection
-            await show(connection)
+        case .success(let simulatorScreen):
+            self.simulatorScreen = simulatorScreen
+            show(simulatorScreen)
             problem = nil
         case .failure(let error):
             self.device = nil
@@ -91,56 +99,49 @@ final class SimulatorLink {
 
     /// Lets go of the simulator connected.
     func disconnect() {
-        if let connection {
-            queue.async {
-                connection.stop()
-            }
-        }
-        connection = nil
+        simulatorScreen?.stop()
+        simulatorScreen = nil
         device = nil
-        screen = nil
+        setSurface(nil)
     }
 
     /// Shows the screen in the given layer, drawn again whenever the device
     /// draws.
     func addLayer(_ layer: CALayer) {
         layers.add(layer)
-        layer.contents = screen?.surface
+        layer.contents = surface
     }
 
     /// Takes the screen's surface and listens for the device to draw.
-    private func show(_ connection: SDXSimulatorScreen) async {
-        let image = await onQueue {
-            connection.surface.map { SimulatorScreenImage(surface: $0, cornerRadiusFraction: connection.cornerRadiusFraction) }
-        }
-        setScreen(image)
-        queue.async { [weak self] in
-            connection.start(
-                on: .main,
-                surfaceChanged: { surface in
-                    let image = surface.map {
-                        SimulatorScreenImage(surface: $0, cornerRadiusFraction: connection.cornerRadiusFraction)
+    private func show(_ simulatorScreen: SDXSimulatorScreen) {
+        setSurface(simulatorScreen.surface)
+        simulatorScreen.start(
+            on: .main,
+            surfaceChanged: { [weak self] surface in
+                // Told on the main queue, and kept there: IOSurfaceRef is not
+                // Sendable, but this one never leaves the main thread.
+                nonisolated(unsafe) let surface = surface
+                MainActor.assumeIsolated {
+                    // Unless another simulator has been connected since.
+                    guard let self, self.simulatorScreen === simulatorScreen else {
+                        return
                     }
-                    MainActor.assumeIsolated {
-                        guard let self, self.connection === connection else {
-                            return
-                        }
-                        self.setScreen(image)
-                    }
-                },
-                damaged: {
-                    MainActor.assumeIsolated {
-                        self?.drawAgain()
-                    }
+                    self.setSurface(surface)
                 }
-            )
-        }
+            },
+            damaged: { [weak self] in
+                MainActor.assumeIsolated {
+                    self?.drawAgain()
+                }
+            }
+        )
     }
 
-    private func setScreen(_ image: SimulatorScreenImage?) {
-        screen = image
+    private func setSurface(_ surface: IOSurfaceRef?) {
+        self.surface = surface
+        cornerRadiusFraction = surface.map(cornerRadiusFraction(of:)) ?? 0
         for layer in layers.allObjects {
-            layer.contents = image?.surface
+            layer.contents = surface
         }
     }
 
@@ -187,20 +188,6 @@ struct SimulatorDevice: Identifiable, Hashable, Sendable {
         self.id = id
         self.name = name
         self.runtimeName = runtimeName
-    }
-}
-
-/// A simulator's screen, as the surface it draws into.
-struct SimulatorScreenImage: @unchecked Sendable {
-    /// The screen, its corners clear where the device's are rounded.
-    let surface: IOSurfaceRef
-
-    /// The radius of its corners, as a fraction of its width.
-    let cornerRadiusFraction: CGFloat
-
-    /// Its size in pixels.
-    var pixelSize: CGSize {
-        CGSize(width: IOSurfaceGetWidth(surface), height: IOSurfaceGetHeight(surface))
     }
 }
 

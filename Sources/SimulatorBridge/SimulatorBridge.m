@@ -185,31 +185,6 @@ static const NSUInteger SDXDeviceStateBooted = 3;
     return (__bridge IOSurfaceRef)SEND(id, _display, "maskedFramebufferSurface");
 }
 
-- (CGFloat)cornerRadiusFraction {
-    IOSurfaceRef surface = self.surface;
-    if (!surface || IOSurfaceGetPixelFormat(surface) != 'BGRA') {
-        return 0;
-    }
-    size_t width = IOSurfaceGetWidth(surface);
-    size_t height = IOSurfaceGetHeight(surface);
-    size_t rowBytes = IOSurfaceGetBytesPerRow(surface);
-    // Walk in from the top-left corner along the diagonal to the first pixel
-    // the mask leaves opaque. A circle of radius r meets the diagonal
-    // r(1 - 1/√2) in from the corner.
-    size_t inset = 0;
-    IOSurfaceLock(surface, kIOSurfaceLockReadOnly, NULL);
-    const uint8_t *base = IOSurfaceGetBaseAddress(surface);
-    size_t limit = MIN(width, height) / 2;
-    while (inset < limit && base[inset * rowBytes + inset * 4 + 3] < 128) {
-        inset += 1;
-    }
-    IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, NULL);
-    if (inset == 0 || inset == limit) {
-        return 0;
-    }
-    return (CGFloat)inset / (1 - M_SQRT1_2) / (CGFloat)width;
-}
-
 - (void)startOnQueue:(dispatch_queue_t)queue
       surfaceChanged:(void (^)(IOSurfaceRef))surfaceChanged
              damaged:(void (^)(void))damaged {
@@ -257,3 +232,27 @@ static const NSUInteger SDXDeviceStateBooted = 3;
 }
 
 @end
+
+CGFloat SDXCornerRadiusFraction(IOSurfaceRef surface) {
+    if (IOSurfaceGetPixelFormat(surface) != 'BGRA') {
+        return 0;
+    }
+    size_t width = IOSurfaceGetWidth(surface);
+    size_t height = IOSurfaceGetHeight(surface);
+    size_t rowBytes = IOSurfaceGetBytesPerRow(surface);
+    // Walk in from the top-left corner along the diagonal to the first pixel
+    // the mask leaves opaque. A circle of radius r meets the diagonal
+    // r(1 - 1/√2) in from the corner.
+    size_t inset = 0;
+    IOSurfaceLock(surface, kIOSurfaceLockReadOnly, NULL);
+    const uint8_t *base = IOSurfaceGetBaseAddress(surface);
+    size_t limit = MIN(width, height) / 2;
+    while (inset < limit && base[inset * rowBytes + inset * 4 + 3] < 128) {
+        inset += 1;
+    }
+    IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, NULL);
+    if (inset == 0 || inset == limit) {
+        return 0;
+    }
+    return (CGFloat)inset / (1 - M_SQRT1_2) / (CGFloat)width;
+}
