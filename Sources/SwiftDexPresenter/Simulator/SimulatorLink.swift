@@ -37,6 +37,9 @@ final class SimulatorLink {
     /// measured from the surface whenever it changes.
     private(set) var cornerRadiusFraction: CGFloat = 0
 
+    /// Which way up the simulator's interface is drawn in its surface.
+    private(set) var orientation: SimulatorScreenOrientation = .portrait
+
     /// Why the last look or connection failed, if it did.
     private(set) var problem: String?
 
@@ -149,10 +152,22 @@ final class SimulatorLink {
     func disconnect() {
         simulatorScreen?.stop()
         simulatorScreen = nil
+        orientation = .portrait
         digitizer?.cancel()
         digitizer = nil
         device = nil
         setSurface(nil)
+    }
+
+    /// Turns the simulator a quarter turn counterclockwise from the way its
+    /// interface is drawn, as turning it in the hand would.
+    ///
+    /// The interface may not follow: an app that keeps upright stays so, and
+    /// the device turns nothing while its app switcher is open. A turn after
+    /// such a one goes on from the interface again, not from the turn it did
+    /// not follow.
+    func turnCounterclockwise() {
+        try? simulatorScreen?.turn(to: orientation.turnedCounterclockwise)
     }
 
     /// Shows the screen in the given layer, drawn again whenever the device
@@ -165,6 +180,7 @@ final class SimulatorLink {
     /// Takes the screen's surface and listens for the device to draw.
     private func show(_ simulatorScreen: SDXSimulatorScreen) {
         setSurface(simulatorScreen.surface)
+        orientation = simulatorScreen.orientation
         simulatorScreen.start(
             on: .main,
             surfaceChanged: { [weak self] surface in
@@ -182,6 +198,14 @@ final class SimulatorLink {
             damaged: { [weak self] in
                 MainActor.assumeIsolated {
                     self?.drawAgain()
+                }
+            },
+            orientationChanged: { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.simulatorScreen === simulatorScreen else {
+                        return
+                    }
+                    self.orientation = simulatorScreen.orientation
                 }
             }
         )
@@ -228,16 +252,21 @@ struct SimulatorDevice: Identifiable, Hashable, Sendable {
     /// The system it runs, such as "iOS 27.3".
     let runtimeName: String
 
+    /// Whether it is an iPhone or an iPad.
+    let family: SimulatorDeviceFamily
+
     init(_ device: SDXSimulatorDevice) {
         id = device.udid
         name = device.name
         runtimeName = device.runtimeName
+        family = device.family
     }
 
-    init(id: String, name: String, runtimeName: String) {
+    init(id: String, name: String, runtimeName: String, family: SimulatorDeviceFamily = .phone) {
         self.id = id
         self.name = name
         self.runtimeName = runtimeName
+        self.family = family
     }
 }
 
@@ -249,6 +278,31 @@ extension CALayer {
         let selector = NSSelectorFromString("setContentsChanged")
         if responds(to: selector) {
             perform(selector)
+        }
+    }
+}
+
+extension SimulatorScreenOrientation {
+    /// The way up after a quarter turn of the device counterclockwise.
+    var turnedCounterclockwise: SimulatorScreenOrientation {
+        switch self {
+        case .portrait: .landscapeLeft
+        case .landscapeLeft: .portraitUpsideDown
+        case .portraitUpsideDown: .landscapeRight
+        case .landscapeRight: .portrait
+        @unknown default: .portrait
+        }
+    }
+
+    /// How many quarter turns, clockwise, the surface is turned to be shown
+    /// with its interface upright: the turns of the device itself.
+    var quarterTurns: Int {
+        switch self {
+        case .portrait: 0
+        case .landscapeRight: 1
+        case .portraitUpsideDown: 2
+        case .landscapeLeft: 3
+        @unknown default: 0
         }
     }
 }

@@ -20,6 +20,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// The domain of the errors the bridge reports.
 extern NSErrorDomain const SDXSimulatorErrorDomain;
 
+/// What kind of device a simulated one is.
+typedef NS_ENUM(NSInteger, SDXDeviceFamily) {
+    SDXDeviceFamilyPhone,
+    SDXDeviceFamilyTablet,
+} NS_SWIFT_NAME(SimulatorDeviceFamily);
+
 /// A simulated device that is running.
 NS_SWIFT_SENDABLE
 @interface SDXSimulatorDevice : NSObject
@@ -33,6 +39,9 @@ NS_SWIFT_SENDABLE
 /// The system it runs, such as "iOS 27.3".
 @property (readonly, copy) NSString *runtimeName;
 
+/// Whether it is an iPhone or an iPad.
+@property (readonly) SDXDeviceFamily family;
+
 /// The devices that are booted, in the default device set. Blocks.
 + (nullable NSArray<SDXSimulatorDevice *> *)bootedDevicesWithError:(NSError **)error
     NS_SWIFT_NAME(bootedDevices());
@@ -40,6 +49,18 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 
 @end
+
+/// Which way up a screen's interface is drawn, as UIKit's
+/// `UIInterfaceOrientation` numbers it.
+///
+/// The surface a device draws into stays upright however the device is
+/// turned: the interface is drawn turned in it.
+typedef NS_ENUM(NSInteger, SDXScreenOrientation) {
+    SDXScreenOrientationPortrait = 1,
+    SDXScreenOrientationPortraitUpsideDown = 2,
+    SDXScreenOrientationLandscapeRight = 3,
+    SDXScreenOrientationLandscapeLeft = 4,
+} NS_SWIFT_NAME(SimulatorScreenOrientation);
 
 /// The main screen of a booted device, as the IOSurface the device draws into.
 ///
@@ -56,12 +77,26 @@ NS_SWIFT_SENDABLE
 /// The screen as it is now, or `nil` while the device has none.
 @property (readonly, nullable) IOSurfaceRef surface;
 
+/// Which way up the interface is drawn in the surface now.
+///
+/// It is the interface's, not the device's: an app that takes no landscape
+/// stays portrait however the device is turned.
+@property (readonly) SDXScreenOrientation orientation;
+
 /// Starts telling of changes to the screen, on the given queue: `damaged`
 /// when the device has drawn into the surface, `surfaceChanged` when it has
-/// put a new surface in its place.
+/// put a new surface in its place, `orientationChanged` when the interface
+/// may have turned.
 - (void)startOnQueue:(dispatch_queue_t)queue
       surfaceChanged:(void (NS_SWIFT_SENDABLE ^)(IOSurfaceRef _Nullable surface))surfaceChanged
-             damaged:(void (NS_SWIFT_SENDABLE ^)(void))damaged;
+             damaged:(void (NS_SWIFT_SENDABLE ^)(void))damaged
+  orientationChanged:(void (NS_SWIFT_SENDABLE ^)(void))orientationChanged;
+
+/// Turns the device so that its interface is drawn the given way up, as
+/// turning it in the hand would. Returns at once; the interface follows in
+/// a moment, if the app on the screen turns.
+- (BOOL)turnToOrientation:(SDXScreenOrientation)orientation error:(NSError **)error
+    NS_SWIFT_NAME(turn(to:));
 
 /// Stops telling of changes.
 - (void)stop;
