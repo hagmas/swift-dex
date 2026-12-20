@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// A simulator's screen, live, in a phone drawn around it.
+/// A simulator's screen, live, in a phone drawn around it, taking clicks and
+/// drags as touches.
 ///
 /// The phone is drawn, not a picture of one: a body, the black glass around
 /// the screen, and the buttons on its sides, sized from the screen. It
@@ -34,12 +35,13 @@ struct SimulatorPhone: View {
     }
 }
 
-/// The screen alone: the surface the simulator draws into, shown in a layer.
+/// The screen alone: the surface the simulator draws into, shown in a layer,
+/// taking clicks and drags as touches.
 struct SimulatorScreen: NSViewRepresentable {
     let link: SimulatorLink
 
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
+    func makeNSView(context: Context) -> SimulatorScreenView {
+        let view = SimulatorScreenView(link: link)
         view.wantsLayer = true
         let layer = CALayer()
         layer.contentsGravity = .resize
@@ -48,7 +50,7 @@ struct SimulatorScreen: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) {}
+    func updateNSView(_ view: SimulatorScreenView, context: Context) {}
 }
 
 /// A phone drawn around its screen.
