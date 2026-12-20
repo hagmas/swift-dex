@@ -1,6 +1,8 @@
 #import "SimulatorBridge.h"
 
 #import <dlfcn.h>
+#import <stdatomic.h>
+#import <xpc/xpc.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -229,6 +231,133 @@ static const NSUInteger SDXDeviceStateBooted = 3;
         ((void (*)(id, SEL, NSUUID *))objc_msgSend)(
             _display, sel_registerName("unregisterDamageRectanglesCallbackWithUUID:"), damageCallback);
     }
+}
+
+@end
+
+/// The service in a device that takes its touches.
+static NSString *const SDXDigitizerService = @"com.apple.coredevice.feature.remote.hid.digitizer";
+
+/// A message for `dtuhidd`, in the form it takes.
+static xpc_object_t digitizerMessage(const char *type, bool barrier, xpc_object_t payload) {
+    xpc_object_t message = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_string(message, "messageType", type);
+    xpc_dictionary_set_bool(message, "isBarrier", barrier);
+    xpc_dictionary_set_string(message, "featureIdentifier", SDXDigitizerService.UTF8String);
+    xpc_dictionary_set_value(message, "payload", payload);
+    return message;
+}
+
+@implementation SDXSimulatorDigitizer {
+    xpc_connection_t _connection;
+    atomic_bool _connected;
+}
+
++ (instancetype)digitizerOfDeviceWithUDID:(NSString *)udid error:(NSError **)error {
+    id device = deviceWithUDID(udid, error);
+    if (!device) {
+        return nil;
+    }
+    // Private to libxpc, for talking to a simulated device's services.
+    xpc_endpoint_t (*endpointForPort)(mach_port_t, uint64_t, uint64_t) =
+        dlsym(RTLD_DEFAULT, "xpc_endpoint_create_mach_port_4sim");
+    void (*enableSimulatorToHost)(xpc_connection_t) = dlsym(RTLD_DEFAULT, "xpc_connection_enable_sim2host_4sim");
+    if (!endpointForPort || !enableSimulatorToHost) {
+        if (error) {
+            *error = failure(@"This system cannot send touches to a simulator.");
+        }
+        return nil;
+    }
+    NSError *lookupError;
+    mach_port_t port = ((mach_port_t (*)(id, SEL, NSString *, NSError **))objc_msgSend)(
+        device, sel_registerName("lookup:error:"), SDXDigitizerService, &lookupError);
+    if (port == MACH_PORT_NULL) {
+        if (error) {
+            *error = lookupError ?: failure(@"The simulator takes no touches yet.");
+        }
+        return nil;
+    }
+    xpc_connection_t connection = xpc_connection_create_from_endpoint(endpointForPort(port, 0, 0));
+    // Before the connection is activated, or libxpc stops the process.
+    enableSimulatorToHost(connection);
+    SDXSimulatorDigitizer *digitizer = [[SDXSimulatorDigitizer alloc] initWithConnection:connection];
+    if (![digitizer answers]) {
+        [digitizer cancel];
+        if (error) {
+            *error = failure(@"The simulator does not answer touches yet.");
+        }
+        return nil;
+    }
+    return digitizer;
+}
+
+- (instancetype)initWithConnection:(xpc_connection_t)connection {
+    self = [super init];
+    if (self) {
+        _connection = connection;
+        atomic_init(&_connected, true);
+        xpc_connection_set_target_queue(
+            connection, dispatch_queue_create("SwiftDexPresenter.simulator.touches", DISPATCH_QUEUE_SERIAL));
+        __weak SDXSimulatorDigitizer *weakSelf = self;
+        xpc_connection_set_event_handler(connection, ^(xpc_object_t event) {
+            if (xpc_get_type(event) == XPC_TYPE_ERROR) {
+                SDXSimulatorDigitizer *digitizer = weakSelf;
+                if (digitizer) {
+                    atomic_store(&digitizer->_connected, false);
+                }
+            }
+        });
+        xpc_connection_activate(connection);
+    }
+    return self;
+}
+
+/// Whether the daemon answers: a port can be found while nothing behind it
+/// reads, and then touches are dropped without a word. A key with no usage
+/// is sent as a barrier, which it answers, as idb does.
+- (BOOL)answers {
+    xpc_object_t key = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_uint64(key, "usageCode", 0);
+    xpc_dictionary_set_uint64(key, "state", 2);
+    dispatch_semaphore_t answered = dispatch_semaphore_create(0);
+    __block BOOL answers = NO;
+    xpc_connection_send_message_with_reply(
+        _connection,
+        digitizerMessage("IndigoKeyboardButtonEvent", true, key),
+        dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+        ^(xpc_object_t reply) {
+            answers = xpc_get_type(reply) != XPC_TYPE_ERROR;
+            dispatch_semaphore_signal(answered);
+        });
+    if (dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) != 0) {
+        return NO;
+    }
+    return answers;
+}
+
+- (BOOL)isConnected {
+    return atomic_load(&_connected);
+}
+
+- (void)sendTouchAtPoint:(CGPoint)point phase:(SDXTouchPhase)phase edge:(SDXScreenEdge)edge {
+    xpc_object_t location = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_double(location, "x", point.x);
+    xpc_dictionary_set_double(location, "y", point.y);
+    xpc_object_t touch = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_value(touch, "pointOne", location);
+    xpc_dictionary_set_uint64(touch, "eventType", phase);
+    xpc_dictionary_set_uint64(touch, "edge", edge);
+    xpc_dictionary_set_uint64(touch, "target", 0);
+    xpc_connection_send_message(_connection, digitizerMessage("IndigoDigitizerEvent", false, touch));
+}
+
+- (void)cancel {
+    atomic_store(&_connected, false);
+    xpc_connection_cancel(_connection);
+}
+
+- (void)dealloc {
+    xpc_connection_cancel(_connection);
 }
 
 @end

@@ -7,7 +7,11 @@ import SwiftUI
 ///
 /// It is connected while the deck is previewed, so the talk has it from its
 /// first slide, and it stays connected until it is disconnected or the device
-/// stops. It shows the device's screen live; touching it comes later.
+/// stops. It shows the device's screen live, and passes touches on to it.
+///
+/// Its touch screen is connected apart from its screen: just after the
+/// device boots, it may take touches only some seconds later. Until it does,
+/// every look at the running simulators tries again.
 ///
 /// Looking for the running simulators and connecting to one are done on a
 /// queue of its own: they wait on CoreSimulator's service, up to a tenth of a
@@ -40,6 +44,12 @@ final class SimulatorLink {
     /// its drawing are reached.
     @ObservationIgnored private var simulatorScreen: SDXSimulatorScreen?
 
+    /// The touch screen of the simulator connected, once it takes touches.
+    @ObservationIgnored private var digitizer: SDXSimulatorDigitizer?
+
+    /// Whether the touch screen is being connected to, so it is not twice.
+    @ObservationIgnored private var isConnectingDigitizer = false
+
     /// The layers showing the screen, told when the device draws into it.
     @ObservationIgnored private let layers = NSHashTable<CALayer>.weakObjects()
 
@@ -57,8 +67,13 @@ final class SimulatorLink {
             if problem != nil, device == nil {
                 problem = nil
             }
-            if let device, !running.contains(device) {
-                disconnect()
+            if let device {
+                if running.contains(device) {
+                    await connectDigitizer(device)
+                }
+                else {
+                    disconnect()
+                }
             }
         case .failure(let error):
             devices = []
@@ -91,16 +106,51 @@ final class SimulatorLink {
             self.simulatorScreen = simulatorScreen
             show(simulatorScreen)
             problem = nil
+            await connectDigitizer(device)
         case .failure(let error):
             self.device = nil
             problem = error.localizedDescription
         }
     }
 
+    /// Connects to the touch screen of the simulator connected, unless it is
+    /// connected already.
+    ///
+    /// A simulator that takes no touches yet is left to the next try.
+    private func connectDigitizer(_ device: SimulatorDevice) async {
+        if digitizer?.isConnected == true || isConnectingDigitizer {
+            return
+        }
+        digitizer = nil
+        isConnectingDigitizer = true
+        let connected = await onQueue {
+            try? SDXSimulatorDigitizer(deviceUDID: device.id)
+        }
+        isConnectingDigitizer = false
+        guard self.device == device else {
+            connected?.cancel()
+            return
+        }
+        digitizer = connected
+    }
+
+    /// Passes one moment of a touch on to the simulator, at a point on its
+    /// screen given as fractions of its width and height from the top left.
+    ///
+    /// A touch that comes before the simulator takes touches is dropped.
+    func touch(_ phase: SimulatorTouchPhase, at location: CGPoint, from edge: SimulatorScreenEdge = .none) {
+        guard let digitizer, digitizer.isConnected else {
+            return
+        }
+        digitizer.sendTouch(at: location, phase: phase, edge: edge)
+    }
+
     /// Lets go of the simulator connected.
     func disconnect() {
         simulatorScreen?.stop()
         simulatorScreen = nil
+        digitizer?.cancel()
+        digitizer = nil
         device = nil
         setSurface(nil)
     }

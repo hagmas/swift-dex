@@ -12,6 +12,7 @@
 // are best made on a queue of their own.
 
 #import <Foundation/Foundation.h>
+#import <CoreGraphics/CoreGraphics.h>
 #import <IOSurface/IOSurface.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -64,6 +65,56 @@ NS_SWIFT_SENDABLE
 
 /// Stops telling of changes.
 - (void)stop;
+
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
+/// Where a touch is in its life.
+typedef NS_ENUM(NSUInteger, SDXTouchPhase) {
+    /// The finger has come down.
+    SDXTouchPhaseBegan = 0,
+    /// The finger has moved, still down.
+    SDXTouchPhaseMoved = 1,
+    /// The finger has lifted.
+    SDXTouchPhaseEnded = 2,
+} NS_SWIFT_NAME(SimulatorTouchPhase);
+
+/// The edge of the screen a touch starts from, which makes it a system
+/// gesture: from the bottom edge, a swipe up goes home.
+typedef NS_ENUM(NSUInteger, SDXScreenEdge) {
+    SDXScreenEdgeNone = 0,
+    SDXScreenEdgeTop = 1,
+    SDXScreenEdgeLeft = 2,
+    SDXScreenEdgeBottom = 3,
+    SDXScreenEdgeRight = 4,
+} NS_SWIFT_NAME(SimulatorScreenEdge);
+
+/// The touch screen of a booted device: touches sent to it reach the device
+/// as a finger would.
+///
+/// It talks to `dtuhidd`, the daemon in the device that takes its input,
+/// as Xcode 27's Simulator app does. Just after the device boots the daemon
+/// may not be running yet, for some seconds; it is not found until it is.
+NS_SWIFT_SENDABLE
+@interface SDXSimulatorDigitizer : NSObject
+
+/// Connects to the touch screen of the booted device with the given
+/// identifier, and waits, up to two seconds, for it to answer. Blocks.
++ (nullable instancetype)digitizerOfDeviceWithUDID:(NSString *)udid error:(NSError **)error
+    NS_SWIFT_NAME(init(deviceUDID:));
+
+/// Whether the connection still stands. Once the device or its daemon has
+/// gone it does not come back: connect again.
+@property (readonly, getter=isConnected) BOOL connected;
+
+/// Sends one moment of a touch, at a point on the screen given as fractions
+/// of its width and height from the top left. Returns at once.
+- (void)sendTouchAtPoint:(CGPoint)point phase:(SDXTouchPhase)phase edge:(SDXScreenEdge)edge
+    NS_SWIFT_NAME(sendTouch(at:phase:edge:));
+
+/// Closes the connection.
+- (void)cancel;
 
 - (instancetype)init NS_UNAVAILABLE;
 
