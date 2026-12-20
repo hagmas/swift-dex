@@ -34,6 +34,32 @@ final class DeckSessionTests: XCTestCase {
         XCTAssertEqual(session.talk?.isOverviewPresented, false)
     }
 
+    func test_play_startsATalk_withTheSimulatorHidden() {
+        let session = DeckSession(deck: TwoSlides())
+        session.play()
+        session.talk?.isSimulatorPresented = true
+        session.end()
+
+        session.play()
+
+        XCTAssertEqual(session.talk?.isSimulatorPresented, false)
+    }
+
+    func test_aTalk_showsTheSessionsSimulator() {
+        let session = DeckSession(deck: TwoSlides())
+
+        session.play()
+
+        XCTAssertTrue(session.talk?.simulator === session.simulator)
+    }
+
+    func test_aSession_startsWithNoSimulatorConnected() {
+        let session = DeckSession(deck: TwoSlides())
+
+        XCTAssertNil(session.simulator.device)
+        XCTAssertNil(session.simulator.surface)
+    }
+
     func test_play_startsTheTalksClock() {
         let session = DeckSession(deck: TwoSlides())
         let before = Date.now
