@@ -1,6 +1,7 @@
 #import "SimulatorBridge.h"
 
 #import <dlfcn.h>
+#import <mach/mach.h>
 #import <stdatomic.h>
 #import <xpc/xpc.h>
 #import <objc/message.h>
@@ -101,12 +102,16 @@ static const NSUInteger SDXDeviceStateBooted = 3;
 
 @implementation SDXSimulatorDevice
 
-- (instancetype)initWithUDID:(NSString *)udid name:(NSString *)name runtimeName:(NSString *)runtimeName {
+- (instancetype)initWithUDID:(NSString *)udid
+                        name:(NSString *)name
+                 runtimeName:(NSString *)runtimeName
+                      family:(SDXDeviceFamily)family {
     self = [super init];
     if (self) {
         _udid = [udid copy];
         _name = [name copy];
         _runtimeName = [runtimeName copy];
+        _family = family;
     }
     return self;
 }
@@ -124,9 +129,14 @@ static const NSUInteger SDXDeviceStateBooted = 3;
         NSUUID *udid = SEND(NSUUID *, device, "UDID");
         id runtime = SEND(id, device, "runtime");
         NSString *runtimeName = runtime ? SEND(NSString *, runtime, "name") : @"";
+        // The device type's product family: 1 for iPhone, 2 for iPad.
+        id type = SEND(id, device, "deviceType");
+        int family = type ? SEND(int, type, "productFamilyID") : 1;
         [devices addObject:[[SDXSimulatorDevice alloc] initWithUDID:udid.UUIDString
                                                                name:SEND(NSString *, device, "name")
-                                                        runtimeName:runtimeName ?: @""]];
+                                                        runtimeName:runtimeName ?: @""
+                                                             family:family == 2 ? SDXDeviceFamilyTablet
+                                                                                : SDXDeviceFamilyPhone]];
     }
     [devices sortUsingComparator:^NSComparisonResult(SDXSimulatorDevice *a, SDXSimulatorDevice *b) {
         return [a.name localizedStandardCompare:b.name];
@@ -137,10 +147,13 @@ static const NSUInteger SDXDeviceStateBooted = 3;
 @end
 
 @implementation SDXSimulatorScreen {
+    /// The device whose screen it is.
+    id _device;
     /// The port's descriptor: the screen itself, in the device's process.
     id _display;
     NSUUID *_surfaceCallback;
     NSUUID *_damageCallback;
+    NSUUID *_propertiesCallback;
     NSLock *_lock;
 }
 
@@ -165,7 +178,7 @@ static const NSUInteger SDXDeviceStateBooted = 3;
         // The main screen is the one with a surface; others, such as one
         // for CarPlay, have none until they are connected.
         if (SEND(id, display, "framebufferSurface")) {
-            return [[SDXSimulatorScreen alloc] initWithDisplay:display];
+            return [[SDXSimulatorScreen alloc] initWithDevice:device display:display];
         }
     }
     if (error) {
@@ -174,9 +187,10 @@ static const NSUInteger SDXDeviceStateBooted = 3;
     return nil;
 }
 
-- (instancetype)initWithDisplay:(id)display {
+- (instancetype)initWithDevice:(id)device display:(id)display {
     self = [super init];
     if (self) {
+        _device = device;
         _display = display;
         _lock = [NSLock new];
     }
@@ -187,12 +201,77 @@ static const NSUInteger SDXDeviceStateBooted = 3;
     return (__bridge IOSurfaceRef)SEND(id, _display, "maskedFramebufferSurface");
 }
 
+- (SDXScreenOrientation)orientation {
+    // The screen's properties, in the service: `SimScreen`'s. Reading them
+    // is safe; registering `SimScreen`'s own callbacks is not, which brought
+    // the rendering service down (2026-12, Xcode 27), so changes are heard
+    // through `SimDisplayRenderable`'s instead.
+    Protocol *screen = objc_getProtocol("SimScreen");
+    if (!screen || ![_display conformsToProtocol:screen]) {
+        return SDXScreenOrientationPortrait;
+    }
+    id properties = SEND(id, _display, "screenProperties");
+    NSUInteger orientation = properties ? SEND(unsigned int, properties, "uiOrientation") : 0;
+    if (orientation < SDXScreenOrientationPortrait || orientation > SDXScreenOrientationLandscapeLeft) {
+        return SDXScreenOrientationPortrait;
+    }
+    return (SDXScreenOrientation)orientation;
+}
+
+- (BOOL)turnToOrientation:(SDXScreenOrientation)orientation error:(NSError **)error {
+    NSError *lookupError;
+    mach_port_t port = ((mach_port_t (*)(id, SEL, NSString *, NSError **))objc_msgSend)(
+        _device, sel_registerName("lookup:error:"), @"PurpleWorkspacePort", &lookupError);
+    if (port == MACH_PORT_NULL) {
+        if (error) {
+            *error = lookupError ?: failure(@"The simulator cannot be turned now.");
+        }
+        return NO;
+    }
+    // The device takes the landscape numbers the other way round from how
+    // its interface reports them.
+    uint32_t turned = (uint32_t)orientation;
+    if (orientation == SDXScreenOrientationLandscapeLeft) {
+        turned = SDXScreenOrientationLandscapeRight;
+    }
+    else if (orientation == SDXScreenOrientationLandscapeRight) {
+        turned = SDXScreenOrientationLandscapeLeft;
+    }
+    // A GraphicsServices event, "device orientation changed" from the host,
+    // as Xcode's Simulator app and idb send it.
+    uint8_t message[112] = {0};
+    uint32_t fields[][2] = {
+        {0x00, MACH_MSG_TYPE_COPY_SEND},  // msgh_bits
+        {0x04, 108},                      // msgh_size
+        {0x14, 0x7B},                     // msgh_id
+        {0x18, 50 | 0x20000},             // the event's type
+        {0x48, 4},                        // the size of what follows
+        {0x4C, turned},
+    };
+    for (size_t i = 0; i < sizeof fields / sizeof fields[0]; i++) {
+        memcpy(message + fields[i][0], &fields[i][1], sizeof(uint32_t));
+    }
+    mach_msg_header_t *header = (mach_msg_header_t *)message;
+    header->msgh_remote_port = port;
+    kern_return_t result = mach_msg(
+        header, MACH_SEND_MSG | MACH_SEND_TIMEOUT, header->msgh_size, 0, MACH_PORT_NULL, 500, MACH_PORT_NULL);
+    if (result != KERN_SUCCESS) {
+        if (error) {
+            *error = failure(@"The simulator did not take the turn.");
+        }
+        return NO;
+    }
+    return YES;
+}
+
 - (void)startOnQueue:(dispatch_queue_t)queue
       surfaceChanged:(void (^)(IOSurfaceRef))surfaceChanged
-             damaged:(void (^)(void))damaged {
+             damaged:(void (^)(void))damaged
+  orientationChanged:(void (^)(void))orientationChanged {
     [self stop];
     NSUUID *surfaceCallback = [NSUUID UUID];
     NSUUID *damageCallback = [NSUUID UUID];
+    NSUUID *propertiesCallback = [NSUUID UUID];
     __weak SDXSimulatorScreen *weakSelf = self;
     ((void (*)(id, SEL, NSUUID *, id))objc_msgSend)(
         _display,
@@ -210,9 +289,17 @@ static const NSUInteger SDXDeviceStateBooted = 3;
         ^(id rectangles) {
             dispatch_async(queue, damaged);
         });
+    ((void (*)(id, SEL, NSUUID *, id))objc_msgSend)(
+        _display,
+        sel_registerName("registerCallbackWithUUID:displayPropertiesChanged:"),
+        propertiesCallback,
+        ^(id properties) {
+            dispatch_async(queue, orientationChanged);
+        });
     [_lock lock];
     _surfaceCallback = surfaceCallback;
     _damageCallback = damageCallback;
+    _propertiesCallback = propertiesCallback;
     [_lock unlock];
 }
 
@@ -220,8 +307,10 @@ static const NSUInteger SDXDeviceStateBooted = 3;
     [_lock lock];
     NSUUID *surfaceCallback = _surfaceCallback;
     NSUUID *damageCallback = _damageCallback;
+    NSUUID *propertiesCallback = _propertiesCallback;
     _surfaceCallback = nil;
     _damageCallback = nil;
+    _propertiesCallback = nil;
     [_lock unlock];
     if (surfaceCallback) {
         ((void (*)(id, SEL, NSUUID *))objc_msgSend)(
@@ -230,6 +319,10 @@ static const NSUInteger SDXDeviceStateBooted = 3;
     if (damageCallback) {
         ((void (*)(id, SEL, NSUUID *))objc_msgSend)(
             _display, sel_registerName("unregisterDamageRectanglesCallbackWithUUID:"), damageCallback);
+    }
+    if (propertiesCallback) {
+        ((void (*)(id, SEL, NSUUID *))objc_msgSend)(
+            _display, sel_registerName("unregisterDisplayPropertiesChangedCallbackWithUUID:"), propertiesCallback);
     }
 }
 
