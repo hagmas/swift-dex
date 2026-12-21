@@ -66,7 +66,7 @@ let package = Package(
         // so that nothing else leans on private API.
         .target(
             name: "SimulatorBridge",
-            linkerSettings: [.linkedFramework("IOSurface")]
+            linkerSettings: [.linkedFramework("IOSurface"), .linkedFramework("IOKit")]
         ),
         .testTarget(
             name: "SwiftDexPresenterTests",

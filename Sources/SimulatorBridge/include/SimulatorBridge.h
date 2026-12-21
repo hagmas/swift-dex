@@ -62,17 +62,25 @@ typedef NS_ENUM(NSInteger, SDXScreenOrientation) {
     SDXScreenOrientationLandscapeLeft = 4,
 } NS_SWIFT_NAME(SimulatorScreenOrientation);
 
-/// The main screen of a booted device, as the IOSurface the device draws into.
+/// A screen of a booted device, as the IOSurface the device draws into.
 ///
 /// The surface is the screen masked to its shape: its corners are clear, and
 /// the Dynamic Island, where a device has one, is drawn in it.
 NS_SWIFT_SENDABLE
 @interface SDXSimulatorScreen : NSObject
 
-/// Finds the main screen of the booted device with the given identifier.
-/// Blocks.
-+ (nullable instancetype)screenOfDeviceWithUDID:(NSString *)udid error:(NSError **)error
-    NS_SWIFT_NAME(init(deviceUDID:));
+/// Finds the screens built into the booted device with the given
+/// identifier, in the order of their display numbers: one for an iPhone or
+/// an iPad, two for a device that folds, its outer screen first. Blocks.
+///
+/// A screen is built in if it has a surface from the start; others, such as
+/// one for CarPlay, have none until they are connected.
++ (nullable NSArray<SDXSimulatorScreen *> *)screensOfDeviceWithUDID:(NSString *)udid error:(NSError **)error
+    NS_SWIFT_NAME(screens(ofDeviceUDID:));
+
+/// The screen's number among the device's displays, which a touch names to
+/// reach it.
+@property (readonly) NSUInteger displayID;
 
 /// The screen as it is now, or `nil` while the device has none.
 @property (readonly, nullable) IOSurfaceRef surface;
@@ -143,13 +151,50 @@ NS_SWIFT_SENDABLE
 /// gone it does not come back: connect again.
 @property (readonly, getter=isConnected) BOOL connected;
 
-/// Sends one moment of a touch, at a point on the screen given as fractions
-/// of its width and height from the top left. Returns at once.
-- (void)sendTouchAtPoint:(CGPoint)point phase:(SDXTouchPhase)phase edge:(SDXScreenEdge)edge
-    NS_SWIFT_NAME(sendTouch(at:phase:edge:));
+/// Sends one moment of a touch, at a point on a screen given as fractions
+/// of its surface's width and height from the top left. Returns at once.
+///
+/// `displayID` names the screen: 0 for a device's only screen, a screen's
+/// `displayID` on a device with two, which takes a touch only on the one
+/// it names.
+- (void)sendTouchAtPoint:(CGPoint)point
+                   phase:(SDXTouchPhase)phase
+                    edge:(SDXScreenEdge)edge
+               displayID:(NSUInteger)displayID
+    NS_SWIFT_NAME(sendTouch(at:phase:edge:displayID:));
 
 /// Closes the connection.
 - (void)cancel;
+
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
+/// The hinge of a booted device that folds, such as an iPhone Duo: opened to
+/// an angle as a hand would, and telling which of its screens is lit.
+///
+/// The device lights its inner screen once opened past about 150°, and its
+/// outer screen once closed past about 120°, about half a second after the
+/// hinge moves. It is told through CoreDevice's services in the device, as
+/// Xcode 27's Simulator app does.
+NS_SWIFT_SENDABLE
+@interface SDXSimulatorHinge : NSObject
+
+/// Connects to the hinge of the booted device with the given identifier.
+/// Blocks.
++ (nullable instancetype)hingeOfDeviceWithUDID:(NSString *)udid error:(NSError **)error
+    NS_SWIFT_NAME(init(deviceUDID:));
+
+/// Opens the device to the given angle, in degrees: 0 closed, 180 flat
+/// open. Returns at once.
+- (void)openToAngle:(double)degrees NS_SWIFT_NAME(open(to:));
+
+/// Starts telling, on the given queue, the `displayID` of the built-in
+/// screen that is lit: at once, and again whenever it changes.
+- (void)startOnQueue:(dispatch_queue_t)queue litScreenChanged:(void (NS_SWIFT_SENDABLE ^)(NSUInteger displayID))changed;
+
+/// Stops telling, and closes the connections.
+- (void)stop;
 
 - (instancetype)init NS_UNAVAILABLE;
 

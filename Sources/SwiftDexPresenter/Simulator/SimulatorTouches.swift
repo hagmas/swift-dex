@@ -66,17 +66,14 @@ final class SimulatorDeviceLayerView: NSView {
     private let link: SimulatorLink
 
     /// The device, in layers.
-    private let device = DeviceLayers()
-
-    /// The layer the surface is shown in: upright, as the device draws it,
-    /// and turned with the device.
-    var surfaceLayer: CALayer { device.screen }
+    let device = DeviceLayers()
 
     /// How the device is drawn now.
     private var geometry: SimulatorDeviceGeometry?
 
-    /// The edge the touch going on started from, while one is.
-    private var edge: SimulatorScreenEdge?
+    /// The screen the touch going on is on, and the edge it started from,
+    /// while one is.
+    private var touching: (screen: CALayer, isCover: Bool, edge: SimulatorScreenEdge)?
 
     /// Where the finger is, drawn over the screen while it is down.
     private let dot = CAShapeLayer()
@@ -95,13 +92,13 @@ final class SimulatorDeviceLayerView: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// Draws the device as the geometry says, at once: a turn is animated by
-    /// being given one geometry after another.
+    /// Draws the device as the geometry says, at once: a turn or a fold is
+    /// animated by being given one geometry after another.
     func show(_ geometry: SimulatorDeviceGeometry) {
         guard geometry != self.geometry else {
             return
         }
-        device.lay(geometry.frame, screenWidth: geometry.screenWidth, turns: geometry.turns)
+        device.lay(geometry.frame, screenWidth: geometry.screenWidth, turns: geometry.turns, hinge: geometry.hinge)
         self.geometry = geometry
     }
 
@@ -113,13 +110,12 @@ final class SimulatorDeviceLayerView: NSView {
         CATransaction.commit()
     }
 
-    /// Only the screen takes the mouse; around it, clicks go to what is
-    /// behind.
+    /// Only a screen takes the mouse; around it, clicks go to what is behind.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard let point = screenPoint(convert(point, from: superview)) else {
+        guard let layer, device.screen(at: convert(point, from: superview), from: layer) != nil else {
             return nil
         }
-        return surfaceLayer.bounds.contains(point) ? self : nil
+        return self
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -128,66 +124,56 @@ final class SimulatorDeviceLayerView: NSView {
     override var mouseDownCanMoveWindow: Bool { false }
 
     override func mouseDown(with event: NSEvent) {
-        guard let location = location(of: event) else {
+        guard let layer, let touched = device.screen(at: point(of: event), from: layer) else {
             return
         }
-        let started = ScreenTouch.edge(startingAt: location, quarterTurns: geometry?.quarterTurns ?? 0)
-        edge = started
-        link.touch(.began, at: location, from: started)
-        showDot(at: location)
+        let edge = ScreenTouch.edge(startingAt: touched.location, quarterTurns: touched.quarterTurns)
+        touching = (touched.layer, touched.isCover, edge)
+        link.touch(.began, at: touched.location, from: edge, onCover: touched.isCover)
+        showDot(at: touched)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let edge, let location = location(of: event) else {
+        guard let layer, let touching else {
             return
         }
-        link.touch(.moved, at: location, from: edge)
-        showDot(at: location)
+        let touched = device.screenPoint(point(of: event), from: layer, on: touching.screen)
+        link.touch(.moved, at: touched.location, from: touching.edge, onCover: touching.isCover)
+        showDot(at: touched)
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard let edge else {
+        guard let layer, let touching else {
             return
         }
-        if let location = location(of: event) {
-            link.touch(.ended, at: location, from: edge)
-        }
-        self.edge = nil
+        let touched = device.screenPoint(point(of: event), from: layer, on: touching.screen)
+        link.touch(.ended, at: touched.location, from: touching.edge, onCover: touching.isCover)
+        self.touching = nil
         showDot(at: nil)
     }
 
-    /// A point in the view as a point on the upright screen, in its points:
-    /// Core Animation undoes every turn between them.
-    private func screenPoint(_ point: CGPoint) -> CGPoint? {
-        guard let layer else {
-            return nil
-        }
-        return surfaceLayer.convert(point, from: layer)
+    /// Where the event is, in the view.
+    private func point(of event: NSEvent) -> CGPoint {
+        convert(event.locationInWindow, from: nil)
     }
 
-    /// Where the event is on the device's upright screen, as fractions of it.
-    private func location(of event: NSEvent) -> CGPoint? {
-        screenPoint(convert(event.locationInWindow, from: nil)).map {
-            ScreenTouch.location(of: $0, in: surfaceLayer.bounds.size)
-        }
-    }
-
-    /// Draws the dot at a location on the screen, or takes it away.
+    /// Draws the dot where a finger is on a screen, or takes it away.
     ///
-    /// It is drawn on the screen's layer, so it turns with the screen.
-    private func showDot(at location: CGPoint?) {
+    /// It is drawn on the screen's layer, so it turns and folds with it.
+    private func showDot(at touched: ScreenPoint?) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if let location {
-            if dot.superlayer !== surfaceLayer {
+        if let touched {
+            if dot.superlayer !== touched.layer {
                 dot.fillColor = NSColor.gray.withAlphaComponent(0.55).cgColor
                 dot.strokeColor = NSColor.white.withAlphaComponent(0.85).cgColor
-                surfaceLayer.addSublayer(dot)
+                dot.isDoubleSided = false
+                touched.layer.addSublayer(dot)
             }
             // About a finger's width: a ninth of an iPhone's screen, half that
             // of an iPad's.
-            let size = surfaceLayer.bounds.size
-            let diameter = size.width * (geometry?.frame.family == .tablet ? 0.055 : 0.11)
+            let width = touched.layer.bounds.width
+            let diameter = width * (geometry?.frame.family == .tablet ? 0.055 : 0.11)
             dot.lineWidth = diameter * 0.05
             dot.path = CGPath(
                 ellipseIn: CGRect(x: 0, y: 0, width: diameter, height: diameter)
@@ -195,8 +181,8 @@ final class SimulatorDeviceLayerView: NSView {
                 transform: nil
             )
             dot.frame = CGRect(
-                x: location.x * size.width - diameter / 2,
-                y: location.y * size.height - diameter / 2,
+                x: touched.point.x - diameter / 2,
+                y: touched.point.y - diameter / 2,
                 width: diameter,
                 height: diameter
             )
