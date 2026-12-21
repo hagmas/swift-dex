@@ -24,32 +24,18 @@ struct SimulatorDeviceView: View {
         let frame = deviceFrame
         GeometryReader { proxy in
             let width = frame.screenWidth(fitting: proxy.size, quarterTurns: turns)
-            let screen = CGSize(width: width, height: width * frame.screenAspectRatio)
             ZStack {
-                DeviceBody(frame: frame, screenWidth: width)
-                    .rotationEffect(.degrees(90 * Double(turns)))
-                    .shadow(color: .black.opacity(0.45), radius: width * 0.06, y: width * 0.02)
-                if link.surface != nil {
-                    SimulatorScreen(
-                        link: link,
-                        geometry: SimulatorScreenGeometry(
-                            size: screen,
-                            cornerRadius: width * frame.cornerRadiusFraction,
-                            turns: Double(turns),
-                            family: frame.family
-                        )
-                    )
-                }
-                else {
+                DrawnDevice(
+                    link: link,
+                    geometry: SimulatorDeviceGeometry(frame: frame, screenWidth: width, turns: Double(turns))
+                )
+                if link.surface == nil {
                     VStack(spacing: 8) {
                         Image(systemName: "iphone.slash")
                             .font(.largeTitle)
                         Text(link.device == nil ? "No simulator connected" : "Connecting…")
                     }
                     .foregroundStyle(.secondary)
-                    .frame(width: screen.width, height: screen.height)
-                    .background(.black)
-                    .clipShape(RoundedRectangle(cornerRadius: width * frame.cornerRadiusFraction, style: .continuous))
                     .environment(\.colorScheme, .dark)
                 }
             }
@@ -83,77 +69,65 @@ struct SimulatorDeviceView: View {
     }
 }
 
-/// Where the screen is drawn, in the middle of the view showing it.
-struct SimulatorScreenGeometry: Equatable {
-    /// The screen's size as it stands upright.
-    var size: CGSize
+/// How the device is drawn, in the middle of the view showing it.
+struct SimulatorDeviceGeometry: Equatable {
+    /// The device's shape.
+    let frame: DeviceFrame
 
-    var cornerRadius: CGFloat
+    /// The screen's width as it stands upright, which every other measure
+    /// follows.
+    var screenWidth: CGFloat
 
     /// The quarter turns, clockwise, it is shown turned, counted on from the
     /// last, as `SimulatorDeviceView` counts them: a fraction of one part way
     /// through a turn.
     var turns: Double
 
-    /// Whether it is an iPhone's or an iPad's, for the size of a finger on it.
-    let family: SimulatorDeviceFamily
-
     /// The quarter turns, clockwise, it is shown turned once a turn has ended.
     var quarterTurns: Int { Int(turns.rounded()) }
 }
 
-/// The screen alone: the surface the simulator draws into, shown in a layer,
-/// taking clicks and drags as touches.
-///
-/// The view covers all the space the device is drawn in, and the screen is
-/// a layer in its middle, turned and sized to the device drawn around it. So
-/// the view itself is never moved or turned, and a click is found on the
-/// screen as it is drawn at that moment, even while it turns.
+/// The device, drawn in layers, with its screen live, taking clicks and drags
+/// on the screen as touches.
 ///
 /// It is animated by SwiftUI, not Core Animation: SwiftUI gives it every
-/// frame of a turn, with the device drawn around it in the same frame. An
-/// animation of Core Animation's own starts a frame sooner than SwiftUI's,
-/// and the screen was seen to lead the device by a few degrees. SwiftUI does
-/// not animate a view of AppKit's itself, so the view is made again, in a
-/// view SwiftUI does animate, every frame.
-struct SimulatorScreen: View, @MainActor Animatable {
+/// frame of a turn, in step with everything else SwiftUI draws, such as the
+/// device growing as it comes. An animation of Core Animation's own starts a
+/// frame sooner than SwiftUI's. SwiftUI does not animate a view of AppKit's
+/// itself, so the view is made again, in a view SwiftUI does animate, every
+/// frame, and lays its layers out at once.
+struct DrawnDevice: View, @MainActor Animatable {
     let link: SimulatorLink
 
-    var geometry: SimulatorScreenGeometry
+    var geometry: SimulatorDeviceGeometry
 
     var body: some View {
-        SimulatorScreenRepresentable(link: link, geometry: geometry)
+        SimulatorDeviceRepresentable(link: link, geometry: geometry)
     }
 
-    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, Double>> {
-        get {
-            AnimatablePair(
-                AnimatablePair(geometry.size.width, geometry.size.height),
-                AnimatablePair(geometry.cornerRadius, geometry.turns)
-            )
-        }
+    var animatableData: AnimatablePair<CGFloat, Double> {
+        get { AnimatablePair(geometry.screenWidth, geometry.turns) }
         set {
-            geometry.size = CGSize(width: newValue.first.first, height: newValue.first.second)
-            geometry.cornerRadius = newValue.second.first
-            geometry.turns = newValue.second.second
+            geometry.screenWidth = newValue.first
+            geometry.turns = newValue.second
         }
     }
 }
 
-/// The view of AppKit's the screen is shown in, as it is in one frame.
-private struct SimulatorScreenRepresentable: NSViewRepresentable {
+/// The view of AppKit's the device is drawn in, as it is in one frame.
+private struct SimulatorDeviceRepresentable: NSViewRepresentable {
     let link: SimulatorLink
 
-    let geometry: SimulatorScreenGeometry
+    let geometry: SimulatorDeviceGeometry
 
-    func makeNSView(context: Context) -> SimulatorScreenView {
-        let view = SimulatorScreenView(link: link)
+    func makeNSView(context: Context) -> SimulatorDeviceLayerView {
+        let view = SimulatorDeviceLayerView(link: link)
         view.show(geometry)
         link.addLayer(view.surfaceLayer)
         return view
     }
 
-    func updateNSView(_ view: SimulatorScreenView, context: Context) {
+    func updateNSView(_ view: SimulatorDeviceLayerView, context: Context) {
         view.show(geometry)
     }
 }

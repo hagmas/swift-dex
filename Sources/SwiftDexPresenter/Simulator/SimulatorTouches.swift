@@ -49,23 +49,31 @@ enum ScreenTouch {
     }
 }
 
-/// The view the screen is shown in, which passes the mouse on as a finger,
-/// and shows where the finger is, for the audience to see, as the Simulator
-/// app shows touches.
+/// The view the device is drawn in, with its screen live, which passes the
+/// mouse on the screen on as a finger, and shows where the finger is, for the
+/// audience to see, as the Simulator app shows touches.
+///
+/// The view covers all the space the device is drawn in, and the device is
+/// layers in its middle, turned as one. So the view itself is never moved or
+/// turned, and a click is found on the screen as it is drawn at that moment,
+/// even while it turns.
 ///
 /// The mouse is read here, in AppKit, rather than with a SwiftUI gesture,
 /// because a gesture misses the click that brings its window to the front:
 /// in a talk the console window is often in front, and the first touch on
 /// the device would be lost.
-final class SimulatorScreenView: NSView {
+final class SimulatorDeviceLayerView: NSView {
     private let link: SimulatorLink
+
+    /// The device, in layers.
+    private let device = DeviceLayers()
 
     /// The layer the surface is shown in: upright, as the device draws it,
     /// and turned with the device.
-    let surfaceLayer = CALayer()
+    var surfaceLayer: CALayer { device.screen }
 
-    /// Where the screen is drawn now.
-    private var geometry: SimulatorScreenGeometry?
+    /// How the device is drawn now.
+    private var geometry: SimulatorDeviceGeometry?
 
     /// The edge the touch going on started from, while one is.
     private var edge: SimulatorScreenEdge?
@@ -77,10 +85,7 @@ final class SimulatorScreenView: NSView {
         self.link = link
         super.init(frame: .zero)
         wantsLayer = true
-        surfaceLayer.contentsGravity = .resize
-        surfaceLayer.masksToBounds = true
-        surfaceLayer.cornerCurve = .continuous
-        layer?.addSublayer(surfaceLayer)
+        layer?.addSublayer(device.layer)
     }
 
     @available(*, unavailable)
@@ -90,18 +95,13 @@ final class SimulatorScreenView: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// Draws the screen as the geometry says, at once: a turn is animated by
+    /// Draws the device as the geometry says, at once: a turn is animated by
     /// being given one geometry after another.
-    func show(_ geometry: SimulatorScreenGeometry) {
+    func show(_ geometry: SimulatorDeviceGeometry) {
         guard geometry != self.geometry else {
             return
         }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        surfaceLayer.bounds = CGRect(origin: .zero, size: geometry.size)
-        surfaceLayer.cornerRadius = geometry.cornerRadius
-        surfaceLayer.setAffineTransform(CGAffineTransform(rotationAngle: geometry.turns * .pi / 2))
-        CATransaction.commit()
+        device.lay(geometry.frame, screenWidth: geometry.screenWidth, turns: geometry.turns)
         self.geometry = geometry
     }
 
@@ -109,7 +109,7 @@ final class SimulatorScreenView: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        surfaceLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        device.layer.position = CGPoint(x: bounds.midX, y: bounds.midY)
         CATransaction.commit()
     }
 
@@ -119,8 +119,7 @@ final class SimulatorScreenView: NSView {
         guard let point = screenPoint(convert(point, from: superview)) else {
             return nil
         }
-        let size = shownSurface.bounds.size
-        return CGRect(origin: .zero, size: size).contains(point) ? self : nil
+        return surfaceLayer.bounds.contains(point) ? self : nil
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -157,23 +156,19 @@ final class SimulatorScreenView: NSView {
         showDot(at: nil)
     }
 
-    /// The screen as it is drawn this moment, part way through a turn too.
-    private var shownSurface: CALayer {
-        surfaceLayer.presentation() ?? surfaceLayer
-    }
-
-    /// A point in the view as a point on the upright screen, in its points.
+    /// A point in the view as a point on the upright screen, in its points:
+    /// Core Animation undoes every turn between them.
     private func screenPoint(_ point: CGPoint) -> CGPoint? {
         guard let layer else {
             return nil
         }
-        return shownSurface.convert(point, from: layer)
+        return surfaceLayer.convert(point, from: layer)
     }
 
     /// Where the event is on the device's upright screen, as fractions of it.
     private func location(of event: NSEvent) -> CGPoint? {
         screenPoint(convert(event.locationInWindow, from: nil)).map {
-            ScreenTouch.location(of: $0, in: shownSurface.bounds.size)
+            ScreenTouch.location(of: $0, in: surfaceLayer.bounds.size)
         }
     }
 
@@ -192,7 +187,7 @@ final class SimulatorScreenView: NSView {
             // About a finger's width: a ninth of an iPhone's screen, half that
             // of an iPad's.
             let size = surfaceLayer.bounds.size
-            let diameter = size.width * (geometry?.family == .tablet ? 0.055 : 0.11)
+            let diameter = size.width * (geometry?.frame.family == .tablet ? 0.055 : 0.11)
             dot.lineWidth = diameter * 0.05
             dot.path = CGPath(
                 ellipseIn: CGRect(x: 0, y: 0, width: diameter, height: diameter)
