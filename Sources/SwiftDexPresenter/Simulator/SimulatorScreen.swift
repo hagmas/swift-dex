@@ -11,8 +11,15 @@ import SwiftUI
 /// the turn is animated, as the Simulator app animates it. A device that
 /// folds is turned so that the screen it is used by, as it is folded,
 /// stands upright.
+///
+/// It shows one simulator for as long as it lives: another is shown in a view
+/// of its own.
 struct SimulatorDeviceView: View {
-    let link: SimulatorLink
+    /// The simulator connected, or `nil` while there is none.
+    let simulator: ConnectedSimulator?
+
+    /// Whether one is being connected to.
+    let isConnecting: Bool
 
     /// How long the device takes to turn.
     static let turnDuration = 0.45
@@ -31,19 +38,19 @@ struct SimulatorDeviceView: View {
             let width = frame.screenWidth(fitting: proxy.size, quarterTurns: turns)
             ZStack {
                 DrawnDevice(
-                    link: link,
+                    simulator: simulator,
                     geometry: SimulatorDeviceGeometry(
                         frame: frame,
                         screenWidth: width,
                         turns: Double(turns),
-                        hinge: link.hinge
+                        hinge: simulator?.fold?.hinge ?? 180
                     )
                 )
-                if link.surface == nil {
+                if simulator?.inner.surface == nil {
                     VStack(spacing: 8) {
                         Image(systemName: "iphone.slash")
                             .font(.largeTitle)
-                        Text(link.device == nil ? "No simulator connected" : "Connecting…")
+                        Text(simulator == nil && !isConnecting ? "No simulator connected" : "Connecting…")
                     }
                     .foregroundStyle(.secondary)
                     .environment(\.colorScheme, .dark)
@@ -52,7 +59,7 @@ struct SimulatorDeviceView: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .animation(.easeInOut(duration: Self.turnDuration), value: turns)
-        .onChange(of: deviceTurns, initial: true) { old, new in
+        .onChange(of: simulator?.quarterTurns ?? 0, initial: true) { old, new in
             var step = ((new - turns) % 4 + 4) % 4
             if step == 3 {
                 step = -1
@@ -66,28 +73,14 @@ struct SimulatorDeviceView: View {
         }
     }
 
-    /// The quarter turns, clockwise, the device is turned: those of its
-    /// screen's surface, or, for a device that folds and is closed, those of
-    /// its outer screen's, less the turn it stands at on the device.
-    private var deviceTurns: Int {
-        if link.folds, link.hinge < 90 {
-            return link.coverOrientation.quarterTurns - DeviceLayers.coverTurns
-        }
-        return link.orientation.quarterTurns
-    }
-
     /// The device to draw: the one connected, or a phone while there is none.
     private var deviceFrame: DeviceFrame {
-        if let surface = link.surface {
+        if let simulator, let size = simulator.inner.size {
             return DeviceFrame(
-                family: link.device?.family ?? .phone,
-                screenSize: CGSize(width: IOSurfaceGetWidth(surface), height: IOSurfaceGetHeight(surface)),
-                cornerRadiusFraction: link.cornerRadiusFraction,
-                cover: link.coverSurface.map {
-                    DeviceFrame.Cover(
-                        screenSize: CGSize(width: IOSurfaceGetWidth($0), height: IOSurfaceGetHeight($0))
-                    )
-                }
+                family: simulator.device.family,
+                screenSize: size,
+                cornerRadiusFraction: simulator.inner.cornerRadiusFraction,
+                cover: simulator.cover?.size.map { DeviceFrame.Cover(screenSize: $0) }
             )
         }
         return DeviceFrame(family: .phone, screenSize: CGSize(width: 1206, height: 2622), cornerRadiusFraction: 0.15)
@@ -122,12 +115,12 @@ struct SimulatorDeviceGeometry: Equatable {
 /// itself, so the view is made again, in a view SwiftUI does animate, every
 /// frame, and lays its layers out at once.
 struct DrawnDevice: View, @MainActor Animatable {
-    let link: SimulatorLink
+    let simulator: ConnectedSimulator?
 
     var geometry: SimulatorDeviceGeometry
 
     var body: some View {
-        SimulatorDeviceRepresentable(link: link, geometry: geometry)
+        SimulatorDeviceRepresentable(simulator: simulator, geometry: geometry)
     }
 
     var animatableData: AnimatablePair<CGFloat, AnimatablePair<Double, Double>> {
@@ -142,17 +135,13 @@ struct DrawnDevice: View, @MainActor Animatable {
 
 /// The view of AppKit's the device is drawn in, as it is in one frame.
 private struct SimulatorDeviceRepresentable: NSViewRepresentable {
-    let link: SimulatorLink
+    let simulator: ConnectedSimulator?
 
     let geometry: SimulatorDeviceGeometry
 
     func makeNSView(context: Context) -> SimulatorDeviceLayerView {
-        let view = SimulatorDeviceLayerView(link: link)
+        let view = SimulatorDeviceLayerView(simulator: simulator)
         view.show(geometry)
-        for screen in view.device.innerScreens {
-            link.addLayer(screen)
-        }
-        link.addLayer(view.device.cover, cover: true)
         return view
     }
 
@@ -180,11 +169,14 @@ struct SimulatorStage: View {
                         // Clicks land here, not on the slides under it.
                         .contentShape(Rectangle())
                         .transition(.opacity)
-                    SimulatorDeviceView(link: link)
+                    SimulatorDeviceView(simulator: link.connected, isConnecting: link.device != nil)
+                        // Made again for another simulator, since its layers
+                        // are its simulator's for good.
+                        .id(link.connected.map(ObjectIdentifier.init))
                         .padding(proxy.size.height * 0.06)
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     // Over the device where they meet.
-                    SimulatorControls(link: link)
+                    SimulatorControls(simulator: link.connected)
                         .padding(proxy.size.height * 0.03)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                         .transition(.opacity)
@@ -200,7 +192,7 @@ struct SimulatorStage: View {
 /// while the pointer is on it, that says how far; and one that turns the
 /// device a quarter turn counterclockwise, as its symbol shows.
 private struct SimulatorControls: View {
-    let link: SimulatorLink
+    let simulator: ConnectedSimulator?
 
     /// How far half open is, in degrees.
     @State private var halfAngle = 135.0
@@ -215,13 +207,13 @@ private struct SimulatorControls: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if link.folds {
-                foldButton("Closed", systemImage: "iphone.gen3", at: 0, isChosen: link.hinge == 0)
+            if let hinge = simulator?.fold?.hinge {
+                foldButton("Closed", systemImage: "iphone.gen3", at: 0, isChosen: hinge == 0)
                 foldButton(
                     "Half open",
                     systemImage: "book",
                     at: halfAngle,
-                    isChosen: link.hinge > 0 && link.hinge < 180
+                    isChosen: hinge > 0 && hinge < 180
                 )
                 .onHover { isOverHalf = $0 }
                 .overlay(alignment: .bottom) {
@@ -229,17 +221,17 @@ private struct SimulatorControls: View {
                         // Above the bar, with a gap.
                         .alignmentGuide(.bottom) { $0[.bottom] + 36 + 6 + 8 }
                 }
-                foldButton("Open", systemImage: "ipad.landscape", at: 180, isChosen: link.hinge == 180)
+                foldButton("Open", systemImage: "ipad.landscape", at: 180, isChosen: hinge == 180)
             }
             Button {
-                link.turnCounterclockwise()
+                simulator?.turnCounterclockwise()
             } label: {
                 label(systemImage: "rectangle.portrait.rotate", isChosen: false)
             }
             .buttonStyle(.plain)
             .help("Turn the simulator")
             .accessibilityLabel("Turn the simulator")
-            .disabled(link.surface == nil)
+            .disabled(simulator?.inner.surface == nil)
         }
         .padding(6)
         .glassEffect(.regular, in: .capsule)
@@ -272,14 +264,14 @@ private struct SimulatorControls: View {
             .allowsHitTesting(showsSlider)
             .onChange(of: halfAngle) {
                 // Followed as it is dragged, with no animation to lag it.
-                link.open(to: halfAngle)
+                simulator?.open(to: halfAngle)
             }
     }
 
     private func foldButton(_ title: String, systemImage: String, at angle: Double, isChosen: Bool) -> some View {
         Button {
             withAnimation(.easeInOut(duration: SimulatorDeviceView.foldDuration)) {
-                link.open(to: angle)
+                simulator?.open(to: angle)
             }
         } label: {
             label(systemImage: systemImage, isChosen: isChosen)
