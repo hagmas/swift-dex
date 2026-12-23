@@ -190,8 +190,9 @@ struct SimulatorStage: View {
 /// The buttons that move the simulator's device, together at the bottom
 /// right: for a device that folds, three that fold it closed, half open or
 /// open, as the Simulator app's do, with a slider over the half-open one,
-/// while the pointer is on it, that says how far; and one that turns the
-/// device a quarter turn clockwise, as its symbol shows.
+/// while the pointer is on it, that says how far; and for all, one that goes
+/// home, and one that turns the device a quarter turn clockwise, as its
+/// symbol shows.
 private struct SimulatorControls: View {
     let simulator: ConnectedSimulator?
 
@@ -224,6 +225,15 @@ private struct SimulatorControls: View {
                 }
                 foldButton("Open", systemImage: "ipad.landscape", at: 180, isChosen: hinge == 180)
             }
+            Button {
+                simulator?.pressHome()
+            } label: {
+                label(systemImage: "house", isChosen: false)
+            }
+            .buttonStyle(.plain)
+            .help("Home")
+            .accessibilityLabel("Home")
+            .disabled(simulator?.inner.surface == nil)
             Button {
                 simulator?.turnClockwise()
             } label: {

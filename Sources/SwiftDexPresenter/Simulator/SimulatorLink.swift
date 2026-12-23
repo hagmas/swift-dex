@@ -74,7 +74,7 @@ final class SimulatorLink {
         // Another may have been asked for while this one was connecting.
         guard self.device == device else {
             if case .success(let parts) = found {
-                parts.hinge?.stop()
+                parts.pose?.stop()
             }
             return
         }
