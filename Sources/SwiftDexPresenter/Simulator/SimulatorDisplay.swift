@@ -15,18 +15,15 @@ final class SimulatorDisplay {
     private(set) var cornerRadiusFraction: CGFloat = 0
 
     /// Which way up the interface is drawn in the surface, as last read.
-    private(set) var orientation: SimulatorScreenOrientation
+    private(set) var orientation = SimulatorScreenOrientation.portrait
 
     @ObservationIgnored private let screen: SDXSimulatorScreen
 
     /// The layers showing the screen, told when the device draws into it.
     @ObservationIgnored private let layers = NSHashTable<CALayer>.weakObjects()
 
-    /// The screen, its interface taken to be drawn the given way up until it
-    /// is read.
-    init(_ screen: SDXSimulatorScreen, orientation: SimulatorScreenOrientation) {
+    init(_ screen: SDXSimulatorScreen) {
         self.screen = screen
-        self.orientation = orientation
         setSurface(screen.surface)
     }
 

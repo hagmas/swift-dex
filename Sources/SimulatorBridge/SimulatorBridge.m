@@ -478,6 +478,16 @@ static xpc_connection_t connectToService(id device, NSString *service, NSError *
     xpc_connection_send_message(_connection, digitizerMessage("IndigoDigitizerEvent", false, touch));
 }
 
+- (void)sendHomeButtonDown:(BOOL)down {
+    // The consumer page's Menu, which is what a device takes for its Home
+    // button, those that have none included.
+    xpc_object_t button = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_uint64(button, "usagePage", 0x0c);
+    xpc_dictionary_set_uint64(button, "usageCode", 0x40);
+    xpc_dictionary_set_uint64(button, "state", down ? 1 : 2);
+    xpc_connection_send_message(_connection, digitizerMessage("IndigoButtonEvent", false, button));
+}
+
 - (void)cancel {
     atomic_store(&_connected, false);
     xpc_connection_cancel(_connection);
@@ -548,15 +558,92 @@ static NSInteger litDisplay(xpc_object_t displays) {
     return lit;
 }
 
-@implementation SDXSimulatorHinge {
+/// The service in a device that folds that tells how it is held.
+static NSString *const SDXMotionService = @"com.apple.coredevice.feature.monitormotion";
+
+/// The way up a device is held, in what its motion stream says, or 0 if that
+/// is flat or unknown. Its numbers are UIKit's for a device's orientation.
+static NSInteger heldOrientation(xpc_object_t state) {
+    xpc_object_t properties = xpc_dictionary_get_value(state, "properties");
+    xpc_object_t held = properties && xpc_get_type(properties) == XPC_TYPE_DICTIONARY
+        ? xpc_dictionary_get_value(properties, "propertyA")
+        : NULL;
+    if (!held || xpc_get_type(held) != XPC_TYPE_DICTIONARY) {
+        return 0;
+    }
+    switch (xpc_dictionary_get_int64(held, "int")) {
+    case 1:
+        return SDXScreenOrientationPortrait;
+    case 2:
+        return SDXScreenOrientationPortraitUpsideDown;
+    case 3:
+        return SDXScreenOrientationLandscapeLeft;
+    case 4:
+        return SDXScreenOrientationLandscapeRight;
+    default:
+        return 0;
+    }
+}
+
+/// Opens one of CoreDevice's streams from a device, and passes on the newest
+/// of what each push carries, on a queue of the stream's own: what is so now
+/// at once, then every change. Returns NULL if the device has no such
+/// service.
+static xpc_connection_t openStream(
+    id device, NSString *udid, NSString *service, const char *action, void (^pushed)(xpc_object_t element)) {
+    xpc_connection_t stream = connectToService(device, service, NULL);
+    if (!stream) {
+        return NULL;
+    }
+    xpc_connection_set_target_queue(
+        stream, dispatch_queue_create("SwiftDexPresenter.simulator.stream", DISPATCH_QUEUE_SERIAL));
+    xpc_connection_set_event_handler(stream, ^(xpc_object_t event) {
+        if (xpc_get_type(event) != XPC_TYPE_DICTIONARY) {
+            return;
+        }
+        xpc_object_t status = xpc_dictionary_get_value(event, "CoreDevice.XPCMessageKey.sideChannelStatus");
+        xpc_object_t pushing = status ? xpc_dictionary_get_value(status, "pushing") : NULL;
+        xpc_object_t elements = pushing ? xpc_dictionary_get_value(pushing, "elements") : NULL;
+        size_t count = elements && xpc_get_type(elements) == XPC_TYPE_ARRAY ? xpc_array_get_count(elements) : 0;
+        xpc_object_t newest = count > 0 ? xpc_array_get_value(elements, count - 1) : NULL;
+        if (newest && xpc_get_type(newest) == XPC_TYPE_DICTIONARY) {
+            pushed(newest);
+        }
+        // Each push wants an answer before the device sends the next.
+        xpc_object_t reply = xpc_dictionary_create_reply(event);
+        xpc_connection_t connection = xpc_dictionary_get_remote_connection(event);
+        if (reply && connection) {
+            xpc_dictionary_set_bool(reply, "CoreDevice.XPCMessageKey.cancellationRequested", false);
+            xpc_connection_send_message(connection, reply);
+        }
+    });
+    xpc_connection_activate(stream);
+
+    xpc_object_t proxy = xpc_dictionary_create(NULL, NULL, 0);
+    uuid_t channel;
+    [NSUUID.UUID getUUIDBytes:channel];
+    xpc_dictionary_set_uuid(proxy, "sideChannel", channel);
+    xpc_object_t input = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_value(input, "actualInput", xpc_dictionary_create(NULL, NULL, 0));
+    xpc_dictionary_set_value(input, "streamProxy", proxy);
+    // Answered only when the stream ends.
+    xpc_connection_send_message_with_reply(
+        stream, coreDeviceRequest(action, udid, input), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0),
+        ^(xpc_object_t reply) {
+        });
+    return stream;
+}
+
+@implementation SDXSimulatorPose {
     id _device;
     NSString *_udid;
     xpc_connection_t _vendor;
-    xpc_connection_t _updates;
+    /// The streams open now.
+    NSArray<xpc_connection_t> *_streams;
     NSLock *_lock;
 }
 
-+ (instancetype)hingeOfDeviceWithUDID:(NSString *)udid error:(NSError **)error {
++ (instancetype)poseOfDeviceWithUDID:(NSString *)udid error:(NSError **)error {
     id device = deviceWithUDID(udid, error);
     if (!device) {
         return nil;
@@ -566,11 +653,11 @@ static NSInteger litDisplay(xpc_object_t displays) {
         return nil;
     }
     xpc_connection_set_target_queue(
-        vendor, dispatch_queue_create("SwiftDexPresenter.simulator.hinge", DISPATCH_QUEUE_SERIAL));
+        vendor, dispatch_queue_create("SwiftDexPresenter.simulator.pose", DISPATCH_QUEUE_SERIAL));
     xpc_connection_set_event_handler(vendor, ^(xpc_object_t event) {
     });
     xpc_connection_activate(vendor);
-    return [[SDXSimulatorHinge alloc] initWithDevice:device udid:udid vendor:vendor];
+    return [[SDXSimulatorPose alloc] initWithDevice:device udid:udid vendor:vendor];
 }
 
 - (instancetype)initWithDevice:(id)device udid:(NSString *)udid vendor:(xpc_connection_t)vendor {
@@ -585,13 +672,38 @@ static NSInteger litDisplay(xpc_object_t displays) {
 }
 
 - (void)openToAngle:(double)degrees {
-    // As the Simulator app's hinge slider sends it: a report of the
-    // virtual machine's own, serialized as IOKit does.
+    [self sendControl:@"hinge-slider-control" type:@"range" value:@(MIN(MAX(degrees, 0), 180))];
+}
+
+- (void)turnToOrientation:(SDXScreenOrientation)orientation {
+    NSString *name;
+    switch (orientation) {
+    case SDXScreenOrientationPortrait:
+        name = @"portrait";
+        break;
+    case SDXScreenOrientationPortraitUpsideDown:
+        name = @"pud";
+        break;
+    case SDXScreenOrientationLandscapeRight:
+        name = @"landscape-right";
+        break;
+    case SDXScreenOrientationLandscapeLeft:
+        name = @"landscape-left";
+        break;
+    }
+    if (name) {
+        [self sendControl:@"orientation-picker-control" type:@"enum" value:name];
+    }
+}
+
+/// Sends what one of the Simulator app's controls for the device would: a
+/// report of the virtual machine's own, serialized as IOKit does.
+- (void)sendControl:(NSString *)source type:(NSString *)type value:(id)value {
     NSDictionary *report = @{
         @"provider": @"com.apple.Virtualization.VirtualMachines",
-        @"source": @"hinge-slider-control",
-        @"type": @"range",
-        @"value": @(MIN(MAX(degrees, 0), 180)),
+        @"source": source,
+        @"type": type,
+        @"value": value,
     };
     CFDataRef data = IOCFSerialize((__bridge CFTypeRef)report, kIOCFSerializeToBinary);
     if (!data) {
@@ -606,72 +718,58 @@ static NSInteger litDisplay(xpc_object_t displays) {
     xpc_connection_send_message(_vendor, hidMessage(SDXVendorService, "IndigoVendorDefinedEvent", false, payload));
 }
 
-- (void)startOnQueue:(dispatch_queue_t)queue litScreenChanged:(void (^)(NSUInteger))changed {
-    [self stopUpdates];
-    xpc_connection_t updates = connectToService(_device, SDXDisplayUpdatesService, NULL);
-    if (!updates) {
-        return;
-    }
-    xpc_connection_set_target_queue(
-        updates, dispatch_queue_create("SwiftDexPresenter.simulator.displays", DISPATCH_QUEUE_SERIAL));
+- (void)startOnQueue:(dispatch_queue_t)queue
+    litScreenChanged:(void (^)(NSUInteger))litScreenChanged
+  orientationChanged:(void (^)(SDXScreenOrientation))orientationChanged {
+    [self stopStreams];
+    NSMutableArray<xpc_connection_t> *streams = [NSMutableArray array];
     __block NSInteger lastLit = -1;
-    xpc_connection_set_event_handler(updates, ^(xpc_object_t event) {
-        if (xpc_get_type(event) != XPC_TYPE_DICTIONARY) {
-            return;
-        }
-        // Each push carries what the displays are now, and wants an answer
-        // before it sends the next.
-        xpc_object_t status = xpc_dictionary_get_value(event, "CoreDevice.XPCMessageKey.sideChannelStatus");
-        xpc_object_t pushing = status ? xpc_dictionary_get_value(status, "pushing") : NULL;
-        xpc_object_t elements = pushing ? xpc_dictionary_get_value(pushing, "elements") : NULL;
-        size_t count = elements && xpc_get_type(elements) == XPC_TYPE_ARRAY ? xpc_array_get_count(elements) : 0;
-        if (count > 0) {
-            NSInteger lit = litDisplay(xpc_dictionary_get_value(xpc_array_get_value(elements, count - 1), "displays"));
+    xpc_connection_t displays = openStream(
+        _device, _udid, SDXDisplayUpdatesService, "com.apple.coredevice.action.displayinfoupdates",
+        ^(xpc_object_t element) {
+            NSInteger lit = litDisplay(xpc_dictionary_get_value(element, "displays"));
             if (lit >= 0 && lit != lastLit) {
                 lastLit = lit;
                 dispatch_async(queue, ^{
-                    changed((NSUInteger)lit);
+                    litScreenChanged((NSUInteger)lit);
                 });
             }
-        }
-        xpc_object_t reply = xpc_dictionary_create_reply(event);
-        xpc_connection_t connection = xpc_dictionary_get_remote_connection(event);
-        if (reply && connection) {
-            xpc_dictionary_set_bool(reply, "CoreDevice.XPCMessageKey.cancellationRequested", false);
-            xpc_connection_send_message(connection, reply);
-        }
-    });
-    xpc_connection_activate(updates);
-
-    xpc_object_t proxy = xpc_dictionary_create(NULL, NULL, 0);
-    uuid_t channel;
-    [NSUUID.UUID getUUIDBytes:channel];
-    xpc_dictionary_set_uuid(proxy, "sideChannel", channel);
-    xpc_object_t input = xpc_dictionary_create(NULL, NULL, 0);
-    xpc_dictionary_set_value(input, "actualInput", xpc_dictionary_create(NULL, NULL, 0));
-    xpc_dictionary_set_value(input, "streamProxy", proxy);
-    xpc_object_t request = coreDeviceRequest("com.apple.coredevice.action.displayinfoupdates", _udid, input);
-    // Answered only when the stream ends.
-    xpc_connection_send_message_with_reply(
-        updates, request, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^(xpc_object_t reply) {
         });
+    if (displays) {
+        [streams addObject:displays];
+    }
+    __block NSInteger lastOrientation = 0;
+    xpc_connection_t motion = openStream(
+        _device, _udid, SDXMotionService, "com.apple.coredevice.action.streamdevicemotionstate",
+        ^(xpc_object_t element) {
+            NSInteger orientation = heldOrientation(element);
+            if (orientation != 0 && orientation != lastOrientation) {
+                lastOrientation = orientation;
+                dispatch_async(queue, ^{
+                    orientationChanged((SDXScreenOrientation)orientation);
+                });
+            }
+        });
+    if (motion) {
+        [streams addObject:motion];
+    }
     [_lock lock];
-    _updates = updates;
+    _streams = streams;
     [_lock unlock];
 }
 
-- (void)stopUpdates {
+- (void)stopStreams {
     [_lock lock];
-    xpc_connection_t updates = _updates;
-    _updates = NULL;
+    NSArray<xpc_connection_t> *streams = _streams;
+    _streams = nil;
     [_lock unlock];
-    if (updates) {
-        xpc_connection_cancel(updates);
+    for (xpc_connection_t stream in streams) {
+        xpc_connection_cancel(stream);
     }
 }
 
 - (void)stop {
-    [self stopUpdates];
+    [self stopStreams];
     xpc_connection_cancel(_vendor);
 }
 

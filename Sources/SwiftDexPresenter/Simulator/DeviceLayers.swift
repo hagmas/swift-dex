@@ -58,6 +58,13 @@ final class DeviceLayers {
     /// of those of its other corners.
     static let spineRounding: CGFloat = 0.2
 
+    /// How far, in points, each half of an open device's inner screen runs
+    /// on past the hinge, under or over the other half's.
+    ///
+    /// Edges are smoothed at any angle but upright, so halves that only met
+    /// would let what is behind them through, as a line along the hinge.
+    private static let hingeLap: CGFloat = 2
+
     init() {
         layer.addSublayer(device)
         device.addSublayer(top.layer)
@@ -148,29 +155,33 @@ final class DeviceLayers {
         let rounding = Self.spineRounding * closing
         let (topBody, bottomBody) = bodyRect.divided(atDistance: bodySize.height / 2, from: .minYEdge)
         let (topScreen, bottomScreen) = screenRect.divided(atDistance: height / 2, from: .minYEdge)
+        // Where the halves lap they show the same part of the screen, so it
+        // does not matter which is in front.
+        let lap = Self.hingeLap * (1 - closing)
+        let shown = 0.5 + lap / height
         top.lay(
             body: topBody,
-            screen: topScreen,
+            screen: topScreen.extended(by: lap, past: .maxYEdge),
             radius: (bodyRadius, radius),
             band: band,
-            hinge: Slab.Hinge(edge: .maxYEdge, rounding: rounding),
+            hinge: Slab.Hinge(edge: .maxYEdge, rounding: rounding, lap: lap),
             thickness: thickness,
             shadowFall: width * 0.02,
             angle: angle
         )
-        top.screen.contentsRect = CGRect(x: 0, y: 0, width: 1, height: 0.5)
+        top.screen.contentsRect = CGRect(x: 0, y: 0, width: 1, height: shown)
         top.layer.transform = CATransform3DMakeRotation(-tilts.top * .pi / 180, 1, 0, 0)
         bottom.lay(
             body: bottomBody,
-            screen: bottomScreen,
+            screen: bottomScreen.extended(by: lap, past: .minYEdge),
             radius: (bodyRadius, radius),
             band: band,
-            hinge: Slab.Hinge(edge: .minYEdge, rounding: rounding),
+            hinge: Slab.Hinge(edge: .minYEdge, rounding: rounding, lap: lap),
             thickness: thickness,
             shadowFall: width * 0.02,
             angle: angle
         )
-        bottom.screen.contentsRect = CGRect(x: 0, y: 0.5, width: 1, height: 0.5)
+        bottom.screen.contentsRect = CGRect(x: 0, y: 1 - shown, width: 1, height: shown)
         bottom.layer.transform = CATransform3DMakeRotation(tilts.bottom * .pi / 180, 1, 0, 0)
 
         // The back: the bottom half turned over about its middle, a
@@ -178,7 +189,10 @@ final class DeviceLayers {
         // and its glass a band in all round.
         back.bounds = CGRect(origin: .zero, size: bottomBody.size)
         back.position = CGPoint(x: bottomBody.midX, y: bottomBody.midY)
-        back.zPosition = -thickness
+        // Clear of the slab's last slice, which is right at its back: at the
+        // same depth, either may be drawn in front, and they flicker as the
+        // device turns.
+        back.zPosition = -thickness * 1.05
         back.transform = CATransform3DMakeRotation(.pi, 1, 0, 0)
         let backRect = CGRect(origin: .zero, size: bottomBody.size)
         let backHinge = Slab.Hinge(edge: .maxYEdge, rounding: rounding)
@@ -311,6 +325,13 @@ final class DeviceLayers {
     }
 }
 
+extension CGRect {
+    /// The rectangle grown past its top or bottom edge only.
+    fileprivate func extended(by length: CGFloat, past edge: CGRectEdge) -> CGRect {
+        CGRect(x: minX, y: edge == .minYEdge ? minY - length : minY, width: width, height: height + length)
+    }
+}
+
 /// Where a point is on a screen of a drawn device.
 struct ScreenPoint {
     /// The layer the screen is shown in, and the point in it.
@@ -341,6 +362,12 @@ private final class Slab {
     struct Hinge {
         var edge: CGRectEdge
         var rounding: CGFloat
+
+        /// How far the screen runs on past the hinge.
+        ///
+        /// The glass runs on half as far, and the body not at all, so that
+        /// each covers the edge of the one below it.
+        var lap: CGFloat = 0
     }
 
     let layer = CATransformLayer()
@@ -369,7 +396,8 @@ private final class Slab {
         Self.paint(body)
         body.mask = bodyShape
         glass.fillColor = NSColor.black.cgColor
-        screen.backgroundColor = NSColor.black.cgColor
+        // Clear, as the glass behind it is black: black of its own would
+        // darken its smoothed edge at a hinge.
         screen.contentsGravity = .resize
         screen.mask = screenShape
         for face in [body, glass, screen] {
@@ -445,6 +473,9 @@ private final class Slab {
         }
         if hinge?.edge != .maxYEdge {
             glassRect.size.height -= band
+        }
+        if let hinge {
+            glassRect = glassRect.extended(by: hinge.lap / 2, past: hinge.edge)
         }
         glass.frame = glassRect
         glass.path = Self.path(

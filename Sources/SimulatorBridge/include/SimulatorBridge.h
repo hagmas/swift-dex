@@ -163,6 +163,11 @@ NS_SWIFT_SENDABLE
                displayID:(NSUInteger)displayID
     NS_SWIFT_NAME(sendTouch(at:phase:edge:displayID:));
 
+/// Presses the Home button, or lets go of it. Returns at once.
+///
+/// A device with no such button takes it all the same, and goes home.
+- (void)sendHomeButtonDown:(BOOL)down NS_SWIFT_NAME(sendHomeButton(isDown:));
+
 /// Closes the connection.
 - (void)cancel;
 
@@ -170,28 +175,36 @@ NS_SWIFT_SENDABLE
 
 @end
 
-/// The hinge of a booted device that folds, such as an iPhone Duo: opened to
-/// an angle as a hand would, and telling which of its screens is lit.
+/// The pose of a booted device that folds, such as an iPhone Duo: opened to
+/// an angle and turned as a hand would, and telling which of its screens is
+/// lit and which way up it is held.
 ///
 /// The device lights its inner screen once opened past about 150°, and its
 /// outer screen once closed past about 120°, about half a second after the
 /// hinge moves. It is told through CoreDevice's services in the device, as
-/// Xcode 27's Simulator app does.
+/// Xcode 27's Simulator app does. A turn sent as other devices take it, with
+/// a screen's `turnToOrientation:`, does nothing to it.
 NS_SWIFT_SENDABLE
-@interface SDXSimulatorHinge : NSObject
+@interface SDXSimulatorPose : NSObject
 
-/// Connects to the hinge of the booted device with the given identifier.
+/// Connects to the controls of the booted device with the given identifier.
 /// Blocks.
-+ (nullable instancetype)hingeOfDeviceWithUDID:(NSString *)udid error:(NSError **)error
++ (nullable instancetype)poseOfDeviceWithUDID:(NSString *)udid error:(NSError **)error
     NS_SWIFT_NAME(init(deviceUDID:));
 
 /// Opens the device to the given angle, in degrees: 0 closed, 180 flat
 /// open. Returns at once.
 - (void)openToAngle:(double)degrees NS_SWIFT_NAME(open(to:));
 
+/// Turns the device to be held the given way up. Returns at once.
+- (void)turnToOrientation:(SDXScreenOrientation)orientation NS_SWIFT_NAME(turn(to:));
+
 /// Starts telling, on the given queue, the `displayID` of the built-in
-/// screen that is lit: at once, and again whenever it changes.
-- (void)startOnQueue:(dispatch_queue_t)queue litScreenChanged:(void (NS_SWIFT_SENDABLE ^)(NSUInteger displayID))changed;
+/// screen that is lit, and which way up the device is held: each at once,
+/// and again whenever it changes.
+- (void)startOnQueue:(dispatch_queue_t)queue
+    litScreenChanged:(void (NS_SWIFT_SENDABLE ^)(NSUInteger displayID))litScreenChanged
+  orientationChanged:(void (NS_SWIFT_SENDABLE ^)(SDXScreenOrientation orientation))orientationChanged;
 
 /// Stops telling, and closes the connections.
 - (void)stop;
@@ -215,6 +228,8 @@ NS_SWIFT_SENDABLE
 
 /// Reads the way up the device is held, and replies on the given queue some
 /// milliseconds later, or not at all if the device does not say.
+///
+/// A device that folds does not say it right: `SDXSimulatorPose` tells its.
 - (void)readOnQueue:(dispatch_queue_t)queue reply:(void (NS_SWIFT_SENDABLE ^)(SDXScreenOrientation orientation))reply;
 
 /// Closes the connection.
