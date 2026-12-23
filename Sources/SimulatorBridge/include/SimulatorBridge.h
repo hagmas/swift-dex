@@ -175,9 +175,16 @@ NS_SWIFT_SENDABLE
 
 @end
 
+/// How far a device that folds is open, as it says itself.
+typedef NS_CLOSED_ENUM(NSInteger, SDXSimulatorFoldState) {
+    SDXSimulatorFoldStateClosed = 1,
+    SDXSimulatorFoldStatePartlyOpen = 2,
+    SDXSimulatorFoldStateFlat = 3,
+} NS_SWIFT_NAME(SimulatorFoldState);
+
 /// The pose of a booted device that folds, such as an iPhone Duo: opened to
-/// an angle and turned as a hand would, and telling which of its screens is
-/// lit and which way up it is held.
+/// an angle and turned as a hand would, and telling how far it is open and
+/// which way up it is held.
 ///
 /// The device lights its inner screen once opened past about 150°, and its
 /// outer screen once closed past about 120°, about half a second after the
@@ -199,11 +206,13 @@ NS_SWIFT_SENDABLE
 /// Turns the device to be held the given way up. Returns at once.
 - (void)turnToOrientation:(SDXScreenOrientation)orientation NS_SWIFT_NAME(turn(to:));
 
-/// Starts telling, on the given queue, the `displayID` of the built-in
-/// screen that is lit, and which way up the device is held: each at once,
-/// and again whenever it changes.
+/// Starts telling, on the given queue, how far the device is open, and which
+/// way up it is held: each at once, and again whenever it changes.
+///
+/// How far it is open is asked of its hinge, not of which screen it says is
+/// lit: closed while it sleeps, it goes on saying its inner screen is.
 - (void)startOnQueue:(dispatch_queue_t)queue
-    litScreenChanged:(void (NS_SWIFT_SENDABLE ^)(NSUInteger displayID))litScreenChanged
+    foldStateChanged:(void (NS_SWIFT_SENDABLE ^)(SDXSimulatorFoldState state))foldStateChanged
   orientationChanged:(void (NS_SWIFT_SENDABLE ^)(SDXScreenOrientation orientation))orientationChanged;
 
 /// Stops telling, and closes the connections.
