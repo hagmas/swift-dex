@@ -44,8 +44,7 @@ final class DeviceLayers {
     /// only when it changes.
     private var frame: DeviceFrame?
 
-    /// How the device was last laid out.
-    private var turns: Double = 0
+    /// How far open the device was last laid out.
     private var hinge: Double = 180
 
     /// How many slices give each button its depth.
@@ -100,7 +99,6 @@ final class DeviceLayers {
             make(frame)
             self.frame = frame
         }
-        self.turns = turns
         self.hinge = hinge
         let height = width * frame.screenAspectRatio
         let radius = width * frame.cornerRadiusFraction
@@ -254,14 +252,7 @@ final class DeviceLayers {
         if screen !== cover, frame?.cover != nil {
             location.y = screen.contentsRect.minY + location.y * screen.contentsRect.height
         }
-        let isCover = screen === cover
-        return ScreenPoint(
-            layer: screen,
-            point: point,
-            location: location,
-            isCover: isCover,
-            quarterTurns: Int(turns.rounded()) + (isCover ? Self.coverTurns : 0)
-        )
+        return ScreenPoint(layer: screen, point: point, location: location, isCover: screen === cover)
     }
 
     /// Makes the parts a device has: its buttons, and the outer screen of
@@ -332,9 +323,6 @@ struct ScreenPoint {
 
     /// Whether it is on the outer screen of a device that folds.
     let isCover: Bool
-
-    /// The quarter turns, clockwise, the surface is shown turned.
-    let quarterTurns: Int
 }
 
 /// One slab of a device: its metal face, the black glass on it, its screen,

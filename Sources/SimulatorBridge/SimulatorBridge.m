@@ -517,6 +517,19 @@ static xpc_object_t coreDeviceVersion(void) {
     return version;
 }
 
+/// A request to one of CoreDevice's services in a device, in the form it
+/// takes.
+static xpc_object_t coreDeviceRequest(const char *action, NSString *udid, xpc_object_t input) {
+    xpc_object_t request = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_string(request, "CoreDevice.actionIdentifier", action);
+    xpc_dictionary_set_string(request, "CoreDevice.deviceIdentifier", udid.UTF8String);
+    xpc_dictionary_set_string(request, "CoreDevice.invocationIdentifier", NSUUID.UUID.UUIDString.UTF8String);
+    xpc_dictionary_set_int64(request, "CoreDevice.CoreDeviceDDIProtocolVersion", 1);
+    xpc_dictionary_set_value(request, "CoreDevice.coreDeviceVersion", coreDeviceVersion());
+    xpc_dictionary_set_value(request, "CoreDevice.input", input);
+    return request;
+}
+
 /// The built-in display a list of CoreDevice's display info says is lit,
 /// or -1 if it names none.
 static NSInteger litDisplay(xpc_object_t displays) {
@@ -637,13 +650,7 @@ static NSInteger litDisplay(xpc_object_t displays) {
     xpc_object_t input = xpc_dictionary_create(NULL, NULL, 0);
     xpc_dictionary_set_value(input, "actualInput", xpc_dictionary_create(NULL, NULL, 0));
     xpc_dictionary_set_value(input, "streamProxy", proxy);
-    xpc_object_t request = xpc_dictionary_create(NULL, NULL, 0);
-    xpc_dictionary_set_string(request, "CoreDevice.actionIdentifier", "com.apple.coredevice.action.displayinfoupdates");
-    xpc_dictionary_set_string(request, "CoreDevice.deviceIdentifier", _udid.UTF8String);
-    xpc_dictionary_set_string(request, "CoreDevice.invocationIdentifier", NSUUID.UUID.UUIDString.UTF8String);
-    xpc_dictionary_set_int64(request, "CoreDevice.CoreDeviceDDIProtocolVersion", 1);
-    xpc_dictionary_set_value(request, "CoreDevice.coreDeviceVersion", coreDeviceVersion());
-    xpc_dictionary_set_value(request, "CoreDevice.input", input);
+    xpc_object_t request = coreDeviceRequest("com.apple.coredevice.action.displayinfoupdates", _udid, input);
     // Answered only when the stream ends.
     xpc_connection_send_message_with_reply(
         updates, request, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^(xpc_object_t reply) {
@@ -666,6 +673,114 @@ static NSInteger litDisplay(xpc_object_t displays) {
 - (void)stop {
     [self stopUpdates];
     xpc_connection_cancel(_vendor);
+}
+
+- (void)dealloc {
+    [self stop];
+}
+
+@end
+
+/// The service in a device that says what its displays are, and how it is
+/// held.
+static NSString *const SDXDisplayInfoService = @"com.apple.coredevice.feature.getdisplayinfo";
+
+/// The way up the device is held, as CoreDevice names it, or 0 for a name
+/// that is none of the four.
+///
+/// The names are the interface's: held so, an app that turns draws its
+/// interface with the orientation of the same name.
+static NSInteger orientationNamed(const char *name) {
+    NSDictionary<NSString *, NSNumber *> *orientations = @{
+        @"portrait": @(SDXScreenOrientationPortrait),
+        @"portraitUpsideDown": @(SDXScreenOrientationPortraitUpsideDown),
+        @"landscapeRight": @(SDXScreenOrientationLandscapeRight),
+        @"landscapeLeft": @(SDXScreenOrientationLandscapeLeft),
+    };
+    return name ? orientations[@(name)].integerValue : 0;
+}
+
+@implementation SDXSimulatorOrientationReader {
+    id _device;
+    NSString *_udid;
+    xpc_connection_t _connection;
+    NSLock *_lock;
+}
+
++ (instancetype)readerOfDeviceWithUDID:(NSString *)udid error:(NSError **)error {
+    id device = deviceWithUDID(udid, error);
+    if (!device) {
+        return nil;
+    }
+    SDXSimulatorOrientationReader *reader = [[SDXSimulatorOrientationReader alloc] init];
+    reader->_device = device;
+    reader->_udid = [udid copy];
+    reader->_lock = [NSLock new];
+    return reader;
+}
+
+/// The connection to read through, made when there is none yet, or none
+/// any more.
+- (xpc_connection_t)connection {
+    [_lock lock];
+    if (!_connection) {
+        _connection = connectToService(_device, SDXDisplayInfoService, NULL);
+        if (_connection) {
+            xpc_connection_set_event_handler(_connection, ^(xpc_object_t event) {
+            });
+            xpc_connection_activate(_connection);
+        }
+    }
+    xpc_connection_t connection = _connection;
+    [_lock unlock];
+    return connection;
+}
+
+/// Drops a connection that failed, so that the next read makes another.
+- (void)drop:(xpc_connection_t)connection {
+    [_lock lock];
+    if (_connection == connection) {
+        _connection = NULL;
+    }
+    [_lock unlock];
+    xpc_connection_cancel(connection);
+}
+
+- (void)readOnQueue:(dispatch_queue_t)queue reply:(void (^)(SDXScreenOrientation))reply {
+    xpc_connection_t connection = [self connection];
+    if (!connection) {
+        return;
+    }
+    xpc_object_t request = coreDeviceRequest(
+        "com.apple.coredevice.action.displayinfo", _udid, xpc_dictionary_create(NULL, NULL, 0));
+    xpc_connection_send_message_with_reply(connection, request, queue, ^(xpc_object_t answer) {
+        if (xpc_get_type(answer) != XPC_TYPE_DICTIONARY) {
+            [self drop:connection];
+            return;
+        }
+        xpc_object_t output = xpc_dictionary_get_value(answer, "CoreDevice.output");
+        xpc_object_t held = output && xpc_get_type(output) == XPC_TYPE_DICTIONARY
+            ? xpc_dictionary_get_value(output, "orientation")
+            : NULL;
+        if (!held || xpc_get_type(held) != XPC_TYPE_DICTIONARY) {
+            return;
+        }
+        // Lying flat, a device keeps the way up it was last held.
+        NSInteger orientation = orientationNamed(xpc_dictionary_get_string(held, "currentDeviceNonFlatOrientation"));
+        if (orientation != 0) {
+            reply((SDXScreenOrientation)orientation);
+        }
+    });
+}
+
+- (void)stop {
+    [_lock lock];
+    xpc_connection_t connection = _connection;
+    _connection = NULL;
+    [_lock unlock];
+    if (connection) {
+        xpc_connection_cancel(connection);
+    }
 }
 
 - (void)dealloc {

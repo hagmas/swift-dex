@@ -123,13 +123,13 @@ extension CALayer {
 }
 
 extension SimulatorScreenOrientation {
-    /// The way up after a quarter turn of the device counterclockwise.
-    var turnedCounterclockwise: SimulatorScreenOrientation {
+    /// The way up after a quarter turn of the device clockwise.
+    var turnedClockwise: SimulatorScreenOrientation {
         switch self {
-        case .portrait: .landscapeLeft
-        case .landscapeLeft: .portraitUpsideDown
-        case .portraitUpsideDown: .landscapeRight
-        case .landscapeRight: .portrait
+        case .portrait: .landscapeRight
+        case .landscapeRight: .portraitUpsideDown
+        case .portraitUpsideDown: .landscapeLeft
+        case .landscapeLeft: .portrait
         @unknown default: .portrait
         }
     }

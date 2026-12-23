@@ -41,6 +41,8 @@ final class SimulatorLink {
             }
             if let device {
                 if running.contains(device) {
+                    // It may have been turned from elsewhere.
+                    connected?.readOrientation()
                     await connected?.connectDigitizer()
                 }
                 else {
