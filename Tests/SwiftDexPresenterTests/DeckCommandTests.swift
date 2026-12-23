@@ -17,22 +17,23 @@ final class DeckCommandTests: XCTestCase {
         return talk
     }
 
-    /// A talk with a simulator connected, not shown.
+    /// A talk with a demo chosen, not shown.
     private var connected: Talk? {
-        Talk(simulator: Self.connectedLink())
+        Talk(demos: chosen)
     }
 
-    /// A talk showing its simulator over the slides.
+    /// A talk showing its demo.
     private var demoing: Talk? {
-        let talk = Talk(simulator: Self.connectedLink())
-        talk.isSimulatorPresented = true
+        let talk = Talk(demos: chosen)
+        talk.isDemoPresented = true
         return talk
     }
 
-    private static func connectedLink() -> SimulatorLink {
-        let link = SimulatorLink()
-        link.device = SimulatorDevice(id: "demo", name: "iPhone", runtimeName: "iOS")
-        return link
+    private var chosen = DemoStand(sources: [])
+
+    override func setUp() async throws {
+        chosen = DemoStand(sources: [])
+        await chosen.choose(FakeDemo("demo"))
     }
 
     /// A preview: no talk, so no overview.
@@ -97,37 +98,37 @@ final class DeckCommandTests: XCTestCase {
         }
     }
 
-    func test_s_togglesTheSimulator_once() {
-        XCTAssertEqual(command("s", in: connected), .toggleSimulator)
-        XCTAssertEqual(command("s", in: demoing), .toggleSimulator)
+    func test_s_togglesTheDemo_once() {
+        XCTAssertEqual(command("s", in: connected), .toggleDemo)
+        XCTAssertEqual(command("s", in: demoing), .toggleDemo)
         XCTAssertNil(command("s", isRepeat: true, in: connected))
     }
 
-    func test_s_doesNothing_withNoSimulatorConnected() {
+    func test_s_doesNothing_withNoDemoChosen() {
         XCTAssertNil(command("s", in: presenting))
         XCTAssertNil(command("s", in: previewing))
     }
 
-    func test_s_putsAwayTheSimulator_evenOnceItHasGone() {
-        let gone = Talk(simulator: SimulatorLink())
-        gone.isSimulatorPresented = true
-        XCTAssertEqual(command("s", in: gone), .toggleSimulator)
+    func test_s_putsAwayTheDemo_evenOnceItHasGone() {
+        let gone = Talk(demos: DemoStand(sources: []))
+        gone.isDemoPresented = true
+        XCTAssertEqual(command("s", in: gone), .toggleDemo)
     }
 
     func test_s_doesNothing_whileTheOverviewIsOpen() {
-        let talk = Talk(simulator: Self.connectedLink())
+        let talk = Talk(demos: chosen)
         talk.isOverviewPresented = true
         XCTAssertNil(command("s", in: talk))
     }
 
-    func test_theSimulator_stopsTheTalkStepping() {
+    func test_aDemo_stopsTheTalkStepping() {
         XCTAssertNil(command(.rightArrow, in: demoing))
         XCTAssertNil(command(.leftArrow, in: demoing))
         XCTAssertNil(command("g", in: demoing))
     }
 
-    func test_escape_closesTheSimulator() {
-        XCTAssertEqual(command(.escape, in: demoing), .closeSimulator)
+    func test_escape_closesTheDemo() {
+        XCTAssertEqual(command(.escape, in: demoing), .closeDemo)
         XCTAssertNil(command(.escape, isRepeat: true, in: demoing))
     }
 

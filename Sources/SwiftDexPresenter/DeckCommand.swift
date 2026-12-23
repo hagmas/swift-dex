@@ -12,8 +12,8 @@ enum DeckCommand: Equatable {
     case backward
     case toggleOverview
     case closeOverview
-    case toggleSimulator
-    case closeSimulator
+    case toggleDemo
+    case closeDemo
 
     /// The command a key press asks for, if any.
     ///
@@ -45,21 +45,21 @@ enum DeckCommand: Equatable {
         case .leftArrow:
             return talk?.coversSlides == true ? nil : .backward
         case "g":
-            return isRepeat || talk == nil || talk?.isSimulatorPresented == true ? nil : .toggleOverview
+            return isRepeat || talk == nil || talk?.isDemoPresented == true ? nil : .toggleOverview
         case "s":
             guard let talk, !isRepeat, !talk.isOverviewPresented else {
                 return nil
             }
-            // Once shown, it can be put away even if the simulator has gone.
-            return talk.hasSimulator || talk.isSimulatorPresented ? .toggleSimulator : nil
+            // Once shown, it can be put away even if the demo has gone.
+            return talk.hasDemo || talk.isDemoPresented ? .toggleDemo : nil
         case .escape:
             // Left alone otherwise, for a view inside that has something of
             // its own to undo, such as a camera the presenter has moved.
             guard let talk, !isRepeat else {
                 return nil
             }
-            if talk.isSimulatorPresented {
-                return .closeSimulator
+            if talk.isDemoPresented {
+                return .closeDemo
             }
             return talk.isOverviewPresented ? .closeOverview : nil
         default:
@@ -84,10 +84,10 @@ enum DeckCommand: Equatable {
             talk?.isOverviewPresented.toggle()
         case .closeOverview:
             talk?.isOverviewPresented = false
-        case .toggleSimulator:
-            talk?.isSimulatorPresented.toggle()
-        case .closeSimulator:
-            talk?.isSimulatorPresented = false
+        case .toggleDemo:
+            talk?.isDemoPresented.toggle()
+        case .closeDemo:
+            talk?.isDemoPresented = false
         }
     }
 }

@@ -10,9 +10,9 @@ final class DeckSession<D: Deck> {
     /// ended.
     let controller: DeckController<D>
 
-    /// The simulator to show in a talk, connected while the deck is
-    /// previewed and kept across talks.
-    let simulator = SimulatorLink()
+    /// The demos to show in a talk, the one chosen connected while the deck
+    /// is previewed and kept across talks.
+    let demos: DemoStand
 
     /// The talk being played, if one is.
     ///
@@ -26,14 +26,15 @@ final class DeckSession<D: Deck> {
         talk != nil
     }
 
-    init(deck: D) {
+    init(deck: D, sources: [any DemoSource] = [SimulatorSource()]) {
         controller = DeckController(deck: deck)
+        demos = DemoStand(sources: sources)
     }
 
     /// Starts the talk at the beginning of the slide the preview is on.
     func play() {
         controller.randomAccess(slideNumber: controller.slideNumber)
-        talk = Talk(simulator: simulator)
+        talk = Talk(demos: demos)
     }
 
     /// Ends the talk, leaving the preview on the slide it ended on.
@@ -57,30 +58,29 @@ final class Talk {
     /// questions say, so every window of the talk shows it together.
     var isOverviewPresented = false
 
-    /// The simulator the talk can show over its slides, for a demo, if it can
-    /// show one: the session's.
-    let simulator: SimulatorLink?
+    /// The demos the talk can show, if it can show any: the session's.
+    let demos: DemoStand?
 
-    /// Whether the simulator is shown over the slides.
-    var isSimulatorPresented = false
+    /// Whether a demo is shown, over the slides or beside them.
+    var isDemoPresented = false
 
     /// When the talk started, which its clock counts from.
     let startedAt: Date
 
-    init(startedAt: Date = .now, simulator: SimulatorLink? = nil) {
+    init(startedAt: Date = .now, demos: DemoStand? = nil) {
         self.startedAt = startedAt
-        self.simulator = simulator
+        self.demos = demos
     }
 
-    /// Whether there is a simulator to show: one connected.
-    var hasSimulator: Bool {
-        simulator?.device != nil
+    /// Whether there is a demo to show: one chosen.
+    var hasDemo: Bool {
+        demos?.chosen != nil
     }
 
-    /// Whether something lies over the slides, the overview or the
-    /// simulator, which the arrows and clicks then leave alone: neither must
+    /// Whether something lies over the slides, the overview or a
+    /// demo, which the arrows and clicks then leave alone: neither must
     /// quietly step the talk.
     var coversSlides: Bool {
-        isOverviewPresented || isSimulatorPresented
+        isOverviewPresented || isDemoPresented
     }
 }

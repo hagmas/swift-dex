@@ -40,13 +40,13 @@ struct BesideSlidesLayout: Equatable {
 /// The slides draw back as under a camera, and the demo comes in from the
 /// right at its own size into the space they leave. The space is the same for
 /// as long as the demo is shown: what the demo does in it is its own.
-struct BesideSlides<Slides: View, Demo: View, Controls: View>: View {
+struct BesideSlides<Slides: View, Shown: View, Controls: View>: View {
     let isPresented: Bool
 
     @ViewBuilder let slides: Slides
 
     /// The demo, which is given its half to draw in.
-    @ViewBuilder let demo: Demo
+    @ViewBuilder let demo: Shown
 
     /// The demo's buttons, which come in with it at the bottom right.
     @ViewBuilder let controls: Controls
@@ -81,13 +81,13 @@ struct BesideSlides<Slides: View, Demo: View, Controls: View>: View {
 }
 
 /// The slides and the demo in one frame of their coming together.
-private struct BesideSlidesFrame<Slides: View, Demo: View>: View, @MainActor Animatable {
+private struct BesideSlidesFrame<Slides: View, Shown: View>: View, @MainActor Animatable {
     let viewport: CGSize
 
     /// How far the demo has come in: 0 away, 1 beside the slides.
     var progress: Double
     let slides: Slides
-    let demo: Demo
+    let demo: Shown
 
     var animatableData: Double {
         get { progress }
