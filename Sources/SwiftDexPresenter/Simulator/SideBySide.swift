@@ -117,8 +117,9 @@ struct SideBySide<Slides: View>: View {
     let isPresented: Bool
     @ViewBuilder let slides: Slides
 
-    /// How long making room takes.
-    private static var roomDuration: Double { 0.35 }
+    /// How long a move waits for room to be made: until the spring it is
+    /// made on, a slide's camera's, has all but settled.
+    private static var roomDuration: Double { 0.5 }
 
     /// The pose room is made for, from before the device is told to take it
     /// until it has.
@@ -146,7 +147,7 @@ struct SideBySide<Slides: View>: View {
                 )
             }
             .animation(.easeInOut(duration: SimulatorDeviceView.turnDuration), value: turns)
-            .animation(.easeInOut(duration: Self.roomDuration), value: pose)
+            .animation(.spring(), value: pose)
         }
         .overlay {
             GeometryReader { proxy in
