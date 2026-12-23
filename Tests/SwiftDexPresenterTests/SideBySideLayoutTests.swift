@@ -22,78 +22,63 @@ final class SideBySideLayoutTests: XCTestCase {
         cover: DeviceFrame.Cover(screenSize: CGSize(width: 1398, height: 2034))
     )
 
-    /// The device resting, in the room it needs.
-    private func resting(_ frame: DeviceFrame, turns: Int = 0, hinge: Double = 180) -> SideBySideLayout {
-        layout(frame, for: SideBySidePose(quarterTurns: turns, hinge: hinge), turns: Double(turns), hinge: hinge)
-    }
+    private var layout: BesideSlidesLayout { BesideSlidesLayout(viewport: viewport) }
 
-    /// The device as it is turned and folded, in the room made for a pose.
-    private func layout(
-        _ frame: DeviceFrame,
-        for pose: SideBySidePose,
-        turns: Double,
-        hinge: Double
-    ) -> SideBySideLayout {
-        SideBySideLayout(
-            viewport: viewport,
+    /// The device as it is drawn in the column, at rest where `turns` is whole
+    /// and part way to the next quarter turn where it is not.
+    private func drawn(_ frame: DeviceFrame, turns: Double, hinge: Double) -> SimulatorDeviceGeometry {
+        let from = frame.screenWidth(fitting: layout.column.size, quarterTurns: Int(turns.rounded(.down)))
+        let to = frame.screenWidth(fitting: layout.column.size, quarterTurns: Int(turns.rounded(.up)))
+        return SimulatorDeviceGeometry(
             frame: frame,
-            columnWidth: SideBySideLayout.columnWidth(for: pose, frame: frame, viewport: viewport),
+            screenWidth: from + (to - from) * turns.truncatingRemainder(dividingBy: 1),
             turns: turns,
             hinge: hinge
         )
+        .narrowed(to: layout.column.width)
     }
 
-    func test_theDevice_staysInItsColumn_howeverItIsTurnedAndFolded() {
+    func test_theSlidesAndTheDemo_haveHalfEach() {
+        XCTAssertEqual(layout.slides.width, layout.column.width, accuracy: 0.001)
+        XCTAssertLessThan(layout.slides.maxX, viewport.width / 2)
+        XCTAssertGreaterThan(layout.column.minX, viewport.width / 2)
+    }
+
+    func test_theDevice_isNeverWiderThanItsColumn_howeverItIsTurnedAndFolded() {
         for frame in [phone, tablet, duo] {
-            for pose in [0, 1].flatMap({ turns in
-                [0.0, 180].map { SideBySidePose(quarterTurns: turns, hinge: $0) }
-            }) {
-                for turns in stride(from: 0.0, through: 4, by: 0.125) {
-                    for hinge in stride(from: 0.0, through: 180, by: 15) {
-                        let layout = layout(frame, for: pose, turns: turns, hinge: hinge)
-                        let footprint = SideBySideLayout.footprint(of: frame, turns: turns, hinge: hinge)
-                        XCTAssertLessThanOrEqual(
-                            footprint.width * layout.screenWidth,
-                            layout.column.width + 0.001
-                        )
-                        XCTAssertLessThanOrEqual(
-                            footprint.height * layout.screenWidth,
-                            layout.column.height + 0.001
-                        )
-                        XCTAssertGreaterThanOrEqual(layout.column.minX, viewport.width / 2)
-                        XCTAssertLessThan(layout.slides.maxX, layout.column.minX)
-                    }
+            for turns in stride(from: 0.0, through: 4, by: 0.125) {
+                for hinge in stride(from: 0.0, through: 180, by: 15) {
+                    let width = drawn(frame, turns: turns, hinge: hinge).screenWidth
+                    XCTAssertGreaterThan(width, 0)
+                    XCTAssertLessThanOrEqual(
+                        width * frame.width(turns: turns, hinge: hinge),
+                        layout.column.width + 0.001
+                    )
                 }
             }
         }
     }
 
-    func test_anUprightPhone_takesOnlyTheWidthItNeeds() {
-        let layout = resting(phone)
-        XCTAssertLessThan(layout.column.width, viewport.width / 3)
-        XCTAssertGreaterThan(layout.slides.width, viewport.width * 0.6)
+    func test_folding_doesNotChangeTheSizeADeviceIsDrawn() {
+        for turns in [0.0, 1, 2, 3] {
+            let open = drawn(duo, turns: turns, hinge: 180).screenWidth
+            for hinge in stride(from: 0.0, through: 180, by: 5) {
+                XCTAssertEqual(drawn(duo, turns: turns, hinge: hinge).screenWidth, open, accuracy: 0.001)
+            }
+        }
     }
 
-    func test_closingADevice_givesTheSlidesMoreRoom() {
-        XCTAssertGreaterThan(
-            resting(duo, turns: 1, hinge: 0).slides.width,
-            resting(duo, turns: 1).slides.width
-        )
-    }
-
-    func test_aHalfOpenDevice_keepsTheRoomItHasOpen() {
-        XCTAssertEqual(resting(duo, turns: 1, hinge: 135).slides, resting(duo, turns: 1).slides)
+    func test_aFoldingDevice_staysClearOfTheSlides_thoughItsEdgesLookLarger() {
+        let gap = layout.column.minX - layout.slides.maxX
+        for hinge in stride(from: 0.0, through: 180, by: 5) {
+            let width = drawn(duo, turns: 1, hinge: hinge).screenWidth
+            let across = duo.uprightSize.height * DeviceLayers.apparentSize(hinge: hinge).height * width
+            XCTAssertLessThan((across - layout.column.width) / 2, gap / 2)
+        }
     }
 
     func test_aFoldingDevice_looksHalfAsTall_closed() {
         XCTAssertEqual(DeviceLayers.apparentSize(hinge: 180).height, 1, accuracy: 0.001)
         XCTAssertEqual(DeviceLayers.apparentSize(hinge: 0).height, 0.5, accuracy: 0.001)
-    }
-
-    func test_aMove_isAwaitedInThePoseItEndsIn() {
-        let upright = SideBySidePose(quarterTurns: 0, hinge: 180)
-        XCTAssertEqual(SimulatorMove.turn.pose(from: upright), SideBySidePose(quarterTurns: 1, hinge: 180))
-        XCTAssertEqual(SimulatorMove.fold(0).pose(from: upright), SideBySidePose(quarterTurns: 0, hinge: 0))
-        XCTAssertEqual(SimulatorMove.fold(135).pose(from: upright), upright)
     }
 }

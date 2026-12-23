@@ -13,6 +13,10 @@ import SwiftUI
 /// folds is turned so that the screen it is used by, as it is folded,
 /// stands upright.
 ///
+/// It draws the device in the space it is given, whatever that is: as large
+/// as fits there, for the way up it is. Folding does not change its size, so
+/// a closed device is drawn as large as its half is when it is open.
+///
 /// It shows one simulator for as long as it lives: another is shown in a view
 /// of its own.
 struct SimulatorDeviceView: View {
@@ -46,7 +50,8 @@ struct SimulatorDeviceView: View {
                         screenWidth: width,
                         turns: Double(turns),
                         hinge: simulator?.fold?.hinge ?? 180
-                    )
+                    ),
+                    widest: proxy.size.width
                 )
                 SimulatorNotice(simulator: simulator, isConnecting: isConnecting)
             }
@@ -136,6 +141,14 @@ struct SimulatorDeviceGeometry: Equatable {
 
     /// How far a device that folds is open, in degrees: 0 closed, 180 flat.
     var hinge: Double
+
+    /// The same, drawn smaller if the device is wider than the given width as
+    /// it is turned and folded.
+    func narrowed(to widest: CGFloat) -> SimulatorDeviceGeometry {
+        var narrowed = self
+        narrowed.screenWidth = min(screenWidth, max(0, widest / frame.width(turns: turns, hinge: hinge)))
+        return narrowed
+    }
 }
 
 /// The device, drawn in layers, with its screen live, taking clicks and drags
@@ -152,8 +165,13 @@ struct DrawnDevice: View, @MainActor Animatable {
 
     var geometry: SimulatorDeviceGeometry
 
+    /// How wide the device may be: part way through a turn, corner to corner,
+    /// it is drawn smaller where it would be wider, so as not to reach over
+    /// what is beside it.
+    let widest: CGFloat
+
     var body: some View {
-        SimulatorDeviceRepresentable(simulator: simulator, geometry: geometry)
+        SimulatorDeviceRepresentable(simulator: simulator, geometry: geometry.narrowed(to: widest))
     }
 
     var animatableData: AnimatablePair<CGFloat, AnimatablePair<Double, Double>> {
@@ -219,38 +237,6 @@ struct SimulatorStage: View {
     }
 }
 
-/// A move of the simulator's device that is animated: made by a button.
-enum SimulatorMove {
-    /// A quarter turn, clockwise.
-    case turn
-
-    /// Folding or opening a device that folds to an angle, in degrees.
-    case fold(Double)
-
-    /// How long it takes.
-    @MainActor
-    var duration: Double {
-        switch self {
-        case .turn: SimulatorDeviceView.turnDuration
-        case .fold: SimulatorDeviceView.foldDuration
-        }
-    }
-
-    /// Makes the move, animated.
-    @MainActor
-    func perform(on simulator: ConnectedSimulator) {
-        switch self {
-        case .turn:
-            // Animated once the device says it has turned.
-            simulator.turnClockwise()
-        case .fold(let degrees):
-            withAnimation(.easeInOut(duration: duration)) {
-                simulator.open(to: degrees)
-            }
-        }
-    }
-}
-
 /// The buttons that move the simulator's device, together at the bottom
 /// right: for a device that folds, three that fold it closed, half open or
 /// open, as the Simulator app's do, with a slider over the half-open one,
@@ -259,10 +245,6 @@ enum SimulatorMove {
 /// symbol shows.
 struct SimulatorControls: View {
     let simulator: ConnectedSimulator?
-
-    /// Makes a move a button asks for: at once, unless something else has to
-    /// be done around it.
-    var perform: (SimulatorMove, ConnectedSimulator) -> Void = { $0.perform(on: $1) }
 
     /// How far half open is, in degrees.
     @State private var halfAngle = 135.0
@@ -303,9 +285,8 @@ struct SimulatorControls: View {
             .accessibilityLabel("Home")
             .disabled(simulator?.inner.surface == nil)
             Button {
-                if let simulator {
-                    perform(.turn, simulator)
-                }
+                // Animated once the device says it has turned.
+                simulator?.turnClockwise()
             } label: {
                 // The symbol turns counterclockwise; its mirror image does not.
                 label(systemImage: "rectangle.portrait.rotate", isChosen: false)
@@ -353,8 +334,8 @@ struct SimulatorControls: View {
 
     private func foldButton(_ title: String, systemImage: String, at angle: Double, isChosen: Bool) -> some View {
         Button {
-            if let simulator {
-                perform(.fold(angle), simulator)
+            withAnimation(.easeInOut(duration: SimulatorDeviceView.foldDuration)) {
+                simulator?.open(to: angle)
             }
         } label: {
             label(systemImage: systemImage, isChosen: isChosen)

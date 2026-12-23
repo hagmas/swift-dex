@@ -14,18 +14,7 @@ final class SideBySideTouchTests: XCTestCase {
 
     func test_aClickOnTheDevice_reachesIt_pastTheSlides() throws {
         let window = window(isPresented: true)
-        let frame = DeviceFrame(of: nil)
-        let layout = SideBySideLayout(
-            viewport: viewport,
-            frame: frame,
-            columnWidth: SideBySideLayout.columnWidth(
-                for: SideBySidePose(quarterTurns: 0, hinge: 180),
-                frame: frame,
-                viewport: viewport
-            ),
-            turns: 0,
-            hinge: 180
-        )
+        let layout = BesideSlidesLayout(viewport: viewport)
         // Clear of the notice in the middle that no simulator is connected.
         let point = CGPoint(x: layout.column.midX, y: layout.column.minY + layout.column.height / 4)
         let hit = try XCTUnwrap(window.contentView).hitTest(point)
