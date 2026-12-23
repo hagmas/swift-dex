@@ -28,14 +28,15 @@ struct SimulatorDeviceView: View {
     /// How long a device that folds takes to fold or open.
     static let foldDuration = 0.6
 
-    /// The quarter turns, clockwise, the device is shown turned, counted on
-    /// from the last rather than taken round to four, so that a turn is
-    /// always animated the short way round.
-    @State private var turns = 0
-
     var body: some View {
-        let frame = deviceFrame
-        GeometryReader { proxy in
+        CountedTurns(quarterTurns: simulator?.quarterTurns ?? 0) { turns in
+            device(turns: turns)
+        }
+    }
+
+    private func device(turns: Int) -> some View {
+        let frame = DeviceFrame(of: simulator)
+        return GeometryReader { proxy in
             let width = frame.screenWidth(fitting: proxy.size, quarterTurns: turns)
             ZStack {
                 DrawnDevice(
@@ -47,44 +48,75 @@ struct SimulatorDeviceView: View {
                         hinge: simulator?.fold?.hinge ?? 180
                     )
                 )
-                if simulator?.inner.surface == nil {
-                    VStack(spacing: 8) {
-                        Image(systemName: "iphone.slash")
-                            .font(.largeTitle)
-                        Text(simulator == nil && !isConnecting ? "No simulator connected" : "Connecting…")
-                    }
-                    .foregroundStyle(.secondary)
-                    .environment(\.colorScheme, .dark)
-                }
+                SimulatorNotice(simulator: simulator, isConnecting: isConnecting)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .animation(.easeInOut(duration: Self.turnDuration), value: turns)
-        .onChange(of: simulator?.quarterTurns ?? 0, initial: true) { old, new in
-            var step = ((new - turns) % 4 + 4) % 4
-            if step == 3 {
-                step = -1
+    }
+}
+
+/// Says that no simulator is shown yet, over the empty device, until one is.
+struct SimulatorNotice: View {
+    let simulator: ConnectedSimulator?
+    let isConnecting: Bool
+
+    var body: some View {
+        if simulator?.inner.surface == nil {
+            VStack(spacing: 8) {
+                Image(systemName: "iphone.slash")
+                    .font(.largeTitle)
+                Text(simulator == nil && !isConnecting ? "No simulator connected" : "Connecting…")
             }
-            // Shown as it is at first, and turned only after.
-            var transaction = Transaction()
-            transaction.disablesAnimations = old == new
-            withTransaction(transaction) {
-                turns += step
-            }
+            .foregroundStyle(.secondary)
+            .environment(\.colorScheme, .dark)
         }
     }
+}
 
-    /// The device to draw: the one connected, or a phone while there is none.
-    private var deviceFrame: DeviceFrame {
+/// Counts a device's quarter turns on from the last, rather than taking them
+/// round to four, so that a turn is always animated the short way round.
+struct CountedTurns<Content: View>: View {
+    /// The quarter turns, clockwise, the device is turned, from 0 to 3.
+    let quarterTurns: Int
+
+    /// What is shown for the turns counted so far.
+    @ViewBuilder let content: (Int) -> Content
+
+    @State private var turns = 0
+
+    var body: some View {
+        content(turns)
+            .onChange(of: quarterTurns, initial: true) { old, new in
+                var step = ((new - turns) % 4 + 4) % 4
+                if step == 3 {
+                    step = -1
+                }
+                // Shown as it is at first, and turned only after.
+                var transaction = Transaction()
+                transaction.disablesAnimations = old == new
+                withTransaction(transaction) {
+                    turns += step
+                }
+            }
+    }
+}
+
+extension DeviceFrame {
+    /// The device to draw for a simulator: a phone while there is none.
+    @MainActor
+    init(of simulator: ConnectedSimulator?) {
         if let simulator, let size = simulator.inner.size {
-            return DeviceFrame(
+            self.init(
                 family: simulator.device.family,
                 screenSize: size,
                 cornerRadiusFraction: simulator.inner.cornerRadiusFraction,
-                cover: simulator.cover?.size.map { DeviceFrame.Cover(screenSize: $0) }
+                cover: simulator.cover?.size.map { Cover(screenSize: $0) }
             )
         }
-        return DeviceFrame(family: .phone, screenSize: CGSize(width: 1206, height: 2622), cornerRadiusFraction: 0.15)
+        else {
+            self.init(family: .phone, screenSize: CGSize(width: 1206, height: 2622), cornerRadiusFraction: 0.15)
+        }
     }
 }
 
@@ -187,14 +219,50 @@ struct SimulatorStage: View {
     }
 }
 
+/// A move of the simulator's device that is animated: made by a button.
+enum SimulatorMove {
+    /// A quarter turn, clockwise.
+    case turn
+
+    /// Folding or opening a device that folds to an angle, in degrees.
+    case fold(Double)
+
+    /// How long it takes.
+    @MainActor
+    var duration: Double {
+        switch self {
+        case .turn: SimulatorDeviceView.turnDuration
+        case .fold: SimulatorDeviceView.foldDuration
+        }
+    }
+
+    /// Makes the move, animated.
+    @MainActor
+    func perform(on simulator: ConnectedSimulator) {
+        switch self {
+        case .turn:
+            // Animated once the device says it has turned.
+            simulator.turnClockwise()
+        case .fold(let degrees):
+            withAnimation(.easeInOut(duration: duration)) {
+                simulator.open(to: degrees)
+            }
+        }
+    }
+}
+
 /// The buttons that move the simulator's device, together at the bottom
 /// right: for a device that folds, three that fold it closed, half open or
 /// open, as the Simulator app's do, with a slider over the half-open one,
 /// while the pointer is on it, that says how far; and for all, one that goes
 /// home, and one that turns the device a quarter turn clockwise, as its
 /// symbol shows.
-private struct SimulatorControls: View {
+struct SimulatorControls: View {
     let simulator: ConnectedSimulator?
+
+    /// Makes a move a button asks for: at once, unless something else has to
+    /// be done around it.
+    var perform: (SimulatorMove, ConnectedSimulator) -> Void = { $0.perform(on: $1) }
 
     /// How far half open is, in degrees.
     @State private var halfAngle = 135.0
@@ -235,7 +303,9 @@ private struct SimulatorControls: View {
             .accessibilityLabel("Home")
             .disabled(simulator?.inner.surface == nil)
             Button {
-                simulator?.turnClockwise()
+                if let simulator {
+                    perform(.turn, simulator)
+                }
             } label: {
                 // The symbol turns counterclockwise; its mirror image does not.
                 label(systemImage: "rectangle.portrait.rotate", isChosen: false)
@@ -283,8 +353,8 @@ private struct SimulatorControls: View {
 
     private func foldButton(_ title: String, systemImage: String, at angle: Double, isChosen: Bool) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: SimulatorDeviceView.foldDuration)) {
-                simulator?.open(to: angle)
+            if let simulator {
+                perform(.fold(angle), simulator)
             }
         } label: {
             label(systemImage: systemImage, isChosen: isChosen)

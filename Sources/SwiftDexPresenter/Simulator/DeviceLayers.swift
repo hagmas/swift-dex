@@ -94,6 +94,10 @@ final class DeviceLayers {
         frame?.cover != nil ? [top.screen, bottom.screen] : [top.screen]
     }
 
+    /// How far off the eye that sees a folding device in perspective is, as
+    /// a multiple of the device's longer side.
+    nonisolated private static let eyeDistance: CGFloat = 2.2
+
     /// Lays the device out for an inner screen of the given width, upright,
     /// opened to the given angle in degrees if it folds, then turns it the
     /// given quarter turns clockwise: a fraction of one part way through a
@@ -137,7 +141,7 @@ final class DeviceLayers {
         }
 
         var perspective = CATransform3DIdentity
-        perspective.m34 = -1 / (max(bodySize.width, bodySize.height) * 2.2)
+        perspective.m34 = -1 / (max(bodySize.width, bodySize.height) * Self.eyeDistance)
         layer.sublayerTransform = perspective
         // Closing, the device slides toward the half that stays, so that
         // closed it is in the middle.
@@ -222,11 +226,33 @@ final class DeviceLayers {
     /// In degrees toward the viewer, opened to the given angle. Down to 90°
     /// the two share the fold; below it the half that stays comes back flat
     /// and the other turns over onto it, as a book closes.
-    static func tilts(hinge: Double) -> (top: Double, bottom: Double) {
+    nonisolated static func tilts(hinge: Double) -> (top: Double, bottom: Double) {
         let hinge = min(max(hinge, 0), 180)
         let fold = 180 - hinge
         let top = hinge >= 90 ? fold / 2 : 45 * hinge / 90
         return (top, fold - top)
+    }
+
+    /// How large a folding device looks, upright and opened to the given
+    /// angle, as fractions of its size lying open: half as tall when closed.
+    ///
+    /// Its outer edges come toward the viewer as it folds, and look larger.
+    nonisolated static func apparentSize(hinge: Double) -> CGSize {
+        let tilts = tilts(hinge: hinge)
+        // How much larger the outer edge of a half looks, and where it is
+        // seen, from the hinge outward.
+        func edge(_ tilt: Double) -> (scale: CGFloat, height: CGFloat) {
+            let angle = tilt * .pi / 180
+            let scale = 1 / (1 - 0.5 * sin(angle) / eyeDistance)
+            return (scale, 0.5 * cos(angle) * scale)
+        }
+        let top = edge(tilts.top)
+        let bottom = edge(tilts.bottom)
+        return CGSize(
+            width: max(1, top.scale, bottom.scale),
+            // Turned past upright, the bottom half is over the top one.
+            height: bottom.height > 0 ? top.height + bottom.height : max(top.height, -bottom.height)
+        )
     }
 
     /// Whether the outer screen of a folding device faces the viewer: once
