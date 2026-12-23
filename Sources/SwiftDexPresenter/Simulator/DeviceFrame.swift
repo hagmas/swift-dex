@@ -104,4 +104,27 @@ struct DeviceFrame: Equatable {
         let height = isSideways ? upright.width : upright.height
         return max(0, min(size.width / width, size.height / height))
     }
+
+    /// How wide the box around the device is as it is turned and folded, for
+    /// a screen one wide.
+    ///
+    /// A little more is drawn part way through a fold, as the outer edges
+    /// come toward the viewer. It is left out, so that nothing drawn to a
+    /// width shrinks as it folds.
+    ///
+    /// - Parameters:
+    ///   - turns: The quarter turns it is turned: a fraction of one part way
+    ///     through a turn.
+    ///   - hinge: How far a device that folds is open, in degrees.
+    /// - Returns: The box's width, in widths of the screen.
+    func width(turns: Double, hinge: Double) -> CGFloat {
+        var size = uprightSize
+        if cover != nil {
+            let looks = DeviceLayers.apparentSize(hinge: hinge)
+            size.width *= min(1, looks.width)
+            size.height *= min(1, looks.height)
+        }
+        let angle = turns * .pi / 2
+        return size.width * abs(cos(angle)) + size.height * abs(sin(angle))
+    }
 }
