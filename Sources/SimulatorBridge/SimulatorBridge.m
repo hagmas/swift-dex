@@ -1,5 +1,6 @@
 #import "SimulatorBridge.h"
 
+#import <IOKit/IOCFSerialize.h>
 #import <dlfcn.h>
 #import <mach/mach.h>
 #import <stdatomic.h>
@@ -157,7 +158,7 @@ static const NSUInteger SDXDeviceStateBooted = 3;
     NSLock *_lock;
 }
 
-+ (instancetype)screenOfDeviceWithUDID:(NSString *)udid error:(NSError **)error {
++ (NSArray<SDXSimulatorScreen *> *)screensOfDeviceWithUDID:(NSString *)udid error:(NSError **)error {
     id device = deviceWithUDID(udid, error);
     if (!device) {
         return nil;
@@ -169,29 +170,44 @@ static const NSUInteger SDXDeviceStateBooted = 3;
         return nil;
     }
     Protocol *renderable = objc_getProtocol("SimDisplayIOSurfaceRenderable");
+    Protocol *screenProtocol = objc_getProtocol("SimScreen");
+    NSMutableArray<SDXSimulatorScreen *> *screens = [NSMutableArray array];
     id io = SEND(id, device, "io");
     for (id port in io ? SEND(NSArray *, io, "ioPorts") : @[]) {
         id display = SEND(id, port, "descriptor");
         if (!renderable || ![display conformsToProtocol:renderable]) {
             continue;
         }
-        // The main screen is the one with a surface; others, such as one
-        // for CarPlay, have none until they are connected.
-        if (SEND(id, display, "framebufferSurface")) {
-            return [[SDXSimulatorScreen alloc] initWithDevice:device display:display];
+        if (!SEND(id, display, "framebufferSurface")) {
+            continue;
         }
+        NSUInteger displayID = 0;
+        if (screenProtocol && [display conformsToProtocol:screenProtocol]) {
+            id properties = SEND(id, display, "screenProperties");
+            displayID = properties ? SEND(unsigned int, properties, "screenID") : 0;
+        }
+        [screens addObject:[[SDXSimulatorScreen alloc] initWithDevice:device display:display displayID:displayID]];
     }
-    if (error) {
-        *error = failure(@"The simulator has no screen to show.");
+    if (screens.count == 0) {
+        if (error) {
+            *error = failure(@"The simulator has no screen to show.");
+        }
+        return nil;
     }
-    return nil;
+    [screens sortUsingComparator:^NSComparisonResult(SDXSimulatorScreen *a, SDXSimulatorScreen *b) {
+        return a.displayID < b.displayID ? NSOrderedAscending
+             : a.displayID > b.displayID ? NSOrderedDescending
+                                         : NSOrderedSame;
+    }];
+    return screens;
 }
 
-- (instancetype)initWithDevice:(id)device display:(id)display {
+- (instancetype)initWithDevice:(id)device display:(id)display displayID:(NSUInteger)displayID {
     self = [super init];
     if (self) {
         _device = device;
         _display = display;
+        _displayID = displayID;
         _lock = [NSLock new];
     }
     return self;
@@ -331,14 +347,47 @@ static const NSUInteger SDXDeviceStateBooted = 3;
 /// The service in a device that takes its touches.
 static NSString *const SDXDigitizerService = @"com.apple.coredevice.feature.remote.hid.digitizer";
 
-/// A message for `dtuhidd`, in the form it takes.
-static xpc_object_t digitizerMessage(const char *type, bool barrier, xpc_object_t payload) {
+/// A message for `dtuhidd`, in the form it takes, for one of its services.
+static xpc_object_t hidMessage(NSString *service, const char *type, bool barrier, xpc_object_t payload) {
     xpc_object_t message = xpc_dictionary_create(NULL, NULL, 0);
     xpc_dictionary_set_string(message, "messageType", type);
     xpc_dictionary_set_bool(message, "isBarrier", barrier);
-    xpc_dictionary_set_string(message, "featureIdentifier", SDXDigitizerService.UTF8String);
+    xpc_dictionary_set_string(message, "featureIdentifier", service.UTF8String);
     xpc_dictionary_set_value(message, "payload", payload);
     return message;
+}
+
+static xpc_object_t digitizerMessage(const char *type, bool barrier, xpc_object_t payload) {
+    return hidMessage(SDXDigitizerService, type, barrier, payload);
+}
+
+/// Connects to a service in a simulated device, as its own processes would
+/// be reached from the host. Returns NULL, with the error set, if the device
+/// has no such service yet.
+static xpc_connection_t connectToService(id device, NSString *service, NSError **error) {
+    // Private to libxpc, for talking to a simulated device's services.
+    xpc_endpoint_t (*endpointForPort)(mach_port_t, uint64_t, uint64_t) =
+        dlsym(RTLD_DEFAULT, "xpc_endpoint_create_mach_port_4sim");
+    void (*enableSimulatorToHost)(xpc_connection_t) = dlsym(RTLD_DEFAULT, "xpc_connection_enable_sim2host_4sim");
+    if (!endpointForPort || !enableSimulatorToHost) {
+        if (error) {
+            *error = failure(@"This system cannot talk to a simulator's services.");
+        }
+        return NULL;
+    }
+    NSError *lookupError;
+    mach_port_t port = ((mach_port_t (*)(id, SEL, NSString *, NSError **))objc_msgSend)(
+        device, sel_registerName("lookup:error:"), service, &lookupError);
+    if (port == MACH_PORT_NULL) {
+        if (error) {
+            *error = lookupError ?: failure(@"The simulator does not offer that yet.");
+        }
+        return NULL;
+    }
+    xpc_connection_t connection = xpc_connection_create_from_endpoint(endpointForPort(port, 0, 0));
+    // Before the connection is activated, or libxpc stops the process.
+    enableSimulatorToHost(connection);
+    return connection;
 }
 
 @implementation SDXSimulatorDigitizer {
@@ -351,28 +400,10 @@ static xpc_object_t digitizerMessage(const char *type, bool barrier, xpc_object_
     if (!device) {
         return nil;
     }
-    // Private to libxpc, for talking to a simulated device's services.
-    xpc_endpoint_t (*endpointForPort)(mach_port_t, uint64_t, uint64_t) =
-        dlsym(RTLD_DEFAULT, "xpc_endpoint_create_mach_port_4sim");
-    void (*enableSimulatorToHost)(xpc_connection_t) = dlsym(RTLD_DEFAULT, "xpc_connection_enable_sim2host_4sim");
-    if (!endpointForPort || !enableSimulatorToHost) {
-        if (error) {
-            *error = failure(@"This system cannot send touches to a simulator.");
-        }
+    xpc_connection_t connection = connectToService(device, SDXDigitizerService, error);
+    if (!connection) {
         return nil;
     }
-    NSError *lookupError;
-    mach_port_t port = ((mach_port_t (*)(id, SEL, NSString *, NSError **))objc_msgSend)(
-        device, sel_registerName("lookup:error:"), SDXDigitizerService, &lookupError);
-    if (port == MACH_PORT_NULL) {
-        if (error) {
-            *error = lookupError ?: failure(@"The simulator takes no touches yet.");
-        }
-        return nil;
-    }
-    xpc_connection_t connection = xpc_connection_create_from_endpoint(endpointForPort(port, 0, 0));
-    // Before the connection is activated, or libxpc stops the process.
-    enableSimulatorToHost(connection);
     SDXSimulatorDigitizer *digitizer = [[SDXSimulatorDigitizer alloc] initWithConnection:connection];
     if (![digitizer answers]) {
         [digitizer cancel];
@@ -432,7 +463,10 @@ static xpc_object_t digitizerMessage(const char *type, bool barrier, xpc_object_
     return atomic_load(&_connected);
 }
 
-- (void)sendTouchAtPoint:(CGPoint)point phase:(SDXTouchPhase)phase edge:(SDXScreenEdge)edge {
+- (void)sendTouchAtPoint:(CGPoint)point
+                   phase:(SDXTouchPhase)phase
+                    edge:(SDXScreenEdge)edge
+               displayID:(NSUInteger)displayID {
     xpc_object_t location = xpc_dictionary_create(NULL, NULL, 0);
     xpc_dictionary_set_double(location, "x", point.x);
     xpc_dictionary_set_double(location, "y", point.y);
@@ -440,7 +474,7 @@ static xpc_object_t digitizerMessage(const char *type, bool barrier, xpc_object_
     xpc_dictionary_set_value(touch, "pointOne", location);
     xpc_dictionary_set_uint64(touch, "eventType", phase);
     xpc_dictionary_set_uint64(touch, "edge", edge);
-    xpc_dictionary_set_uint64(touch, "target", 0);
+    xpc_dictionary_set_uint64(touch, "target", displayID);
     xpc_connection_send_message(_connection, digitizerMessage("IndigoDigitizerEvent", false, touch));
 }
 
@@ -451,6 +485,191 @@ static xpc_object_t digitizerMessage(const char *type, bool barrier, xpc_object_
 
 - (void)dealloc {
     xpc_connection_cancel(_connection);
+}
+
+@end
+
+/// The service in a device that takes events of its own kinds, the hinge's
+/// among them.
+static NSString *const SDXVendorService = @"com.apple.coredevice.feature.remote.hid.vendordefined";
+
+/// The service in a device that tells of its displays as they change.
+static NSString *const SDXDisplayUpdatesService = @"com.apple.coredevice.feature.displayinfoupdates";
+
+/// CoreDevice's version, which its requests carry, as its framework's bundle
+/// gives it.
+static xpc_object_t coreDeviceVersion(void) {
+    NSString *string = [NSDictionary
+        dictionaryWithContentsOfFile:@"/Library/Developer/PrivateFrameworks/CoreDevice.framework/Resources/Info.plist"]
+        [@"CFBundleVersion"];
+    if (string.length == 0) {
+        string = @"1";
+    }
+    NSArray<NSString *> *parts = [string componentsSeparatedByString:@"."];
+    xpc_object_t components = xpc_array_create(NULL, 0);
+    for (NSString *part in parts) {
+        xpc_array_set_uint64(components, XPC_ARRAY_APPEND, (uint64_t)part.longLongValue);
+    }
+    xpc_object_t version = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_value(version, "components", components);
+    xpc_dictionary_set_int64(version, "originalComponentsCount", (int64_t)parts.count);
+    xpc_dictionary_set_string(version, "stringValue", string.UTF8String);
+    return version;
+}
+
+/// The built-in display a list of CoreDevice's display info says is lit,
+/// or -1 if it names none.
+static NSInteger litDisplay(xpc_object_t displays) {
+    __block NSInteger lit = -1;
+    if (!displays || xpc_get_type(displays) != XPC_TYPE_ARRAY) {
+        return lit;
+    }
+    xpc_array_apply(displays, ^bool(size_t index, xpc_object_t display) {
+        xpc_object_t type = xpc_dictionary_get_value(display, "type");
+        if (type && xpc_dictionary_get_value(type, "integrated") && xpc_dictionary_get_bool(display, "active")) {
+            lit = (NSInteger)xpc_dictionary_get_uint64(display, "displayId");
+            return false;
+        }
+        return true;
+    });
+    return lit;
+}
+
+@implementation SDXSimulatorHinge {
+    id _device;
+    NSString *_udid;
+    xpc_connection_t _vendor;
+    xpc_connection_t _updates;
+    NSLock *_lock;
+}
+
++ (instancetype)hingeOfDeviceWithUDID:(NSString *)udid error:(NSError **)error {
+    id device = deviceWithUDID(udid, error);
+    if (!device) {
+        return nil;
+    }
+    xpc_connection_t vendor = connectToService(device, SDXVendorService, error);
+    if (!vendor) {
+        return nil;
+    }
+    xpc_connection_set_target_queue(
+        vendor, dispatch_queue_create("SwiftDexPresenter.simulator.hinge", DISPATCH_QUEUE_SERIAL));
+    xpc_connection_set_event_handler(vendor, ^(xpc_object_t event) {
+    });
+    xpc_connection_activate(vendor);
+    return [[SDXSimulatorHinge alloc] initWithDevice:device udid:udid vendor:vendor];
+}
+
+- (instancetype)initWithDevice:(id)device udid:(NSString *)udid vendor:(xpc_connection_t)vendor {
+    self = [super init];
+    if (self) {
+        _device = device;
+        _udid = [udid copy];
+        _vendor = vendor;
+        _lock = [NSLock new];
+    }
+    return self;
+}
+
+- (void)openToAngle:(double)degrees {
+    // As the Simulator app's hinge slider sends it: a report of the
+    // virtual machine's own, serialized as IOKit does.
+    NSDictionary *report = @{
+        @"provider": @"com.apple.Virtualization.VirtualMachines",
+        @"source": @"hinge-slider-control",
+        @"type": @"range",
+        @"value": @(MIN(MAX(degrees, 0), 180)),
+    };
+    CFDataRef data = IOCFSerialize((__bridge CFTypeRef)report, kIOCFSerializeToBinary);
+    if (!data) {
+        return;
+    }
+    xpc_object_t payload = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_uint64(payload, "usagePage", 0xff61);
+    xpc_dictionary_set_uint64(payload, "usage", 0x5b);
+    xpc_dictionary_set_uint64(payload, "version", 0);
+    xpc_dictionary_set_data(payload, "data", CFDataGetBytePtr(data), (size_t)CFDataGetLength(data));
+    CFRelease(data);
+    xpc_connection_send_message(_vendor, hidMessage(SDXVendorService, "IndigoVendorDefinedEvent", false, payload));
+}
+
+- (void)startOnQueue:(dispatch_queue_t)queue litScreenChanged:(void (^)(NSUInteger))changed {
+    [self stopUpdates];
+    xpc_connection_t updates = connectToService(_device, SDXDisplayUpdatesService, NULL);
+    if (!updates) {
+        return;
+    }
+    xpc_connection_set_target_queue(
+        updates, dispatch_queue_create("SwiftDexPresenter.simulator.displays", DISPATCH_QUEUE_SERIAL));
+    __block NSInteger lastLit = -1;
+    xpc_connection_set_event_handler(updates, ^(xpc_object_t event) {
+        if (xpc_get_type(event) != XPC_TYPE_DICTIONARY) {
+            return;
+        }
+        // Each push carries what the displays are now, and wants an answer
+        // before it sends the next.
+        xpc_object_t status = xpc_dictionary_get_value(event, "CoreDevice.XPCMessageKey.sideChannelStatus");
+        xpc_object_t pushing = status ? xpc_dictionary_get_value(status, "pushing") : NULL;
+        xpc_object_t elements = pushing ? xpc_dictionary_get_value(pushing, "elements") : NULL;
+        size_t count = elements && xpc_get_type(elements) == XPC_TYPE_ARRAY ? xpc_array_get_count(elements) : 0;
+        if (count > 0) {
+            NSInteger lit = litDisplay(xpc_dictionary_get_value(xpc_array_get_value(elements, count - 1), "displays"));
+            if (lit >= 0 && lit != lastLit) {
+                lastLit = lit;
+                dispatch_async(queue, ^{
+                    changed((NSUInteger)lit);
+                });
+            }
+        }
+        xpc_object_t reply = xpc_dictionary_create_reply(event);
+        xpc_connection_t connection = xpc_dictionary_get_remote_connection(event);
+        if (reply && connection) {
+            xpc_dictionary_set_bool(reply, "CoreDevice.XPCMessageKey.cancellationRequested", false);
+            xpc_connection_send_message(connection, reply);
+        }
+    });
+    xpc_connection_activate(updates);
+
+    xpc_object_t proxy = xpc_dictionary_create(NULL, NULL, 0);
+    uuid_t channel;
+    [NSUUID.UUID getUUIDBytes:channel];
+    xpc_dictionary_set_uuid(proxy, "sideChannel", channel);
+    xpc_object_t input = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_value(input, "actualInput", xpc_dictionary_create(NULL, NULL, 0));
+    xpc_dictionary_set_value(input, "streamProxy", proxy);
+    xpc_object_t request = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_string(request, "CoreDevice.actionIdentifier", "com.apple.coredevice.action.displayinfoupdates");
+    xpc_dictionary_set_string(request, "CoreDevice.deviceIdentifier", _udid.UTF8String);
+    xpc_dictionary_set_string(request, "CoreDevice.invocationIdentifier", NSUUID.UUID.UUIDString.UTF8String);
+    xpc_dictionary_set_int64(request, "CoreDevice.CoreDeviceDDIProtocolVersion", 1);
+    xpc_dictionary_set_value(request, "CoreDevice.coreDeviceVersion", coreDeviceVersion());
+    xpc_dictionary_set_value(request, "CoreDevice.input", input);
+    // Answered only when the stream ends.
+    xpc_connection_send_message_with_reply(
+        updates, request, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^(xpc_object_t reply) {
+        });
+    [_lock lock];
+    _updates = updates;
+    [_lock unlock];
+}
+
+- (void)stopUpdates {
+    [_lock lock];
+    xpc_connection_t updates = _updates;
+    _updates = NULL;
+    [_lock unlock];
+    if (updates) {
+        xpc_connection_cancel(updates);
+    }
+}
+
+- (void)stop {
+    [self stopUpdates];
+    xpc_connection_cancel(_vendor);
+}
+
+- (void)dealloc {
+    [self stop];
 }
 
 @end
