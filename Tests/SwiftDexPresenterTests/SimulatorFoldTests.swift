@@ -1,26 +1,26 @@
+import SimulatorBridge
 import XCTest
 
 @testable import SwiftDexPresenter
 
 final class SimulatorFoldTests: XCTestCase {
-    // Until an angle is asked for, the screen lit says whether the device is
-    // closed or open.
+    // Until an angle is asked for, the device says how far it is open.
 
-    func test_theFirstScreenLit_saysHowItIsFolded() {
-        var closed = SimulatorFold()
-        closed.lit(.cover)
-        XCTAssertEqual(closed.hinge, 0)
-
-        var open = SimulatorFold()
-        open.lit(.inner)
-        XCTAssertEqual(open.hinge, 180)
+    func test_untilAnAngleIsAskedFor_theDeviceSaysHowItIsFolded() {
+        var fold = SimulatorFold()
+        fold.found(.closed)
+        XCTAssertEqual(fold.hinge, 0)
+        fold.found(.partlyOpen)
+        XCTAssertEqual(fold.hinge, 135)
+        fold.found(.flat)
+        XCTAssertEqual(fold.hinge, 180)
     }
 
-    func test_aScreenLit_leavesTheAngleAskedFor() {
+    func test_whatTheDeviceSays_leavesTheAngleAskedFor() {
         var fold = SimulatorFold()
-        fold.open(to: 135)
-        fold.lit(.inner)
-        XCTAssertEqual(fold.hinge, 135)
+        fold.open(to: 110)
+        fold.found(.partlyOpen)
+        XCTAssertEqual(fold.hinge, 110)
     }
 
     func test_theAngle_isKeptBetweenClosedAndFlat() {

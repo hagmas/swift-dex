@@ -59,9 +59,9 @@ final class ConnectedSimulator {
         }
         pose?.start(
             on: .main,
-            litScreenChanged: { [weak self] displayID in
+            foldStateChanged: { [weak self] state in
                 MainActor.assumeIsolated {
-                    self?.lit(displayID)
+                    self?.fold?.found(state)
                 }
             },
             orientationChanged: { [weak self] orientation in
@@ -225,11 +225,6 @@ final class ConnectedSimulator {
         fold.open(to: degrees)
         self.fold = fold
         pose.open(to: fold.hinge)
-    }
-
-    /// Hears which screen a device that folds has lit.
-    private func lit(_ displayID: UInt) {
-        fold?.lit(displayID == cover?.displayID ? .cover : .inner)
     }
 }
 

@@ -503,9 +503,6 @@ static xpc_connection_t connectToService(id device, NSString *service, NSError *
 /// among them.
 static NSString *const SDXVendorService = @"com.apple.coredevice.feature.remote.hid.vendordefined";
 
-/// The service in a device that tells of its displays as they change.
-static NSString *const SDXDisplayUpdatesService = @"com.apple.coredevice.feature.displayinfoupdates";
-
 /// CoreDevice's version, which its requests carry, as its framework's bundle
 /// gives it.
 static xpc_object_t coreDeviceVersion(void) {
@@ -540,38 +537,29 @@ static xpc_object_t coreDeviceRequest(const char *action, NSString *udid, xpc_ob
     return request;
 }
 
-/// The built-in display a list of CoreDevice's display info says is lit,
-/// or -1 if it names none.
-static NSInteger litDisplay(xpc_object_t displays) {
-    __block NSInteger lit = -1;
-    if (!displays || xpc_get_type(displays) != XPC_TYPE_ARRAY) {
-        return lit;
-    }
-    xpc_array_apply(displays, ^bool(size_t index, xpc_object_t display) {
-        xpc_object_t type = xpc_dictionary_get_value(display, "type");
-        if (type && xpc_dictionary_get_value(type, "integrated") && xpc_dictionary_get_bool(display, "active")) {
-            lit = (NSInteger)xpc_dictionary_get_uint64(display, "displayId");
-            return false;
-        }
-        return true;
-    });
-    return lit;
+/// The service in a device that folds that tells how it is held and folded.
+static NSString *const SDXMotionService = @"com.apple.coredevice.feature.monitormotion";
+
+/// One of the numbers a device's motion stream says, or 0 without it.
+static int64_t motionProperty(xpc_object_t state, const char *name) {
+    xpc_object_t properties = xpc_dictionary_get_value(state, "properties");
+    xpc_object_t property = properties && xpc_get_type(properties) == XPC_TYPE_DICTIONARY
+        ? xpc_dictionary_get_value(properties, name)
+        : NULL;
+    return property && xpc_get_type(property) == XPC_TYPE_DICTIONARY ? xpc_dictionary_get_int64(property, "int") : 0;
 }
 
-/// The service in a device that folds that tells how it is held.
-static NSString *const SDXMotionService = @"com.apple.coredevice.feature.monitormotion";
+/// How far a device that folds is open, in what its motion stream says, or 0
+/// if that is none of the three.
+static NSInteger foldState(xpc_object_t state) {
+    int64_t value = motionProperty(state, "propertyB");
+    return value >= SDXSimulatorFoldStateClosed && value <= SDXSimulatorFoldStateFlat ? (NSInteger)value : 0;
+}
 
 /// The way up a device is held, in what its motion stream says, or 0 if that
 /// is flat or unknown. Its numbers are UIKit's for a device's orientation.
 static NSInteger heldOrientation(xpc_object_t state) {
-    xpc_object_t properties = xpc_dictionary_get_value(state, "properties");
-    xpc_object_t held = properties && xpc_get_type(properties) == XPC_TYPE_DICTIONARY
-        ? xpc_dictionary_get_value(properties, "propertyA")
-        : NULL;
-    if (!held || xpc_get_type(held) != XPC_TYPE_DICTIONARY) {
-        return 0;
-    }
-    switch (xpc_dictionary_get_int64(held, "int")) {
+    switch (motionProperty(state, "propertyA")) {
     case 1:
         return SDXScreenOrientationPortrait;
     case 2:
@@ -638,8 +626,8 @@ static xpc_connection_t openStream(
     id _device;
     NSString *_udid;
     xpc_connection_t _vendor;
-    /// The streams open now.
-    NSArray<xpc_connection_t> *_streams;
+    /// The stream of its motion, while it is open.
+    xpc_connection_t _stream;
     NSLock *_lock;
 }
 
@@ -719,29 +707,21 @@ static xpc_connection_t openStream(
 }
 
 - (void)startOnQueue:(dispatch_queue_t)queue
-    litScreenChanged:(void (^)(NSUInteger))litScreenChanged
+    foldStateChanged:(void (^)(SDXSimulatorFoldState))foldStateChanged
   orientationChanged:(void (^)(SDXScreenOrientation))orientationChanged {
-    [self stopStreams];
-    NSMutableArray<xpc_connection_t> *streams = [NSMutableArray array];
-    __block NSInteger lastLit = -1;
-    xpc_connection_t displays = openStream(
-        _device, _udid, SDXDisplayUpdatesService, "com.apple.coredevice.action.displayinfoupdates",
-        ^(xpc_object_t element) {
-            NSInteger lit = litDisplay(xpc_dictionary_get_value(element, "displays"));
-            if (lit >= 0 && lit != lastLit) {
-                lastLit = lit;
-                dispatch_async(queue, ^{
-                    litScreenChanged((NSUInteger)lit);
-                });
-            }
-        });
-    if (displays) {
-        [streams addObject:displays];
-    }
+    [self stopStream];
+    __block NSInteger lastFold = 0;
     __block NSInteger lastOrientation = 0;
     xpc_connection_t motion = openStream(
         _device, _udid, SDXMotionService, "com.apple.coredevice.action.streamdevicemotionstate",
         ^(xpc_object_t element) {
+            NSInteger fold = foldState(element);
+            if (fold != 0 && fold != lastFold) {
+                lastFold = fold;
+                dispatch_async(queue, ^{
+                    foldStateChanged((SDXSimulatorFoldState)fold);
+                });
+            }
             NSInteger orientation = heldOrientation(element);
             if (orientation != 0 && orientation != lastOrientation) {
                 lastOrientation = orientation;
@@ -750,26 +730,23 @@ static xpc_connection_t openStream(
                 });
             }
         });
-    if (motion) {
-        [streams addObject:motion];
-    }
     [_lock lock];
-    _streams = streams;
+    _stream = motion;
     [_lock unlock];
 }
 
-- (void)stopStreams {
+- (void)stopStream {
     [_lock lock];
-    NSArray<xpc_connection_t> *streams = _streams;
-    _streams = nil;
+    xpc_connection_t stream = _stream;
+    _stream = nil;
     [_lock unlock];
-    for (xpc_connection_t stream in streams) {
+    if (stream) {
         xpc_connection_cancel(stream);
     }
 }
 
 - (void)stop {
-    [self stopStreams];
+    [self stopStream];
     xpc_connection_cancel(_vendor);
 }
 
