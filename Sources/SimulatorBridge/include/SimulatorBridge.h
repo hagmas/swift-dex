@@ -200,6 +200,30 @@ NS_SWIFT_SENDABLE
 
 @end
 
+/// Reads which way up a booted device is held.
+///
+/// It is the device's own, not its interface's, which a screen's
+/// `orientation` is: an app that takes no landscape stays portrait however
+/// the device is turned. CoreDevice says it when asked, and does not tell of
+/// its changes. It changes about 30 ms after the device is turned.
+NS_SWIFT_SENDABLE
+@interface SDXSimulatorOrientationReader : NSObject
+
+/// Finds the booted device with the given identifier. Blocks.
++ (nullable instancetype)readerOfDeviceWithUDID:(NSString *)udid error:(NSError **)error
+    NS_SWIFT_NAME(init(deviceUDID:));
+
+/// Reads the way up the device is held, and replies on the given queue some
+/// milliseconds later, or not at all if the device does not say.
+- (void)readOnQueue:(dispatch_queue_t)queue reply:(void (NS_SWIFT_SENDABLE ^)(SDXScreenOrientation orientation))reply;
+
+/// Closes the connection.
+- (void)stop;
+
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
 /// The radius of a screen's corners, as a fraction of its width, read from
 /// where its mask turns the surface clear. 0 for a screen with square corners.
 ///

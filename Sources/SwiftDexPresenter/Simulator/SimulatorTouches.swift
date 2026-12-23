@@ -23,8 +23,9 @@ enum ScreenTouch {
     }
 
     /// The edge a touch starting at the given location on the device's
-    /// upright screen starts from, when the screen is shown turned the given
-    /// quarter turns clockwise: the edge that is shown at the bottom.
+    /// upright screen starts from, when the screen has to be turned the given
+    /// quarter turns clockwise to stand its interface upright: the edge at
+    /// the interface's bottom, wherever that is shown.
     static func edge(startingAt location: CGPoint, quarterTurns: Int) -> SimulatorScreenEdge {
         let bottom = upright(.bottom, quarterTurns: quarterTurns)
         let isNear =
@@ -37,8 +38,9 @@ enum ScreenTouch {
         return isNear ? bottom : .none
     }
 
-    /// An edge of the screen as it is shown, turned the given quarter turns
-    /// clockwise, as the edge of the device's upright screen.
+    /// An edge of the interface, whose screen is turned the given quarter
+    /// turns clockwise to stand it upright, as the edge of the device's
+    /// upright screen.
     static func upright(_ edge: SimulatorScreenEdge, quarterTurns: Int) -> SimulatorScreenEdge {
         // The edges clockwise from the top, as the surface has them.
         let clockwise: [SimulatorScreenEdge] = [.top, .right, .bottom, .left]
@@ -132,7 +134,10 @@ final class SimulatorDeviceLayerView: NSView {
         guard let layer, let touched = device.screen(at: point(of: event), from: layer) else {
             return
         }
-        let edge = ScreenTouch.edge(startingAt: touched.location, quarterTurns: touched.quarterTurns)
+        let edge = ScreenTouch.edge(
+            startingAt: touched.location,
+            quarterTurns: simulator?.interfaceTurns(onCover: touched.isCover) ?? 0
+        )
         touching = (touched.layer, touched.isCover, edge)
         simulator?.touch(.began, at: touched.location, from: edge, onCover: touched.isCover)
         showDot(at: touched)

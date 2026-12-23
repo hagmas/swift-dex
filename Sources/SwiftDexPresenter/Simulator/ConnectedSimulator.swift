@@ -27,7 +27,13 @@ final class ConnectedSimulator {
     /// How a device that folds is folded, or `nil` for one that does not.
     private(set) var fold: SimulatorFold?
 
+    /// Which way up the device is held, once it has said, or `nil` for a
+    /// device that folds, which goes by its screens' interfaces.
+    private(set) var orientation: SimulatorScreenOrientation?
+
     @ObservationIgnored private let hinge: SDXSimulatorHinge?
+
+    @ObservationIgnored private let reader: SDXSimulatorOrientationReader?
 
     /// The touch screen, once it takes touches.
     @ObservationIgnored private var digitizer: SDXSimulatorDigitizer?
@@ -40,6 +46,7 @@ final class ConnectedSimulator {
     init(_ device: SimulatorDevice, parts: SimulatorParts) {
         self.device = device
         hinge = parts.hinge
+        reader = parts.reader
         if let cover = parts.cover {
             // Until the device says which screen it lit, each is taken as it
             // is usually held: the inner one sideways, the outer upright.
@@ -68,6 +75,7 @@ final class ConnectedSimulator {
         inner.stop()
         cover?.stop()
         hinge?.stop()
+        reader?.stop()
         digitizer?.cancel()
         digitizer = nil
     }
@@ -117,33 +125,63 @@ final class ConnectedSimulator {
 
     // MARK: Turning
 
-    /// The quarter turns, clockwise, the device is turned: those of its
-    /// screen's surface, or, for a device that folds and is closed, those of
-    /// its outer screen's, less the turn it stands at on the device.
+    /// The quarter turns, clockwise, the device is turned.
+    ///
+    /// They are those of the way up it is held, not its interface: an app
+    /// that keeps upright is turned with the device, as it is in the hand.
+    /// A device that folds goes by the interface of the screen it is used by,
+    /// the outer one's less the turn it stands at on the device.
     var quarterTurns: Int {
         if let cover, fold?.usesCover == true {
             return cover.orientation.quarterTurns - DeviceLayers.coverTurns
         }
-        return inner.orientation.quarterTurns
+        return (orientation ?? inner.orientation).quarterTurns
     }
 
-    /// Turns the simulator a quarter turn counterclockwise from the way its
-    /// interface is drawn, as turning it in the hand would.
+    /// The quarter turns, clockwise, the surface of the screen touched is
+    /// turned to stand its interface upright: of the outer screen, if
+    /// `onCover`.
+    func interfaceTurns(onCover: Bool) -> Int {
+        (onCover ? cover ?? inner : inner).orientation.quarterTurns
+    }
+
+    /// Turns the simulator a quarter turn clockwise, as turning it in the
+    /// hand would.
     ///
-    /// The interface may not follow: an app that keeps upright stays so, and
-    /// the device turns nothing while its app switcher is open. A turn after
-    /// such a one goes on from the interface again, not from the turn it did
-    /// not follow.
-    func turnCounterclockwise() {
-        // The device turns as a whole; the way up it is turned from is the
-        // lit screen's.
+    /// The interface may not follow: an app that keeps upright stays so.
+    func turnClockwise() {
+        // A device that folds is turned from the way its lit screen's
+        // interface is drawn.
         let lit = fold?.isCoverLit == true ? cover ?? inner : inner
-        inner.turn(to: lit.orientation.turnedCounterclockwise)
+        let turned = (orientation ?? lit.orientation).turnedClockwise
+        inner.turn(to: turned)
+        guard reader != nil else {
+            return
+        }
+        // The device does not say when it has turned, so it is asked until
+        // it has, for a moment.
+        Task {
+            for _ in 0..<10 where orientation != turned {
+                try? await Task.sleep(for: .milliseconds(40))
+                readOrientation()
+            }
+        }
     }
 
-    /// Reads which way up the interface is drawn, on the screen it may be
-    /// read from now.
-    private func readOrientation() {
+    /// Reads which way up the device is held, and its interface is drawn, on
+    /// the screen it may be read from now.
+    func readOrientation() {
+        guard !isStopped else {
+            return
+        }
+        reader?.read(on: .main) { [weak self] orientation in
+            MainActor.assumeIsolated {
+                guard let self, self.orientation != orientation else {
+                    return
+                }
+                self.orientation = orientation
+            }
+        }
         guard let fold else {
             inner.readOrientation()
             return
@@ -183,6 +221,7 @@ struct SimulatorParts: @unchecked Sendable {
     let inner: SDXSimulatorScreen
     let cover: SDXSimulatorScreen?
     let hinge: SDXSimulatorHinge?
+    let reader: SDXSimulatorOrientationReader?
 
     init(of device: SimulatorDevice) throws {
         let screens = try SDXSimulatorScreen.screens(ofDeviceUDID: device.id)
@@ -190,5 +229,6 @@ struct SimulatorParts: @unchecked Sendable {
         // A device with two screens folds, and has a hinge.
         cover = screens.count > 1 ? screens[0] : nil
         hinge = cover == nil ? nil : try? SDXSimulatorHinge(deviceUDID: device.id)
+        reader = cover == nil ? try? SDXSimulatorOrientationReader(deviceUDID: device.id) : nil
     }
 }

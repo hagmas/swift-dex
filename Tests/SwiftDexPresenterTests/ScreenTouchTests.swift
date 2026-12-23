@@ -26,8 +26,8 @@ final class ScreenTouchTests: XCTestCase {
         XCTAssertEqual(ScreenTouch.edge(startingAt: CGPoint(x: 0.5, y: 0.9), quarterTurns: 0), .none)
     }
 
-    // A screen turned a quarter turn clockwise shows the device's top on its
-    // right, and its right side at the bottom.
+    // An interface stood upright by a quarter turn clockwise has the device's
+    // top on its right, and its right side at the bottom.
 
     func test_aTouch_startingAtTheBottomOfATurnedScreen_isFromTheDevicesSide() {
         XCTAssertEqual(ScreenTouch.edge(startingAt: CGPoint(x: 0.99, y: 0.5), quarterTurns: 1), .right)
@@ -47,14 +47,14 @@ final class ScreenTouchTests: XCTestCase {
         XCTAssertEqual(ScreenTouch.upright(.none, quarterTurns: 1), .none)
     }
 
-    func test_turningCounterclockwise_goesRoundTheFourWaysUp() {
+    func test_turningClockwise_goesRoundTheFourWaysUp() {
         var orientation = SimulatorScreenOrientation.portrait
         var turns: [Int] = []
         for _ in 0..<4 {
-            orientation = orientation.turnedCounterclockwise
+            orientation = orientation.turnedClockwise
             turns.append(orientation.quarterTurns)
         }
-        XCTAssertEqual(turns, [3, 2, 1, 0])
+        XCTAssertEqual(turns, [1, 2, 3, 0])
     }
 
     func test_aDevice_fitsTheSpace_whicheverWayItIsTurned() {

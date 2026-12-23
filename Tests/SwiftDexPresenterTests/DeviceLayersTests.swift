@@ -55,7 +55,6 @@ final class DeviceLayersTests: XCTestCase {
         let touched = try XCTUnwrap(device.screen(at: CGPoint(x: 680, y: 500), from: space))
         XCTAssertEqual(touched.location.x, 0.5, accuracy: 0.001)
         XCTAssertEqual(touched.location.y, 0.05, accuracy: 0.001)
-        XCTAssertEqual(touched.quarterTurns, 1)
     }
 
     func test_aPointPartWayThroughATurn_isFoundOnTheScreenAsDrawn() throws {
@@ -98,7 +97,6 @@ final class DeviceLayersTests: XCTestCase {
         XCTAssertTrue(touched.isCover)
         XCTAssertEqual(touched.location.x, 0.5, accuracy: 0.01)
         XCTAssertEqual(touched.location.y, 0.5, accuracy: 0.01)
-        XCTAssertEqual(touched.quarterTurns, 0)
     }
 
     func test_aHalfOpenDevice_showsItsInnerScreen() {

@@ -7,8 +7,9 @@ import SwiftUI
 ///
 /// The surface the device draws into stays upright however the device is
 /// turned, with the interface drawn turned in it. So the device and its
-/// screen are turned together, as one, to stand the interface upright, and
-/// the turn is animated, as the Simulator app animates it. A device that
+/// screen are turned together, as one, the way the device is held: an app
+/// that turns with it stands upright, and one that does not lies on its side.
+/// The turn is animated, as the Simulator app animates it. A device that
 /// folds is turned so that the screen it is used by, as it is folded,
 /// stands upright.
 ///
@@ -190,7 +191,7 @@ struct SimulatorStage: View {
 /// right: for a device that folds, three that fold it closed, half open or
 /// open, as the Simulator app's do, with a slider over the half-open one,
 /// while the pointer is on it, that says how far; and one that turns the
-/// device a quarter turn counterclockwise, as its symbol shows.
+/// device a quarter turn clockwise, as its symbol shows.
 private struct SimulatorControls: View {
     let simulator: ConnectedSimulator?
 
@@ -224,9 +225,11 @@ private struct SimulatorControls: View {
                 foldButton("Open", systemImage: "ipad.landscape", at: 180, isChosen: hinge == 180)
             }
             Button {
-                simulator?.turnCounterclockwise()
+                simulator?.turnClockwise()
             } label: {
+                // The symbol turns counterclockwise; its mirror image does not.
                 label(systemImage: "rectangle.portrait.rotate", isChosen: false)
+                    .scaleEffect(x: -1)
             }
             .buttonStyle(.plain)
             .help("Turn the simulator")
