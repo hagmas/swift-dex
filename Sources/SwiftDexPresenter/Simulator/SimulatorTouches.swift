@@ -63,7 +63,8 @@ enum ScreenTouch {
 /// in a talk the console window is often in front, and the first touch on
 /// the device would be lost.
 final class SimulatorDeviceLayerView: NSView {
-    private let link: SimulatorLink
+    /// The simulator touched, if one is connected.
+    private let simulator: ConnectedSimulator?
 
     /// The device, in layers.
     let device = DeviceLayers()
@@ -78,11 +79,15 @@ final class SimulatorDeviceLayerView: NSView {
     /// Where the finger is, drawn over the screen while it is down.
     private let dot = CAShapeLayer()
 
-    init(link: SimulatorLink) {
-        self.link = link
+    init(simulator: ConnectedSimulator?) {
+        self.simulator = simulator
         super.init(frame: .zero)
         wantsLayer = true
         layer?.addSublayer(device.layer)
+        for screen in device.innerScreens {
+            simulator?.inner.addLayer(screen)
+        }
+        simulator?.cover?.addLayer(device.cover)
     }
 
     @available(*, unavailable)
@@ -129,7 +134,7 @@ final class SimulatorDeviceLayerView: NSView {
         }
         let edge = ScreenTouch.edge(startingAt: touched.location, quarterTurns: touched.quarterTurns)
         touching = (touched.layer, touched.isCover, edge)
-        link.touch(.began, at: touched.location, from: edge, onCover: touched.isCover)
+        simulator?.touch(.began, at: touched.location, from: edge, onCover: touched.isCover)
         showDot(at: touched)
     }
 
@@ -138,7 +143,7 @@ final class SimulatorDeviceLayerView: NSView {
             return
         }
         let touched = device.screenPoint(point(of: event), from: layer, on: touching.screen)
-        link.touch(.moved, at: touched.location, from: touching.edge, onCover: touching.isCover)
+        simulator?.touch(.moved, at: touched.location, from: touching.edge, onCover: touching.isCover)
         showDot(at: touched)
     }
 
@@ -147,7 +152,7 @@ final class SimulatorDeviceLayerView: NSView {
             return
         }
         let touched = device.screenPoint(point(of: event), from: layer, on: touching.screen)
-        link.touch(.ended, at: touched.location, from: touching.edge, onCover: touching.isCover)
+        simulator?.touch(.ended, at: touched.location, from: touching.edge, onCover: touching.isCover)
         self.touching = nil
         showDot(at: nil)
     }
