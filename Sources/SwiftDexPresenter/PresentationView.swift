@@ -61,8 +61,39 @@ struct PresentationView<D: Deck>: View {
         talk?.isSimulatorPresented == true
     }
 
+    /// How the simulator is shown, as the preview's Simulator menu has it.
+    @AppStorage(SimulatorStyle.defaultsKey) private var simulatorStyle = SimulatorStyle.overSlides
+
     /// The deck, with a click and the keys to step through it.
     var body: some View {
+        stage
+            .deckKeys(controller, talk: talk, onExit: onEnd)
+    }
+
+    /// The slides, with the simulator over or beside them while it is shown:
+    /// the slides alone where there is none to show, as in the preview.
+    @ViewBuilder private var stage: some View {
+        if let simulator = talk?.simulator {
+            switch simulatorStyle {
+            case .overSlides:
+                slides
+                    .blur(radius: isSimulatorPresented ? 24 : 0)
+                    .overlay {
+                        SimulatorStage(link: simulator, isPresented: isSimulatorPresented)
+                            // Lets clicks through to the slides while it is hidden.
+                            .allowsHitTesting(isSimulatorPresented)
+                    }
+                    .animation(.easeInOut(duration: 0.3), value: isSimulatorPresented)
+            case .besideSlides:
+                SideBySide(link: simulator, isPresented: isSimulatorPresented) { slides }
+            }
+        }
+        else {
+            slides
+        }
+    }
+
+    private var slides: some View {
         DeckView(controller: controller, isOverviewPresented: isOverviewPresented)
             // The grid is clicked to pick a slide, not to step the talk, and
             // the slides under the simulator are not clicked at all.
@@ -71,15 +102,5 @@ struct PresentationView<D: Deck>: View {
             } onRight: {
                 DeckCommand.forward.perform(on: controller, in: talk)
             }
-            .blur(radius: isSimulatorPresented ? 24 : 0)
-            .overlay {
-                if let simulator = talk?.simulator {
-                    SimulatorStage(link: simulator, isPresented: isSimulatorPresented)
-                        // Lets clicks through to the slides while it is hidden.
-                        .allowsHitTesting(isSimulatorPresented)
-                }
-            }
-            .animation(.easeInOut(duration: 0.3), value: isSimulatorPresented)
-            .deckKeys(controller, talk: talk, onExit: onEnd)
     }
 }
