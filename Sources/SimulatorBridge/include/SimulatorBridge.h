@@ -1,4 +1,4 @@
-// The one place SwiftDexPresenter reaches into Xcode's private simulator
+// The one place SwiftDexSimulator reaches into Xcode's private simulator
 // frameworks, CoreSimulator and SimulatorKit. Nothing here is public API: it
 // follows what Xcode's own Simulator app does, as idb (meta/idb) does, and may
 // need following again when Xcode changes.

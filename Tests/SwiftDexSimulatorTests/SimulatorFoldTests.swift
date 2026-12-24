@@ -1,7 +1,7 @@
 import SimulatorBridge
 import XCTest
 
-@testable import SwiftDexPresenter
+@testable import SwiftDexSimulator
 
 final class SimulatorFoldTests: XCTestCase {
     // Until an angle is asked for, the device says how far it is open.

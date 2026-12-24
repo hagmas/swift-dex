@@ -1,7 +1,7 @@
 import SimulatorBridge
 import XCTest
 
-@testable import SwiftDexPresenter
+@testable import SwiftDexSimulator
 
 final class ScreenTouchTests: XCTestCase {
     private let size = CGSize(width: 200, height: 400)

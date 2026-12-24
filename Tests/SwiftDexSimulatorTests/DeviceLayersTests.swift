@@ -2,7 +2,7 @@ import QuartzCore
 import SimulatorBridge
 import XCTest
 
-@testable import SwiftDexPresenter
+@testable import SwiftDexSimulator
 
 @MainActor
 final class DeviceLayersTests: XCTestCase {

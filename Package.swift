@@ -2,8 +2,8 @@
 
 // Swift 6.4 is Xcode 27's, and Xcode 27 is what SwiftDex is built with: its
 // SDK builds toolbars and other content with `ViewBuilder`, and its
-// CoreSimulator takes a simulator's input only over DTUHID, the one way the
-// presenter knows to touch a simulator in a talk.
+// CoreSimulator takes a simulator's input only over DTUHID, the one way
+// SwiftDexSimulator knows to touch a simulator in a talk.
 
 import Foundation
 import PackageDescription
@@ -18,6 +18,7 @@ let package = Package(
         .library(name: "Loom", targets: ["Loom"]),
         .library(name: "SwiftDexExport", targets: ["SwiftDexExport"]),
         .library(name: "SwiftDexPresenter", targets: ["SwiftDexPresenter"]),
+        .library(name: "SwiftDexSimulator", targets: ["SwiftDexSimulator"]),
     ],
     targets: [
         .target(
@@ -58,19 +59,30 @@ let package = Package(
         // is here. SwiftDex knows nothing about it.
         .target(
             name: "SwiftDexPresenter",
-            dependencies: ["SwiftDex", "SimulatorBridge"]
+            dependencies: ["SwiftDex"]
         ),
-        // What the presenter needs of Xcode's private simulator frameworks, to
+        .testTarget(
+            name: "SwiftDexPresenterTests",
+            dependencies: ["SwiftDexPresenter"]
+        ),
+        // Running simulators, as demos to show in a talk. The presenter knows
+        // only that there are demos: an app that shows no simulator does not
+        // import this, and has nothing of Xcode's private frameworks in it.
+        .target(
+            name: "SwiftDexSimulator",
+            dependencies: ["SwiftDexPresenter", "SimulatorBridge"]
+        ),
+        .testTarget(
+            name: "SwiftDexSimulatorTests",
+            dependencies: ["SwiftDexSimulator", "SwiftDexPresenter", "SimulatorBridge"]
+        ),
+        // What SwiftDexSimulator needs of Xcode's private simulator frameworks, to
         // show a running simulator in a talk: in Objective-C, which reaches
         // into another process's objects as Swift cannot, and kept to itself
         // so that nothing else leans on private API.
         .target(
             name: "SimulatorBridge",
             linkerSettings: [.linkedFramework("IOSurface"), .linkedFramework("IOKit")]
-        ),
-        .testTarget(
-            name: "SwiftDexPresenterTests",
-            dependencies: ["SwiftDexPresenter"]
         ),
     ],
     swiftLanguageModes: [.v6]

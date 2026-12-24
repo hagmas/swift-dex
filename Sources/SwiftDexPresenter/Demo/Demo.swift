@@ -6,8 +6,11 @@ import SwiftUI
 /// It is given a space, which stays as it is for as long as it is shown, and
 /// what it does there is its own. It knows nothing of the slides, nor of how
 /// it is shown.
+///
+/// The presenter finds demos in a `DemoSource`, which is given to
+/// `DeckScenes`.
 @MainActor
-protocol Demo: AnyObject, Observable {
+public protocol Demo: AnyObject, Observable {
     associatedtype Body: View
     associatedtype Controls: View
 
@@ -45,7 +48,7 @@ protocol Demo: AnyObject, Observable {
 /// Where demos of one kind are found, such as the simulators running on this
 /// Mac.
 @MainActor
-protocol DemoSource: AnyObject, Observable {
+public protocol DemoSource: AnyObject, Observable {
     /// What its demos are, as the preview's menu says it, such as
     /// "Simulator".
     var name: String { get }
