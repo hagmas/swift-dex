@@ -56,7 +56,7 @@ struct PresentationView<D: Deck>: View {
         return Binding(get: { talk.isOverviewPresented }, set: { talk.isOverviewPresented = $0 })
     }
 
-    /// How a demo is shown, as the preview's menu has it.
+    /// How a demo is shown, as the key bindings window has it.
     @AppStorage(DemoStyle.defaultsKey) private var demoStyle = DemoStyle.overSlides
 
     /// The deck, with a click and the keys to step through it.
@@ -68,8 +68,8 @@ struct PresentationView<D: Deck>: View {
     /// The slides, with a demo over or beside them while it is shown: the
     /// slides alone where there is none to show, as in the preview.
     @ViewBuilder private var stage: some View {
-        if let talk, let demos = talk.demos {
-            DemoStage(demo: demos.shown, style: demoStyle, isPresented: talk.isDemoPresented) { slides }
+        if let talk, talk.demos != nil {
+            DemoStage(demo: talk.demo?.demo, style: demoStyle, isPresented: talk.isDemoPresented) { slides }
         }
         else {
             slides

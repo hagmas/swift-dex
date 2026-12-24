@@ -29,19 +29,28 @@ struct DemoStage<Slides: View>: View {
         }
     }
 
-    // A demo's views are made again for another demo, even one of its kind.
+    // A demo's views are made again for another demo, even one of its kind, and
+    // fade from one to the other where they stand.
 
-    @ViewBuilder private var shown: some View {
-        if let demo {
-            AnyView(demo.body)
-                .id(demo.id)
+    private var shown: some View {
+        ZStack {
+            if let demo {
+                AnyView(demo.body)
+                    .id(demo.id)
+                    .transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: 0.3), value: demo?.id)
     }
 
-    @ViewBuilder private var controls: some View {
-        if let demo {
-            AnyView(demo.controls)
-                .id(demo.id)
+    private var controls: some View {
+        ZStack(alignment: .bottomTrailing) {
+            if let demo {
+                AnyView(demo.controls)
+                    .id(demo.id)
+                    .transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: 0.3), value: demo?.id)
     }
 }

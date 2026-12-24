@@ -11,7 +11,9 @@ import SwiftUI
 /// until the pointer comes up to it, ready to be shared as it is. The console window opens beside it, with the slide's notes, the next
 /// slide and the talk's clock, and either window steps the talk. The stop
 /// button, Escape once nothing else is there to undo, or closing the
-/// presentation window ends it, and the preview window opens again.
+/// presentation window ends it, and the preview window opens again. A fourth,
+/// the key bindings window, opened from the preview, says what each key does in
+/// the talk, and is where the number keys are bound to the demos to show.
 ///
 /// ```swift
 /// @main
@@ -32,9 +34,9 @@ public struct DeckScenes<D: Deck>: Scene {
     /// - Parameters:
     ///   - deck: The deck to preview and play.
     ///   - demos: Where the demos are found that can be shown in the talk,
-    ///     such as `.simulators` of `SwiftDexSimulator`. The one to show is
-    ///     chosen from the preview window's menu, which is there only when
-    ///     something is given.
+    ///     such as `.simulators` of `SwiftDexSimulator`. They are bound to the
+    ///     number keys in the key bindings window, opened from the preview
+    ///     window.
     @MainActor
     public init(deck: D, demos: [any DemoSource] = []) {
         self._session = State(initialValue: DeckSession(deck: deck, sources: demos))
@@ -88,6 +90,13 @@ public struct DeckScenes<D: Deck>: Scene {
         .defaultSize(width: 820, height: 480)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
+
+        Window("Key Bindings", id: DeckWindow.keyBindings.rawValue) {
+            KeyBindingsView(stand: session.demos)
+        }
+        .defaultSize(width: 460, height: 520)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
     }
 }
 
@@ -102,6 +111,11 @@ public enum DeckWindow: String, Sendable {
 
     /// The console window, the presenter's own, open while the talk is played.
     case console = "swiftdex.console"
+
+    /// The key bindings window: what each key does in a talk, and the demos
+    /// shown with the number keys. Opened from the preview window, and closed
+    /// when the talk starts.
+    case keyBindings = "swiftdex.keyBindings"
 }
 
 extension View {
@@ -130,6 +144,7 @@ private struct FollowsTalk<D: Deck>: ViewModifier {
                     openWindow(id: DeckWindow.presentation.rawValue)
                     openWindow(id: DeckWindow.console.rawValue)
                     dismissWindow(id: DeckWindow.preview.rawValue)
+                    dismissWindow(id: DeckWindow.keyBindings.rawValue)
                 }
                 else {
                     openWindow(id: DeckWindow.preview.rawValue)

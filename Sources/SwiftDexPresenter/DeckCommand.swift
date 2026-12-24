@@ -12,7 +12,10 @@ enum DeckCommand: Equatable {
     case backward
     case toggleOverview
     case closeOverview
-    case toggleDemo
+
+    /// Shows the demo bound to the key, in place of any other, or puts it away
+    /// if it is the one shown.
+    case toggleDemo(Int)
     case closeDemo
 
     /// The command a key press asks for, if any.
@@ -46,12 +49,6 @@ enum DeckCommand: Equatable {
             return talk?.coversSlides == true ? nil : .backward
         case "g":
             return isRepeat || talk == nil || talk?.isDemoPresented == true ? nil : .toggleOverview
-        case "s":
-            guard let talk, !isRepeat, !talk.isOverviewPresented else {
-                return nil
-            }
-            // Once shown, it can be put away even if the demo has gone.
-            return talk.hasDemo || talk.isDemoPresented ? .toggleDemo : nil
         case .escape:
             // Left alone otherwise, for a view inside that has something of
             // its own to undo, such as a camera the presenter has moved.
@@ -63,7 +60,15 @@ enum DeckCommand: Equatable {
             }
             return talk.isOverviewPresented ? .closeOverview : nil
         default:
-            return nil
+            guard
+                let number = key.character.wholeNumberValue,
+                let talk, !isRepeat, !talk.isOverviewPresented,
+                let demo = talk.demos?.demo(boundTo: number),
+                talk.canToggle(demo)
+            else {
+                return nil
+            }
+            return .toggleDemo(number)
         }
     }
 
@@ -84,10 +89,18 @@ enum DeckCommand: Equatable {
             talk?.isOverviewPresented.toggle()
         case .closeOverview:
             talk?.isOverviewPresented = false
-        case .toggleDemo:
-            talk?.isDemoPresented.toggle()
+        case .toggleDemo(let key):
+            guard let talk, let demo = talk.demos?.demo(boundTo: key) else {
+                return
+            }
+            if talk.isPresenting(demo) {
+                talk.dismissDemo()
+            }
+            else {
+                talk.present(demo)
+            }
         case .closeDemo:
-            talk?.isDemoPresented = false
+            talk?.dismissDemo()
         }
     }
 }

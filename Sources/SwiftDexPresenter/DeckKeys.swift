@@ -3,8 +3,8 @@ import SwiftDex
 import SwiftUI
 
 extension View {
-    /// Steps the talk with the keys: the arrows, G for the overview, and
-    /// Escape to close it.
+    /// Steps the talk with the keys: the arrows, G for the overview, the
+    /// numbers for the demos bound to them, and Escape to close either.
     ///
     /// The keys are read with `onKeyPress`, and none is taken while a view
     /// that is typed in holds the focus: a text field, or a web page in a

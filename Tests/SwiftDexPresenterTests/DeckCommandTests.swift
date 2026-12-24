@@ -17,23 +17,25 @@ final class DeckCommandTests: XCTestCase {
         return talk
     }
 
-    /// A talk with a demo chosen, not shown.
+    /// A talk with a demo on 1 and another on 2, neither shown.
     private var connected: Talk? {
-        Talk(demos: chosen)
+        Talk(demos: stand)
     }
 
-    /// A talk showing its demo.
+    /// A talk showing the demo on 1.
     private var demoing: Talk? {
-        let talk = Talk(demos: chosen)
-        talk.isDemoPresented = true
+        let talk = Talk(demos: stand)
+        talk.present(stand.bound[0])
         return talk
     }
 
-    private var chosen = DemoStand(sources: [])
+    private let source = FakeSource([FakeDemo("first"), FakeDemo("second")])
+    private var stand = DemoStand(sources: [])
 
     override func setUp() async throws {
-        chosen = DemoStand(sources: [])
-        await chosen.choose(FakeDemo("demo"))
+        stand = DemoStand(sources: [source])
+        source.demos.forEach { stand.bind($0, of: source) }
+        await stand.settle()
     }
 
     /// A preview: no talk, so no overview.
@@ -98,27 +100,41 @@ final class DeckCommandTests: XCTestCase {
         }
     }
 
-    func test_s_togglesTheDemo_once() {
-        XCTAssertEqual(command("s", in: connected), .toggleDemo)
-        XCTAssertEqual(command("s", in: demoing), .toggleDemo)
-        XCTAssertNil(command("s", isRepeat: true, in: connected))
+    func test_aNumber_togglesTheDemoBoundToIt_once() {
+        XCTAssertEqual(command("1", in: connected), .toggleDemo(1))
+        XCTAssertEqual(command("1", in: demoing), .toggleDemo(1))
+        XCTAssertNil(command("1", isRepeat: true, in: connected))
     }
 
-    func test_s_doesNothing_withNoDemoChosen() {
-        XCTAssertNil(command("s", in: presenting))
-        XCTAssertNil(command("s", in: previewing))
+    func test_anotherNumber_isACommand_whileADemoIsShown() {
+        XCTAssertEqual(command("2", in: demoing), .toggleDemo(2))
     }
 
-    func test_s_putsAwayTheDemo_evenOnceItHasGone() {
-        let gone = Talk(demos: DemoStand(sources: []))
-        gone.isDemoPresented = true
-        XCTAssertEqual(command("s", in: gone), .toggleDemo)
+    func test_aNumber_comesFromTheKeypadToo() {
+        XCTAssertEqual(command("1", .numericPad, in: connected), .toggleDemo(1))
     }
 
-    func test_s_doesNothing_whileTheOverviewIsOpen() {
-        let talk = Talk(demos: chosen)
+    func test_aNumber_doesNothing_withNothingBoundToIt() {
+        XCTAssertNil(command("3", in: connected))
+        XCTAssertNil(command("0", in: connected))
+        XCTAssertNil(command("1", in: presenting))
+        XCTAssertNil(command("1", in: previewing))
+    }
+
+    func test_aNumber_putsAwayItsDemo_evenOnceItHasGone_butDoesNotShowIt() async {
+        let talk = demoing
+        source.found = []
+        await stand.refresh()
+
+        XCTAssertEqual(command("1", in: talk), .toggleDemo(1))
+        XCTAssertNil(command("2", in: talk))
+        XCTAssertNil(command("1", in: connected))
+    }
+
+    func test_aNumber_doesNothing_whileTheOverviewIsOpen() {
+        let talk = Talk(demos: stand)
         talk.isOverviewPresented = true
-        XCTAssertNil(command("s", in: talk))
+        XCTAssertNil(command("1", in: talk))
     }
 
     func test_aDemo_stopsTheTalkStepping() {
@@ -134,6 +150,7 @@ final class DeckCommandTests: XCTestCase {
 
     func test_otherKeys_areLeftAlone() {
         XCTAssertNil(command("a", in: presenting))
+        XCTAssertNil(command("s", in: connected))
         XCTAssertNil(command(.space, in: presenting))
     }
 }
