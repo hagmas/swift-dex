@@ -4,7 +4,7 @@ import XCTest
 
 @testable import SwiftDexPresenter
 
-/// Where a click lands while the simulator is beside the slides.
+/// Where a click lands while the simulator is over or beside the slides.
 @MainActor
 final class SideBySideTouchTests: XCTestCase {
     private let viewport = CGSize(width: 1600, height: 900)
@@ -13,7 +13,7 @@ final class SideBySideTouchTests: XCTestCase {
     // device included.
 
     func test_aClickOnTheDevice_reachesIt_pastTheSlides() throws {
-        let window = window(isPresented: true)
+        let window = window(.besideSlides)
         let layout = BesideSlidesLayout(viewport: viewport)
         // Clear of the notice in the middle that no simulator is connected.
         let point = CGPoint(x: layout.column.midX, y: layout.column.minY + layout.column.height / 4)
@@ -21,8 +21,18 @@ final class SideBySideTouchTests: XCTestCase {
         XCTAssertTrue(hit is SimulatorDeviceLayerView, "\(String(describing: hit))")
     }
 
-    private func window(isPresented: Bool) -> NSWindow {
-        let content = SideBySide(link: nil, isPresented: isPresented) {
+    func test_aClickOnTheDevice_reachesIt_overTheSlides() throws {
+        let hit = try XCTUnwrap(window(.overSlides).contentView)
+            .hitTest(CGPoint(x: viewport.width / 2, y: viewport.height / 4))
+        XCTAssertTrue(hit is SimulatorDeviceLayerView, "\(String(describing: hit))")
+    }
+
+    private func window(_ style: DemoStyle) -> NSWindow {
+        let content = DemoStage(
+            demo: SimulatorDemo(SimulatorDevice(id: "demo", name: "iPhone", runtimeName: "iOS")),
+            style: style,
+            isPresented: true
+        ) {
             Color.white
                 .contentShape(Rectangle())
                 .onTapGesture {}

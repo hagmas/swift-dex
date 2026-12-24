@@ -30,16 +30,16 @@ struct PreviewView<D: Deck>: View {
         }
         .toolbar {
             ToolbarItem {
-                SimulatorMenu(link: session.simulator)
+                DemoMenu(stand: session.demos)
             }
             ToolbarItem(placement: .primaryAction) {
                 playButton
             }
         }
-        // Keeps the list of running simulators fresh while the deck is
-        // previewed, where one is connected.
+        // Keeps the list of demos fresh while the deck is
+        // previewed, where one is chosen.
         .task {
-            await session.simulator.watch()
+            await session.demos.watch()
         }
     }
 

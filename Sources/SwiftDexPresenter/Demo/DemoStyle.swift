@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// How the simulator is shown in a talk, as the presenter chooses in the
-/// preview's Simulator menu.
-enum SimulatorStyle: String, CaseIterable, Identifiable {
-    /// The device in the middle, over the slides blurred and dimmed.
+/// How a demo is shown in a talk, as the presenter chooses in the preview's
+/// menu.
+enum DemoStyle: String, CaseIterable, Identifiable {
+    /// The demo in the middle, over the slides blurred and dimmed.
     case overSlides
 
-    /// The slides drawn smaller on the left, the device beside them.
+    /// The slides drawn smaller on the left, the demo beside them.
     case besideSlides
 
     /// Where the choice is kept, from one launch to the next.

@@ -201,42 +201,6 @@ private struct SimulatorDeviceRepresentable: NSViewRepresentable {
     }
 }
 
-/// The simulator shown over a talk's slides: the device, in the middle, on the
-/// slides dimmed behind it.
-///
-/// The dimming fades in and out over the whole of the slides; only the device
-/// grows as it comes, so no edge of the dimming is seen moving.
-struct SimulatorStage: View {
-    let link: SimulatorLink
-
-    /// Whether the simulator is shown, which brings it in and takes it away.
-    let isPresented: Bool
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                if isPresented {
-                    Color.black.opacity(0.35)
-                        // Clicks land here, not on the slides under it.
-                        .contentShape(Rectangle())
-                        .transition(.opacity)
-                    SimulatorDeviceView(simulator: link.connected, isConnecting: link.device != nil)
-                        // Made again for another simulator, since its layers
-                        // are its simulator's for good.
-                        .id(link.connected.map(ObjectIdentifier.init))
-                        .padding(proxy.size.height * 0.06)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                    // Over the device where they meet.
-                    SimulatorControls(simulator: link.connected)
-                        .padding(proxy.size.height * 0.03)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                        .transition(.opacity)
-                }
-            }
-        }
-    }
-}
-
 /// The buttons that move the simulator's device, together at the bottom
 /// right: for a device that folds, three that fold it closed, half open or
 /// open, as the Simulator app's do, with a slider over the half-open one,

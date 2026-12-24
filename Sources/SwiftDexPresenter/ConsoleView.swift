@@ -71,13 +71,13 @@ struct ConsoleView<D: Deck>: View {
             }
             .help("A click on")
             Spacer()
-            if talk.simulator != nil {
-                Toggle(isOn: Binding(get: { talk.isSimulatorPresented }, set: { _ in perform(.toggleSimulator) })) {
-                    Image(systemName: "iphone")
+            if let demos = talk.demos {
+                Toggle(isOn: Binding(get: { talk.isDemoPresented }, set: { _ in perform(.toggleDemo) })) {
+                    Image(systemName: demos.shown?.systemImage ?? demos.sources.first?.systemImage ?? "rectangle")
                 }
                 .toggleStyle(.button)
-                .disabled(!talk.hasSimulator && !talk.isSimulatorPresented)
-                .help("Show the simulator over the slides (S)")
+                .disabled(!talk.hasDemo && !talk.isDemoPresented)
+                .help(demos.chosen.map { "Show \($0.name) (S)" } ?? "No demo is chosen")
             }
         }
     }
