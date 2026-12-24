@@ -6,6 +6,8 @@ import SwiftUI
 struct PreviewView<D: Deck>: View {
     let session: DeckSession<D>
 
+    @Environment(\.openWindow) private var openWindow
+
     private var controller: DeckController<D> {
         session.controller
     }
@@ -29,17 +31,17 @@ struct PreviewView<D: Deck>: View {
             .background(.background.secondary)
         }
         .toolbar {
-            if !session.demos.sources.isEmpty {
-                ToolbarItem {
-                    DemoMenu(stand: session.demos)
+            ToolbarItem {
+                Button("Key Bindings", systemImage: "keyboard") {
+                    openWindow(id: DeckWindow.keyBindings.rawValue)
                 }
+                .help("What each key does in the talk, and the demos to show with 1 to 9")
             }
             ToolbarItem(placement: .primaryAction) {
                 playButton
             }
         }
-        // Keeps the list of demos fresh while the deck is
-        // previewed, where one is chosen.
+        // Connects to the demos bound to a key, before the talk.
         .task {
             await session.demos.watch()
         }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// How a demo is shown in a talk, as the presenter chooses in the preview's
-/// menu.
+/// How a demo is shown in a talk, as the presenter chooses in the key
+/// bindings window.
 enum DemoStyle: String, CaseIterable, Identifiable {
     /// The demo in the middle, over the slides blurred and dimmed.
     case overSlides

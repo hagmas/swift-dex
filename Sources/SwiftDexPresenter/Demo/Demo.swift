@@ -49,11 +49,14 @@ public protocol Demo: AnyObject, Observable {
 /// Mac.
 @MainActor
 public protocol DemoSource: AnyObject, Observable {
-    /// What its demos are, as the preview's menu says it, such as
+    /// What its demos are, as the menu they are added from says it, such as
     /// "Simulator".
+    ///
+    /// It tells the source from others, and is kept with the keys its demos
+    /// are bound to, so it stays the same from one launch to the next.
     var name: String { get }
 
-    /// The symbol that stands for its demos while none is chosen.
+    /// The symbol that stands for its demos in that menu.
     var systemImage: String { get }
 
     /// The demos there are, as last looked at: the same objects from one look

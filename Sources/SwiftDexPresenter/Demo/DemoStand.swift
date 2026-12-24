@@ -1,63 +1,100 @@
 import SwiftUI
 
-/// The demos a talk can show, and the one chosen, which is connected.
+/// The demos a talk can show, each bound to a number key and connected.
 ///
-/// It is chosen while the deck is previewed, so the talk has it from its
-/// first slide, and it stays connected, across talks, until it is let go of or
-/// is there no more.
+/// They are bound in the key bindings window, before the talk, and stay so
+/// across talks and launches.
 @Observable
 @MainActor
 final class DemoStand {
+    /// The keys a demo can be bound to.
+    static let keys = 1...9
+
+    /// Where the bindings are kept.
+    static let defaultsKey = "SwiftDexDemoKeys"
+
     /// Where its demos are found.
     let sources: [any DemoSource]
 
-    /// The demo to show in a talk, if one is chosen: connected, or being
-    /// connected to.
-    private(set) var chosen: (any Demo)?
+    /// The demos bound to a key, in the order of their keys.
+    private(set) var bound: [BoundDemo]
 
-    /// The demo drawn where a talk shows one: the one chosen or, once that is
-    /// let go of, still that one, which says itself that it is gone.
-    private(set) var shown: (any Demo)?
+    private let defaults: UserDefaults?
 
-    /// Why the demo last chosen could not be connected to, if it could not.
-    private(set) var problem: String?
-
-    init(sources: [any DemoSource]) {
+    /// Takes up the demos bound at the last launch.
+    ///
+    /// - Parameters:
+    ///   - sources: Where the demos are found.
+    ///   - defaults: Where the bindings are kept, or `nil` not to keep them.
+    init(sources: [any DemoSource], defaults: UserDefaults? = nil) {
         self.sources = sources
+        self.defaults = defaults
+        let saved = defaults?.data(forKey: Self.defaultsKey)
+            .flatMap { try? JSONDecoder().decode([SavedDemo].self, from: $0) }
+        bound = (saved ?? [])
+            .filter { saved in sources.contains { $0.name == saved.source } }
+            .map(BoundDemo.init)
     }
 
-    /// Connects to a demo, letting go of any other.
-    func choose(_ demo: any Demo) async {
-        letGo()
-        chosen = demo
-        shown = demo
-        do {
-            try await demo.connect()
+    /// The keys nothing is bound to.
+    var freeKeys: [Int] {
+        Self.keys.filter { demo(boundTo: $0) == nil }
+    }
+
+    /// The demo bound to a key, if one is.
+    func demo(boundTo key: Int) -> BoundDemo? {
+        bound.first { $0.key == key }
+    }
+
+    /// Whether a source's demo is bound to a key.
+    func isBound(_ demo: any Demo, of source: any DemoSource) -> Bool {
+        bound.contains { $0.source == source.name && $0.demoID == demo.id }
+    }
+
+    /// Binds a demo to the first free key, if there is one, and connects to
+    /// it.
+    func bind(_ demo: any Demo, of source: any DemoSource) {
+        guard let key = freeKeys.first, !isBound(demo, of: source) else {
+            return
         }
-        catch {
-            // Another may have been chosen meanwhile.
-            if chosen === demo {
-                letGo()
-                problem = error.localizedDescription
-            }
+        let new = BoundDemo(
+            SavedDemo(
+                key: key,
+                source: source.name,
+                id: demo.id,
+                name: demo.name,
+                systemImage: demo.systemImage
+            )
+        )
+        bound.append(new)
+        keep()
+        new.found(demo)
+    }
+
+    /// Binds a demo to another key, if it is free.
+    func move(_ demo: BoundDemo, to key: Int) {
+        guard freeKeys.contains(key) else {
+            return
         }
+        demo.key = key
+        keep()
     }
 
-    /// Lets go of the demo chosen.
-    func letGo() {
-        chosen?.disconnect()
-        chosen = nil
-        problem = nil
+    /// Frees a demo's key, and lets go of the demo.
+    func unbind(_ demo: BoundDemo) {
+        demo.letGo()
+        bound.removeAll { $0 === demo }
+        keep()
     }
 
-    /// Looks again at which demos there are, and lets go of the one chosen if
-    /// it is there no more.
+    /// Looks again at which demos there are, connecting to those bound to a
+    /// key, and letting go of those that are there no more.
     func refresh() async {
         for source in sources {
             await source.refresh()
-        }
-        if let chosen, !sources.contains(where: { $0.demos.contains { $0 === chosen } }) {
-            letGo()
+            for demo in bound where demo.source == source.name {
+                demo.found(source.demos.first { $0.id == demo.demoID })
+            }
         }
     }
 
@@ -68,5 +105,12 @@ final class DemoStand {
             await refresh()
             try? await Task.sleep(for: .seconds(3))
         }
+    }
+
+    /// Puts the bindings in the order of their keys, and keeps them for the
+    /// next launch.
+    private func keep() {
+        bound.sort { $0.key < $1.key }
+        defaults?.set(try? JSONEncoder().encode(bound.map(\.saved)), forKey: Self.defaultsKey)
     }
 }

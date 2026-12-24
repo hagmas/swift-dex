@@ -36,14 +36,26 @@ final class DeckCommandPerformTests: XCTestCase {
         XCTAssertEqual(session.controller.currentClick, 1)
     }
 
-    func test_s_showsAndHidesTheDemo() {
+    func test_aNumber_showsItsDemo_inPlaceOfAnother_andHidesIt() {
         let session = DeckSession(deck: TwoSlides())
-        let talk = Talk(demos: session.demos)
+        let source = FakeSource([FakeDemo("first"), FakeDemo("second")])
+        let stand = DemoStand(sources: [source])
+        source.demos.forEach { stand.bind($0, of: source) }
+        let talk = Talk(demos: stand)
 
-        DeckCommand.toggleDemo.perform(on: session.controller, in: talk)
-        XCTAssertTrue(talk.isDemoPresented)
+        DeckCommand.toggleDemo(1).perform(on: session.controller, in: talk)
+        XCTAssertTrue(talk.isPresenting(stand.bound[0]))
         XCTAssertTrue(talk.coversSlides)
 
+        DeckCommand.toggleDemo(2).perform(on: session.controller, in: talk)
+        XCTAssertTrue(talk.isPresenting(stand.bound[1]))
+        XCTAssertFalse(talk.isPresenting(stand.bound[0]))
+
+        DeckCommand.toggleDemo(2).perform(on: session.controller, in: talk)
+        XCTAssertFalse(talk.isDemoPresented)
+        XCTAssertTrue(talk.demo === stand.bound[1], "still drawn as it goes")
+
+        DeckCommand.toggleDemo(1).perform(on: session.controller, in: talk)
         DeckCommand.closeDemo.perform(on: session.controller, in: talk)
         XCTAssertFalse(talk.isDemoPresented)
     }

@@ -10,8 +10,8 @@ final class DeckSession<D: Deck> {
     /// ended.
     let controller: DeckController<D>
 
-    /// The demos to show in a talk, the one chosen connected while the deck
-    /// is previewed and kept across talks.
+    /// The demos to show in a talk, those bound to a key connected while the
+    /// deck is previewed and kept across talks.
     let demos: DemoStand
 
     /// The talk being played, if one is.
@@ -28,7 +28,7 @@ final class DeckSession<D: Deck> {
 
     init(deck: D, sources: [any DemoSource] = []) {
         controller = DeckController(deck: deck)
-        demos = DemoStand(sources: sources)
+        demos = DemoStand(sources: sources, defaults: .standard)
     }
 
     /// Starts the talk at the beginning of the slide the preview is on.
@@ -61,8 +61,11 @@ final class Talk {
     /// The demos the talk can show, if it can show any: the session's.
     let demos: DemoStand?
 
+    /// The demo shown last, which is still drawn as it goes away.
+    private(set) var demo: BoundDemo?
+
     /// Whether a demo is shown, over the slides or beside them.
-    var isDemoPresented = false
+    private(set) var isDemoPresented = false
 
     /// When the talk started, which its clock counts from.
     let startedAt: Date
@@ -72,9 +75,26 @@ final class Talk {
         self.demos = demos
     }
 
-    /// Whether there is a demo to show: one chosen.
-    var hasDemo: Bool {
-        demos?.chosen != nil
+    /// Whether the given demo is the one shown.
+    func isPresenting(_ demo: BoundDemo) -> Bool {
+        isDemoPresented && self.demo === demo
+    }
+
+    /// Whether a demo's key does anything: there is something to show or,
+    /// even if the demo has gone, it is shown and can be put away.
+    func canToggle(_ demo: BoundDemo) -> Bool {
+        demo.isThere || isPresenting(demo)
+    }
+
+    /// Shows a demo, in place of any other.
+    func present(_ demo: BoundDemo) {
+        self.demo = demo
+        isDemoPresented = true
+    }
+
+    /// Puts away the demo shown.
+    func dismissDemo() {
+        isDemoPresented = false
     }
 
     /// Whether something lies over the slides, the overview or a

@@ -35,9 +35,13 @@ final class DeckSessionTests: XCTestCase {
     }
 
     func test_play_startsATalk_withNoDemoShown() {
+        let demo = FakeDemo("demo")
+        let source = FakeSource([demo])
+        let stand = DemoStand(sources: [source])
+        stand.bind(demo, of: source)
         let session = DeckSession(deck: TwoSlides())
         session.play()
-        session.talk?.isDemoPresented = true
+        session.talk?.present(stand.bound[0])
         session.end()
 
         session.play()
@@ -51,13 +55,6 @@ final class DeckSessionTests: XCTestCase {
         session.play()
 
         XCTAssertTrue(session.talk?.demos === session.demos)
-    }
-
-    func test_aSession_startsWithNoDemoChosen() {
-        let session = DeckSession(deck: TwoSlides())
-
-        XCTAssertNil(session.demos.chosen)
-        XCTAssertNil(session.demos.shown)
     }
 
     func test_play_startsTheTalksClock() {

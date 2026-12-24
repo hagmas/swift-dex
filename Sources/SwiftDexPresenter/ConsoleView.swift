@@ -71,13 +71,19 @@ struct ConsoleView<D: Deck>: View {
             }
             .help("A click on")
             Spacer()
-            if let demos = talk.demos, !demos.sources.isEmpty {
-                Toggle(isOn: Binding(get: { talk.isDemoPresented }, set: { _ in perform(.toggleDemo) })) {
-                    Image(systemName: demos.shown?.systemImage ?? demos.sources.first?.systemImage ?? "rectangle")
+            ForEach(talk.demos?.bound ?? []) { demo in
+                Toggle(
+                    isOn: Binding(get: { talk.isPresenting(demo) }, set: { _ in perform(.toggleDemo(demo.key)) })
+                ) {
+                    HStack(spacing: 4) {
+                        Text("\(demo.key)")
+                            .monospacedDigit()
+                        Image(systemName: demo.systemImage)
+                    }
                 }
                 .toggleStyle(.button)
-                .disabled(!talk.hasDemo && !talk.isDemoPresented)
-                .help(demos.chosen.map { "Show \($0.name) (S)" } ?? "No demo is chosen")
+                .disabled(!talk.canToggle(demo))
+                .help(demo.isThere ? "Show \(demo.name) (\(demo.key))" : "\(demo.name) is not there to show")
             }
         }
     }

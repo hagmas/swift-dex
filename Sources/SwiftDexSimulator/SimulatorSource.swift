@@ -20,10 +20,10 @@ extension DemoSource where Self == SimulatorSource {
 @Observable
 @MainActor
 public final class SimulatorSource: DemoSource {
-    /// What the preview's menu calls them.
+    /// What the menu they are added from calls them.
     public let name = "Simulator"
 
-    /// The symbol that stands for them while none is chosen.
+    /// The symbol that stands for them in that menu.
     public let systemImage = "iphone"
 
     /// The simulators that are running, as last looked at.
