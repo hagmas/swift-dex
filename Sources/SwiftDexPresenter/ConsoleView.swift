@@ -71,7 +71,7 @@ struct ConsoleView<D: Deck>: View {
             }
             .help("A click on")
             Spacer()
-            if let demos = talk.demos {
+            if let demos = talk.demos, !demos.sources.isEmpty {
                 Toggle(isOn: Binding(get: { talk.isDemoPresented }, set: { _ in perform(.toggleDemo) })) {
                     Image(systemName: demos.shown?.systemImage ?? demos.sources.first?.systemImage ?? "rectangle")
                 }

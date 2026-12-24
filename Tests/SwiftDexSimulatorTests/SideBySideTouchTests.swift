@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 
 @testable import SwiftDexPresenter
+@testable import SwiftDexSimulator
 
 /// Where a click lands while the simulator is over or beside the slides.
 @MainActor

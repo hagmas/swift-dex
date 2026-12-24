@@ -8,7 +8,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 
-NSErrorDomain const SDXSimulatorErrorDomain = @"SwiftDexPresenter.Simulator";
+NSErrorDomain const SDXSimulatorErrorDomain = @"SwiftDexSimulator";
 
 // CoreSimulator's objects are proxies for objects in another process, which
 // key-value coding does not reach: their methods are sent directly.
@@ -421,7 +421,7 @@ static xpc_connection_t connectToService(id device, NSString *service, NSError *
         _connection = connection;
         atomic_init(&_connected, true);
         xpc_connection_set_target_queue(
-            connection, dispatch_queue_create("SwiftDexPresenter.simulator.touches", DISPATCH_QUEUE_SERIAL));
+            connection, dispatch_queue_create("SwiftDexSimulator.touches", DISPATCH_QUEUE_SERIAL));
         __weak SDXSimulatorDigitizer *weakSelf = self;
         xpc_connection_set_event_handler(connection, ^(xpc_object_t event) {
             if (xpc_get_type(event) == XPC_TYPE_ERROR) {
@@ -584,7 +584,7 @@ static xpc_connection_t openStream(
         return NULL;
     }
     xpc_connection_set_target_queue(
-        stream, dispatch_queue_create("SwiftDexPresenter.simulator.stream", DISPATCH_QUEUE_SERIAL));
+        stream, dispatch_queue_create("SwiftDexSimulator.stream", DISPATCH_QUEUE_SERIAL));
     xpc_connection_set_event_handler(stream, ^(xpc_object_t event) {
         if (xpc_get_type(event) != XPC_TYPE_DICTIONARY) {
             return;
@@ -641,7 +641,7 @@ static xpc_connection_t openStream(
         return nil;
     }
     xpc_connection_set_target_queue(
-        vendor, dispatch_queue_create("SwiftDexPresenter.simulator.pose", DISPATCH_QUEUE_SERIAL));
+        vendor, dispatch_queue_create("SwiftDexSimulator.pose", DISPATCH_QUEUE_SERIAL));
     xpc_connection_set_event_handler(vendor, ^(xpc_object_t event) {
     });
     xpc_connection_activate(vendor);

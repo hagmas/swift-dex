@@ -22,6 +22,8 @@ targets:
         product: Loom
       - package: SwiftDex
         product: SwiftDexPresenter
+      - package: SwiftDex
+        product: SwiftDexSimulator
     sources:
         - SwiftDexExample
 

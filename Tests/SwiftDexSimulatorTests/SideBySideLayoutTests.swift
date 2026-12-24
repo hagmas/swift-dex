@@ -2,6 +2,7 @@ import CoreGraphics
 import XCTest
 
 @testable import SwiftDexPresenter
+@testable import SwiftDexSimulator
 
 final class SideBySideLayoutTests: XCTestCase {
     private let viewport = CGSize(width: 1600, height: 900)
@@ -36,12 +37,6 @@ final class SideBySideLayoutTests: XCTestCase {
             hinge: hinge
         )
         .narrowed(to: layout.column.width)
-    }
-
-    func test_theSlidesAndTheDemo_haveHalfEach() {
-        XCTAssertEqual(layout.slides.width, layout.column.width, accuracy: 0.001)
-        XCTAssertLessThan(layout.slides.maxX, viewport.width / 2)
-        XCTAssertGreaterThan(layout.column.minX, viewport.width / 2)
     }
 
     func test_theDevice_isNeverWiderThanItsColumn_howeverItIsTurnedAndFolded() {

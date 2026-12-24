@@ -63,6 +63,7 @@
 		E42BBD5A5D255B78FF85E934 /* Layout1.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32AA799D9FCFC50C68CE5E7D /* Layout1.swift */; };
 		E99B134C64366B65B0EA9236 /* cat-chan.gif in Resources */ = {isa = PBXBuildFile; fileRef = CA2840DB24E3B23FD1430E35 /* cat-chan.gif */; };
 		ED3ED589395D54536E63A919 /* Layout1.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32AA799D9FCFC50C68CE5E7D /* Layout1.swift */; };
+		F46445BFC7A6036D731F2C7C /* SwiftDexSimulator in Frameworks */ = {isa = PBXBuildFile; productRef = 0F7BC39E99BDC2B578EE2307 /* SwiftDexSimulator */; };
 		F6D31B77B6D54B0FF73D1263 /* AboutAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33E50F3C38B6DA824A966BB /* AboutAction.swift */; };
 		F738B7DCE656C80C7505BF48 /* MyDeck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 461ABD1D9D01D34EED6CFA3F /* MyDeck.swift */; };
 		FA85639F5460A873A20083FC /* AboutFlipper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06E75E552EE513B1C0ADFA6D /* AboutFlipper.swift */; };
@@ -122,6 +123,7 @@
 				74A3546B6459532D9FC788BB /* SwiftDex in Frameworks */,
 				6118543FB2ED7015F30E309F /* Loom in Frameworks */,
 				253759F4F60E7E9A1B1AE34F /* SwiftDexPresenter in Frameworks */,
+				F46445BFC7A6036D731F2C7C /* SwiftDexSimulator in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -312,6 +314,7 @@
 				901786E0D97D642D5C0CE960 /* SwiftDex */,
 				C128EA7F3E6D3B8D52E85EDE /* Loom */,
 				1B585805723DB15C8BC217F4 /* SwiftDexPresenter */,
+				0F7BC39E99BDC2B578EE2307 /* SwiftDexSimulator */,
 			);
 			productName = SwiftDexExample;
 			productReference = 1CF0C9952FE28D81CF2AAC16 /* SwiftDexExample.app */;
@@ -683,6 +686,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		0F7BC39E99BDC2B578EE2307 /* SwiftDexSimulator */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SwiftDexSimulator;
+		};
 		1B585805723DB15C8BC217F4 /* SwiftDexPresenter */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SwiftDexPresenter;

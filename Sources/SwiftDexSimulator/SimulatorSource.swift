@@ -1,26 +1,45 @@
 import Foundation
 import SimulatorBridge
+import SwiftDexPresenter
 import SwiftUI
+
+extension DemoSource where Self == SimulatorSource {
+    /// The simulators that are running on this Mac.
+    public static var simulators: SimulatorSource { SimulatorSource() }
+}
 
 /// The simulators that are running on this Mac, each a demo to show in a
 /// talk.
+///
+/// ```swift
+/// DeckScenes(deck: MyDeck(), demos: [.simulators])
+/// ```
+///
+/// It needs Xcode, and reaches the simulators through Xcode's private
+/// frameworks, as Xcode's Simulator app does.
 @Observable
 @MainActor
-final class SimulatorSource: DemoSource {
-    let name = "Simulator"
+public final class SimulatorSource: DemoSource {
+    /// What the preview's menu calls them.
+    public let name = "Simulator"
 
-    let systemImage = "iphone"
+    /// The symbol that stands for them while none is chosen.
+    public let systemImage = "iphone"
 
     /// The simulators that are running, as last looked at.
     private(set) var simulators: [SimulatorDemo] = []
 
     /// Why the last look found none, if it did not.
-    private(set) var problem: String?
+    public private(set) var problem: String?
 
-    var demos: [any Demo] { simulators }
+    /// The simulators that are running, as demos.
+    public var demos: [any Demo] { simulators }
+
+    /// Knows of no simulator until it is asked to look.
+    public init() {}
 
     /// Looks again at which simulators are running.
-    func refresh() async {
+    public func refresh() async {
         let looked = await SimulatorQueue.run {
             Result { try SDXSimulatorDevice.bootedDevices().map(SimulatorDevice.init) }
         }
@@ -134,7 +153,7 @@ final class SimulatorDemo: Demo {
 /// time. Everything else, the surface a screen is drawn into included, is
 /// quick enough for the main thread.
 enum SimulatorQueue {
-    private static let queue = DispatchQueue(label: "SwiftDexPresenter.simulator")
+    private static let queue = DispatchQueue(label: "SwiftDexSimulator")
 
     static func run<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuation in

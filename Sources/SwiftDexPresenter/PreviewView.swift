@@ -29,8 +29,10 @@ struct PreviewView<D: Deck>: View {
             .background(.background.secondary)
         }
         .toolbar {
-            ToolbarItem {
-                DemoMenu(stand: session.demos)
+            if !session.demos.sources.isEmpty {
+                ToolbarItem {
+                    DemoMenu(stand: session.demos)
+                }
             }
             ToolbarItem(placement: .primaryAction) {
                 playButton

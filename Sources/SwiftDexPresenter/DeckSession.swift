@@ -26,7 +26,7 @@ final class DeckSession<D: Deck> {
         talk != nil
     }
 
-    init(deck: D, sources: [any DemoSource] = [SimulatorSource()]) {
+    init(deck: D, sources: [any DemoSource] = []) {
         controller = DeckController(deck: deck)
         demos = DemoStand(sources: sources)
     }

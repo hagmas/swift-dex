@@ -29,10 +29,15 @@ public struct DeckScenes<D: Deck>: Scene {
 
     /// Opens the given deck.
     ///
-    /// - Parameter deck: The deck to preview and play.
+    /// - Parameters:
+    ///   - deck: The deck to preview and play.
+    ///   - demos: Where the demos are found that can be shown in the talk,
+    ///     such as `.simulators` of `SwiftDexSimulator`. The one to show is
+    ///     chosen from the preview window's menu, which is there only when
+    ///     something is given.
     @MainActor
-    public init(deck: D) {
-        self._session = State(initialValue: DeckSession(deck: deck))
+    public init(deck: D, demos: [any DemoSource] = []) {
+        self._session = State(initialValue: DeckSession(deck: deck, sources: demos))
     }
 
     /// The preview window, the presentation window and the console window.
