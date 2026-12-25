@@ -16,10 +16,10 @@ struct AboutStandardLayout: StandardLayoutSlide {
             "Includes layout information for the **Head**, **Body**, and **Auxiliary** sections, as well as details like padding."
             "Using the **Slide** protocol, you can also describe layouts from scratch."
         }
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
 #Preview {
-    SlidePreview(slide: AboutStandardLayout())
+    SlidePreview(slide: AboutStandardLayout(), deckStyle: MyDeckStyle.self)
 }

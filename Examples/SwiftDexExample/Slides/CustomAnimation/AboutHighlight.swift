@@ -8,28 +8,30 @@ struct AboutHighlight: StandardLayoutSlide {
     }
 
     var body: some View {
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 32) {
             "The **Highlight** Action allows you to highlight an element by darkening or lightening the surrounding area."
-            Element(.element(0)) {
-                VStack(alignment: .leading) {
-                    "\"".textStyle(.subtitle)
-                    Text(
-                        "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."
-                    )
-                    Text("Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.")
-                    Text(
-                        "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
-                    )
-                    HStack {
-                        Spacer()
-                        "\"".textStyle(.subtitle)
-                    }
+            HStack(spacing: 40) {
+                card("Write", "A slide is a SwiftUI view, with everything one can do.", tint: .auroraBlue)
+                Element(.element(0)) {
+                    card("Click", "An action says what changes, and which element it changes.", tint: .auroraViolet)
                 }
-                .italic()
+                card("Present", "The deck plays in a window, with your notes in another.", tint: .auroraRose)
             }
-            .padding(.horizontal, 128)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxHeight: .infinity)
         }
+    }
+
+    private func card(_ title: String, _ text: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            title
+                .textStyle(.subtitle)
+            Text(text)
+            Spacer(minLength: 0)
+        }
+        .padding(48)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 420)
+        .panel(tint)
     }
 
     @ActionContainerBuilder
@@ -39,5 +41,5 @@ struct AboutHighlight: StandardLayoutSlide {
 }
 
 #Preview {
-    SlidePreview(slide: AboutHighlight())
+    SlidePreview(slide: AboutHighlight(), deckStyle: MyDeckStyle.self)
 }

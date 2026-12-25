@@ -3,6 +3,11 @@ import SwiftUI
 
 struct MyDeck: Deck {
     let title = "Introducing SwiftDex"
+    static let deckStyle: DeckStyle.Type = MyDeckStyle.self
+
+    func background(at position: DeckPosition) -> some View {
+        AuroraBackground(progress: position.progress)
+    }
 
     var flow: some Flow {
         Title(title: "Introducing SwiftDex")
@@ -18,7 +23,7 @@ struct MyDeck: Deck {
 
 private extension MyDeck {
     var customeAnimationFlow: some Flow {
-        Title(title: "Custom Animations")
+        Title(title: "Custom Animations", chapter: 2)
             .next(AboutAction(), transition: .customPush())
             .next(AboutApply(), transition: .customPush())
             .next(AboutCamera(), transition: .customPush())
@@ -28,7 +33,7 @@ private extension MyDeck {
     }
 
     var customViewsFlow: some Flow {
-        Title(title: "Custom Views")
+        Title(title: "Custom Views", chapter: 1)
             .next(AboutBullets(), transition: .customPush())
             .next(MultipleApplyByItem(), transition: .customPush())
             .next(AboutCode(), transition: .customPush())
@@ -38,7 +43,7 @@ private extension MyDeck {
     }
 
     var layoutFlow: some Flow {
-        Title(title: "Layout Flexibility")
+        Title(title: "Layout Flexibility", chapter: 3)
             .next(AboutStandardLayout(), transition: .customPush())
             .next(Layout1(), transition: .customPush())
             .next(Layout2(), transition: .customPush())

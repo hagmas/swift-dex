@@ -37,5 +37,5 @@ struct AboutBullets: StandardLayoutSlide {
 }
 
 #Preview {
-    SlidePreview(slide: AboutBullets())
+    SlidePreview(slide: AboutBullets(), deckStyle: MyDeckStyle.self)
 }

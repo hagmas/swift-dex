@@ -91,5 +91,5 @@ private extension ElementTransition {
 }
 
 #Preview {
-    SlidePreview(slide: AboutApply())
+    SlidePreview(slide: AboutApply(), deckStyle: MyDeckStyle.self)
 }

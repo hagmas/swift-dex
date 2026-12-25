@@ -16,19 +16,19 @@ struct AboutCamera: StandardLayoutSlide {
                 Element(.element(0)) {
                     Image(systemName: "circle.fill")
                         .font(.system(size: 320))
-                        .foregroundColor(.cyan)
+                        .foregroundStyle(Color.auroraBlue.gradient)
                 }
                 Spacer()
                 Element(.element(1)) {
                     Image(systemName: "square.fill")
                         .font(.system(size: 320))
-                        .foregroundColor(.mint)
+                        .foregroundStyle(Color.auroraViolet.gradient)
                 }
                 Spacer()
                 Element(.element(2)) {
                     Image(systemName: "triangle.fill")
                         .font(.system(size: 320))
-                        .foregroundColor(.pink)
+                        .foregroundStyle(Color.auroraRose.gradient)
                 }
                 Spacer()
             }
@@ -51,5 +51,5 @@ struct AboutCamera: StandardLayoutSlide {
 }
 
 #Preview {
-    SlidePreview(slide: AboutCamera())
+    SlidePreview(slide: AboutCamera(), deckStyle: MyDeckStyle.self)
 }

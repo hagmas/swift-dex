@@ -29,19 +29,19 @@ struct AboutFlipper: StandardLayoutSlide {
                     Image("bengal_cat")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .cornerRadius(16)
+                        .framed()
                     Image("british_shorthair")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .cornerRadius(16)
+                        .framed()
                     Image("munchkin")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .cornerRadius(16)
+                        .framed()
                     Image("scottish_fold")
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .cornerRadius(16)
+                        .framed()
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -60,5 +60,5 @@ struct AboutFlipper: StandardLayoutSlide {
 }
 
 #Preview {
-    SlidePreview(slide: AboutFlipper())
+    SlidePreview(slide: AboutFlipper(), deckStyle: MyDeckStyle.self)
 }
