@@ -85,9 +85,21 @@ private extension DeckView {
     /// beside the deck.
     var presentation: some View {
         ZStack {
+            // Beside the slide, not behind it with `background`, which would
+            // travel with the slide through its transition.
+            if hasBackground {
+                DeckBackground(controller: controller, slideNumber: controller.slideNumber)
+                    // A slide on its way out is drawn under its siblings
+                    // otherwise, this one included.
+                    .zIndex(-1)
+            }
             currentView
                 .background {
-                    T.deckStyle.colorStyle.backgroundColor
+                    // With nothing of the deck's own to show through it, a
+                    // slide is opaque, and covers the one it pushes out.
+                    if !hasBackground {
+                        T.deckStyle.colorStyle.backgroundColor
+                    }
                 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -99,6 +111,11 @@ private extension DeckView {
         return flow[controller.slideNumber].0.createView(state: $controller.state)
             .transition(transition)
             .id(controller.slideID)
+    }
+
+    /// Whether the deck has a `background(at:)` of its own.
+    var hasBackground: Bool {
+        T.Background.self != EmptyView.self
     }
 
     var slideNumber: Int {

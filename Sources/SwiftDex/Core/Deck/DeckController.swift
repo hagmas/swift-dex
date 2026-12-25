@@ -20,6 +20,7 @@ import SwiftUI
 @Observable
 @MainActor
 public final class DeckController<D: Deck> {
+    let deck: D
     let flow: [(any Slide, SlideTransition)]
 
     /// The deck's title.
@@ -47,6 +48,7 @@ public final class DeckController<D: Deck> {
     ///   - deck: The deck to present.
     ///   - slideNumber: The slide to start on. Defaults to the first slide.
     public init(deck: D, slideNumber: Int = 0) {
+        self.deck = deck
         self.flow = deck.flow.flatten()
         self.title = deck.title
         self.slideNumber = min(max(0, slideNumber), flow.count - 1)
@@ -58,7 +60,7 @@ public final class DeckController<D: Deck> {
                 content: ScaleEffectView(size: size) {
                     slide.createStaticView()
                         .background {
-                            Color(D.deckStyle.colorStyle.backgroundColor)
+                            DeckBackground(controller: self, slideNumber: index)
                         }
                         .environment(\.fontStyle, D.deckStyle.fontStyle.self)
                         .environment(\.colorStyle, D.deckStyle.colorStyle.self)
