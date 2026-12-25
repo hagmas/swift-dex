@@ -12,13 +12,13 @@ struct KeyBindingsView: View {
             Section("Default") {
                 fixed(["←", "→"], "A click back or on")
                 fixed(["G"], "Overview")
-                fixed(["esc"], "Close what is shown, then end the talk")
+                fixed(["esc"], "Close the overview, or end the talk")
             }
             // An app that has nothing to bind them to has no use for these.
             if !stand.sources.isEmpty {
                 Section {
                     if stand.bound.isEmpty {
-                        Text("Add a demo to show it in the talk with a number key.")
+                        Text("Add a demo to show it in the talk with ⌘ and a number.")
                             .foregroundStyle(.secondary)
                     }
                     ForEach(stand.bound) { demo in
@@ -88,7 +88,7 @@ struct KeyBindingsView: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(stand.freeKeys.isEmpty)
-        .help("Bind a demo to a number key")
+        .help("Bind a demo to ⌘ and a number")
     }
 }
 
@@ -102,7 +102,7 @@ private struct BoundDemoRow: View {
             // Only the keys that are free, besides its own.
             Picker("Key", selection: Binding(get: { demo.key }, set: { stand.move(demo, to: $0) })) {
                 ForEach((stand.freeKeys + [demo.key]).sorted(), id: \.self) { key in
-                    Text("\(key)")
+                    Text("⌘\(key)")
                 }
             }
             .labelsHidden()

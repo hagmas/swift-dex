@@ -75,9 +75,14 @@ final class Talk {
         self.demos = demos
     }
 
+    /// The demo shown, if one is.
+    var presented: BoundDemo? {
+        isDemoPresented ? demo : nil
+    }
+
     /// Whether the given demo is the one shown.
     func isPresenting(_ demo: BoundDemo) -> Bool {
-        isDemoPresented && self.demo === demo
+        presented === demo
     }
 
     /// Whether a demo's key does anything: there is something to show or,

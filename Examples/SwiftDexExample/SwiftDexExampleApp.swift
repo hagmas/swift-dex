@@ -5,6 +5,15 @@ import SwiftUI
 @main
 struct SwiftDexExample: App {
     var body: some Scene {
-        DeckScenes(deck: MyDeck(), demos: [.simulators])
+        DeckScenes(
+            deck: MyDeck(),
+            demos: [
+                .simulators,
+                .web([
+                    WebDemo("Swift.org", url: URL(string: "https://www.swift.org")!),
+                    WebDemo("Local Server", url: URL(string: "http://localhost:3000")!),
+                ]),
+            ]
+        )
     }
 }

@@ -16,12 +16,13 @@ enum DeckCommand: Equatable {
     /// Shows the demo bound to the key, in place of any other, or puts it away
     /// if it is the one shown.
     case toggleDemo(Int)
-    case closeDemo
 
     /// The command a key press asks for, if any.
     ///
-    /// Keys held down with ⌘, ⌥, ⌃ or ⇧ are never commands: they are left for the menus and for
-    /// whatever else the window holds.
+    /// What has to do with a demo is asked for with ⌘ and a number, and
+    /// everything else of a talk without. Keys held down with ⌥, ⌃ or ⇧, or
+    /// with ⌘ otherwise, are never commands: they are left for the menus and
+    /// for whatever else the window holds.
     ///
     /// - Parameters:
     ///   - key: The key pressed.
@@ -37,8 +38,11 @@ enum DeckCommand: Equatable {
         isRepeat: Bool,
         talk: Talk?
     ) -> DeckCommand? {
-        guard modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else {
+        guard modifiers.isDisjoint(with: [.option, .control, .shift]) else {
             return nil
+        }
+        if modifiers.contains(.command) {
+            return isRepeat ? nil : demoCommand(for: key, talk: talk)
         }
         switch key {
         case .rightArrow:
@@ -52,24 +56,27 @@ enum DeckCommand: Equatable {
         case .escape:
             // Left alone otherwise, for a view inside that has something of
             // its own to undo, such as a camera the presenter has moved.
-            guard let talk, !isRepeat else {
+            guard let talk, !isRepeat, !talk.isDemoPresented else {
                 return nil
-            }
-            if talk.isDemoPresented {
-                return .closeDemo
             }
             return talk.isOverviewPresented ? .closeOverview : nil
         default:
-            guard
-                let number = key.character.wholeNumberValue,
-                let talk, !isRepeat, !talk.isOverviewPresented,
-                let demo = talk.demos?.demo(boundTo: number),
-                talk.canToggle(demo)
-            else {
-                return nil
-            }
-            return .toggleDemo(number)
+            return nil
         }
+    }
+
+    /// The command a key held with ⌘ asks for, if any.
+    @MainActor
+    private static func demoCommand(for key: KeyEquivalent, talk: Talk?) -> DeckCommand? {
+        guard
+            let number = key.character.wholeNumberValue,
+            let talk, !talk.isOverviewPresented,
+            let demo = talk.demos?.demo(boundTo: number),
+            talk.canToggle(demo)
+        else {
+            return nil
+        }
+        return .toggleDemo(number)
     }
 
     /// Does the command.
@@ -99,8 +106,6 @@ enum DeckCommand: Equatable {
             else {
                 talk.present(demo)
             }
-        case .closeDemo:
-            talk?.dismissDemo()
         }
     }
 }

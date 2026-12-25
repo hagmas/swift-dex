@@ -57,6 +57,11 @@ final class BoundDemo: Identifiable {
     /// What the presenter knows it by, whether or not it is there.
     var name: String { demo?.name ?? boundName }
 
+    /// The key it is shown with, as SwiftUI has it.
+    var keyEquivalent: KeyEquivalent {
+        KeyEquivalent(Character("\(key)"))
+    }
+
     /// Whether there is something to show.
     var isThere: Bool {
         status == .connected || status == .connecting
