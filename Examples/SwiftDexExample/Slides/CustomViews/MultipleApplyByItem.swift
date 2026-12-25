@@ -40,5 +40,5 @@ private extension ElementTransition {
 }
 
 #Preview {
-    SlidePreview(slide: MultipleApplyByItem())
+    SlidePreview(slide: MultipleApplyByItem(), deckStyle: MyDeckStyle.self)
 }

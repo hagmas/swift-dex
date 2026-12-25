@@ -11,7 +11,7 @@ struct Introduction: StandardLayoutSlide {
         VStack(alignment: .leading, spacing: 32) {
             "**SwiftDex** is a framework for describing presentations in SwiftUI."
             Bullets(elementID: .bullets) {
-                "Supports custom views, such as **Buellts**, **Code**, or **Flipper**."
+                "Supports custom views, such as **Bullets**, **Code**, or **Flipper**."
                 "Supports animations with simple syntax."
                 "Flexible layouts."
             }
@@ -38,5 +38,5 @@ struct Introduction: StandardLayoutSlide {
 }
 
 #Preview {
-    SlidePreview(slide: Introduction())
+    SlidePreview(slide: Introduction(), deckStyle: MyDeckStyle.self)
 }

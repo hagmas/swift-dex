@@ -11,12 +11,13 @@ struct AboutGif: StandardLayoutSlide {
             "**GifView** plays an animated GIF. It loops continuously while visible."
             GifView(name: "cat-chan")
                 .aspectRatio(contentMode: .fit)
-                .cornerRadius(16)
+                .framed()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, 24)
         }
     }
 }
 
 #Preview {
-    SlidePreview(slide: AboutGif())
+    SlidePreview(slide: AboutGif(), deckStyle: MyDeckStyle.self)
 }

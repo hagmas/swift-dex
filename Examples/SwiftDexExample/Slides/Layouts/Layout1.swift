@@ -8,47 +8,37 @@ struct Layout1: StandardLayoutSlide {
         "Body + Auxiliary"
     }
 
-    @ViewBuilder
     var body: some View {
-        ZStack {
-            Color(.cyan)
-            VStack(alignment: .leading, spacing: 32) {
-                "Body View"
-                    .foregroundStyle(.white)
-                    .textStyle(.subtitle)
-                Bullets {
-                    "The main contents of the slide."
-                    "Occupies the left half of the slide when an auxiliary view is present."
-                    "Spans the full width of the slide if no auxiliary view is specified."
-                }
-                .lineSpacing(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(60)
-            .foregroundStyle(.white)
+        section("Body View", tint: .auroraBlue) {
+            "The main contents of the slide."
+            "Occupies the left half of the slide when an auxiliary view is present."
+            "Spans the full width of the slide if no auxiliary view is specified."
         }
     }
 
-    @ViewBuilder
     var auxiliary: some View {
-        ZStack {
-            Color(.magenta)
-            VStack(alignment: .leading, spacing: 32) {
-                "Auxiliary View"
-                    .foregroundStyle(.white)
-                    .textStyle(.subtitle)
-                Bullets {
-                    "The auxiliary contents of the slide."
-                    "Occupies the right half of the slide."
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(60)
-            .foregroundStyle(.white)
+        section("Auxiliary View", tint: .auroraRose) {
+            "The auxiliary contents of the slide."
+            "Occupies the right half of the slide."
         }
+    }
+
+    private func section(
+        _ title: String,
+        tint: Color,
+        @BulletsBuilder items: () -> [BulletItem]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 40) {
+            title
+                .textStyle(.subtitle)
+            Bullets(items: items)
+        }
+        .padding(60)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .panel(tint)
     }
 }
 
 #Preview {
-    SlidePreview(slide: Layout1())
+    SlidePreview(slide: Layout1(), deckStyle: MyDeckStyle.self)
 }

@@ -14,7 +14,7 @@ struct AboutCanvas: Slide {
                 panel(
                     number: "1",
                     title: "A slide can be wider than the screen",
-                    color: .cyan
+                    color: .auroraBlue
                 ) {
                     "Give a slide a **`canvas`** and it keeps laying out past the edge of the viewport."
                     "Scroll or pinch to travel yourself — the control in the corner returns the camera to the script."
@@ -24,7 +24,7 @@ struct AboutCanvas: Slide {
                 panel(
                     number: "2",
                     title: "The camera travels over it",
-                    color: .mint
+                    color: .auroraViolet
                 ) {
                     "**`Camera(.pan(to:))`** moves the viewport onto an element without changing the zoom level."
                 }
@@ -33,14 +33,14 @@ struct AboutCanvas: Slide {
                 panel(
                     number: "3",
                     title: "Both axes are independent",
-                    color: .pink
+                    color: .auroraRose
                 ) {
                     "Each axis is **`.slide`**, **`.points`**, or **`.content`**."
                     Element(.element(10)) {
-                        "`.content` sizes the axis to whatever the slide lays out."
+                        Text("`.content` sizes the axis to whatever the slide lays out.")
                             .textStyle(.caption)
                             .padding(24)
-                            .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                            .panel(.auroraRose)
                     }
                 }
             }
@@ -67,24 +67,26 @@ private extension AboutCanvas {
         @ViewBuilder detail: () -> some View
     ) -> some View {
         VStack(alignment: .leading, spacing: 40) {
-            number
-                .textStyle(.title)
+            Text(number)
                 .foregroundStyle(color)
+                .textStyle(.title)
             title
                 .textStyle(.subtitle)
             detail()
+                .textStyle(.body)
+                .frame(maxWidth: 1300, alignment: .leading)
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(80)
         .overlay(alignment: .trailing) {
             Rectangle()
-                .fill(.primary.opacity(0.1))
+                .fill(.white.opacity(0.14))
                 .frame(width: 2)
         }
     }
 }
 
 #Preview {
-    SlidePreview(slide: AboutCanvas())
+    SlidePreview(slide: AboutCanvas(), deckStyle: MyDeckStyle.self)
 }

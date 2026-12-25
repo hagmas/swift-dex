@@ -12,7 +12,7 @@ struct AboutVideo: StandardLayoutSlide {
             "Hover over it to reveal the playback controls."
             VideoView(name: "cat-chan", elementID: .video)
                 .aspectRatio(16 / 9, contentMode: .fit)
-                .cornerRadius(16)
+                .framed()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -29,5 +29,5 @@ struct AboutVideo: StandardLayoutSlide {
 }
 
 #Preview {
-    SlidePreview(slide: AboutVideo())
+    SlidePreview(slide: AboutVideo(), deckStyle: MyDeckStyle.self)
 }

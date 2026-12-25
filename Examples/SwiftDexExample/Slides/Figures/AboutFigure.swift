@@ -42,8 +42,8 @@ private struct GrowingFlow: View {
         ActionReader(Grow.self, elementID: elementID, clicks: 3) { progress in
             FigureView(DataFlow(reached: reached(progress)), spacing: 14 * slideFigureRatio, routing: .orthogonal)
                 .figureAnimation(.phased(linesFrom: 0.8))
-                .nodeStyle(.standard.onSlide())
-                .lineStyle(.standard.onSlide())
+                .nodeStyle(.compact)
+                .lineStyle(.slide)
         } animation: { _ in
             .bouncy(duration: 0.8)
         }
@@ -64,6 +64,14 @@ private struct GrowingFlow: View {
     }
 }
 
+private extension NodeStyle {
+    /// Low enough for four of them to stand on top of one another.
+    static let compact = NodeStyle.slide.with { style in
+        style.padding.top = 18
+        style.padding.bottom = 18
+    }
+}
+
 private extension NodeID {
     static let view = NodeID("view")
     static let model = NodeID("model")
@@ -80,7 +88,7 @@ private struct DataFlow: Figure {
     var reached: Int
 
     var arrangement: some FigureElement {
-        Column(spacing: 68 * slideFigureRatio) {
+        Column(spacing: 44 * slideFigureRatio) {
             if reached < 3 {
                 Row { TextNode(.view, title: "View") }
             }
@@ -105,5 +113,5 @@ private struct DataFlow: Figure {
 }
 
 #Preview {
-    SlidePreview(slide: AboutFigure())
+    SlidePreview(slide: AboutFigure(), deckStyle: MyDeckStyle.self)
 }

@@ -37,7 +37,7 @@ struct AboutAction: StandardLayoutSlide {
                         }
                         """
                 )
-                .cornerRadius(16.0)
+                .framed()
                 Spacer()
             }
         }
@@ -46,5 +46,5 @@ struct AboutAction: StandardLayoutSlide {
 }
 
 #Preview {
-    SlidePreview(slide: AboutAction())
+    SlidePreview(slide: AboutAction(), deckStyle: MyDeckStyle.self)
 }

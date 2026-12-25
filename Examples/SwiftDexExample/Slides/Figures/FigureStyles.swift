@@ -41,7 +41,7 @@ private struct Converting: View {
     var body: some View {
         ActionReader(Convert.self, elementID: elementID, clicks: 1) { progress in
             FigureView(Types(converted: converted(progress)), spacing: 14 * slideFigureRatio, routing: .orthogonal)
-                .nodeStyle(.standard.onSlide())
+                .nodeStyle(.slide)
                 .lineStyle(.rounded)
         } animation: { _ in
             .smooth(duration: 0.8)
@@ -61,17 +61,19 @@ private struct Converting: View {
 
 private extension NodeStyle {
     static let classType = NodeStyle(
-        fill: Color(red: 0.88, green: 0.93, blue: 1.0),
-        stroke: Color(red: 0.2, green: 0.4, blue: 0.85),
-        strokeWidth: 2
+        fill: Color(red: 0.35, green: 0.55, blue: 1.0).opacity(0.2),
+        stroke: Color(red: 0.5, green: 0.68, blue: 1.0),
+        strokeWidth: 1.4,
+        textColor: .white
     )
     .onSlide()
 
     static let structType = NodeStyle(
         shape: .roundedRectangle(cornerRadius: 3),
-        fill: Color(red: 1.0, green: 0.93, blue: 0.85),
-        stroke: Color(red: 0.85, green: 0.45, blue: 0.1),
-        strokeWidth: 2,
+        fill: Color(red: 1.0, green: 0.55, blue: 0.3).opacity(0.2),
+        stroke: Color(red: 1.0, green: 0.68, blue: 0.45),
+        strokeWidth: 1.4,
+        textColor: .white,
         fontWeight: .semibold
     )
     .onSlide()
@@ -79,13 +81,13 @@ private extension NodeStyle {
 
 private extension LineStyle {
     /// Every line in the figure turns its corners the same way.
-    static let rounded = LineStyle(cornerRadius: 11).onSlide()
+    static let rounded = LineStyle(color: .white.opacity(0.8), width: 1.4, cornerRadius: 11).onSlide()
 
     /// Conformance to a protocol, the way UML draws realization.
-    static let conformance = LineStyle(cornerRadius: 11, dash: [7, 4], arrowHead: .hollow).onSlide()
+    static let conformance = LineStyle(color: .white.opacity(0.8), width: 1.4, cornerRadius: 11, dash: [7, 4], arrowHead: .hollow).onSlide()
 
     /// A use that is not ownership.
-    static let dependency = LineStyle(cornerRadius: 11, dash: [7, 4], arrowHead: .open).onSlide()
+    static let dependency = LineStyle(color: .white.opacity(0.8), width: 1.4, cornerRadius: 11, dash: [7, 4], arrowHead: .open).onSlide()
 }
 
 private extension NodeID {
@@ -133,5 +135,5 @@ private struct Types: Figure {
 }
 
 #Preview {
-    SlidePreview(slide: FigureStyles())
+    SlidePreview(slide: FigureStyles(), deckStyle: MyDeckStyle.self)
 }

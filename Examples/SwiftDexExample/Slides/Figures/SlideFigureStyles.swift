@@ -12,6 +12,15 @@ import SwiftUI
 let slideFigureRatio = TextStyle.body.size / NodeStyle.standard.fontSize
 
 extension NodeStyle {
+    /// A box on the deck's dark background.
+    static let slide = NodeStyle(
+        fill: .white.opacity(0.08),
+        stroke: .white.opacity(0.45),
+        strokeWidth: 1.2,
+        textColor: .white
+    )
+    .onSlide()
+
     /// This style, with every number made large enough for a slide.
     func onSlide() -> NodeStyle {
         with { style in
@@ -33,6 +42,16 @@ extension NodeStyle {
 }
 
 extension LineStyle {
+    /// A line on the deck's dark background.
+    static let slide = LineStyle(
+        color: .white.opacity(0.8),
+        width: 1.4,
+        labelColor: .white.opacity(0.8),
+        labelBackground: Color(red: 0.04, green: 0.04, blue: 0.07),
+        labelCornerRadius: 6
+    )
+    .onSlide()
+
     /// This style, with every number made large enough for a slide.
     func onSlide() -> LineStyle {
         var style = self

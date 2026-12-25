@@ -18,7 +18,7 @@ struct AboutTransition: StandardLayoutSlide {
                         static func customPush(duration: TimeInterval = 0.5) -> SlideTransition {
                             SlideTransition(
                                 transition: AnyTransition.asymmetric(
-                                    insertion: .move(edge: .trailing),
+                                    insertion: .move(edge: .trailing).combined(with: .opacity),
                                     removal: AnyTransition(PushRemovalTransition())
                                 ),
                                 animation: .spring(duration: duration)
@@ -27,7 +27,7 @@ struct AboutTransition: StandardLayoutSlide {
                     }
                     """
             )
-            .cornerRadius(16)
+            .framed()
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -35,5 +35,5 @@ struct AboutTransition: StandardLayoutSlide {
 }
 
 #Preview {
-    SlidePreview(slide: AboutTransition())
+    SlidePreview(slide: AboutTransition(), deckStyle: MyDeckStyle.self)
 }

@@ -104,7 +104,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
   - `Style/` - `NodeStyle`, `ClusterStyle`, `LineStyle`. Their numbers are points, drawn as they are: Loom has no scale of its own, and a figure shown larger is given styles with larger numbers
   - `Animation/` - How a figure's parts appear: `FigureAnimation` and the stand-ins behind it
 - `Tests/LoomTests/` - Loom's test suite
-- `Examples/SwiftDexExample/` - Example presentation demonstrating features
+- `Examples/SwiftDexExample/` - Example presentation demonstrating features. Its background is a Metal shader (`Common/Background/`), kept as a string and compiled as the app starts, since a `.metal` file needs Xcode's Metal toolchain, a separate download, to build
 - `Examples/LoomLab/` - Loom's workbench (see Loom Lab above)
 - `Sources/SwiftDexPresenter/` - Presenting: `DeckScenes` (the preview, presentation, console and key bindings windows), `PreviewView`, `PresentationView`, `ConsoleView`, the keys and clicks that step a talk, and `Demo/`, what a talk shows for a demo and how. It depends on SwiftDex; SwiftDex knows nothing about it
 - `Sources/SwiftDexSimulator/` - Running simulators as demos. It depends on SwiftDexPresenter, which knows nothing about it, and is the only one to use SimulatorBridge: an app that does not import it has no private API in it

@@ -14,7 +14,7 @@ struct AboutCode: StandardLayoutSlide {
             "**Code** displays code with syntax highlighting. It supports multiple Xcode Themes."
             HStack(spacing: 40) {
                 code(name: "Default Dark", theme: DefaultDarkTheme())
-                code(name: "Sunset", theme: SunsetTheme())
+                code(name: "Midnight", theme: MidnightTheme())
             }
             .frame(maxHeight: .infinity)
         }
@@ -35,7 +35,7 @@ struct AboutCode: StandardLayoutSlide {
             )
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.background)
-            .cornerRadius(16)
+            .framed()
             name
         }
 
@@ -43,5 +43,5 @@ struct AboutCode: StandardLayoutSlide {
 }
 
 #Preview {
-    SlidePreview(slide: AboutCode())
+    SlidePreview(slide: AboutCode(), deckStyle: MyDeckStyle.self)
 }
