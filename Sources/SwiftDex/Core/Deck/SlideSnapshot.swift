@@ -30,7 +30,7 @@ package struct SlideSnapshot<D: Deck>: View {
             .createView(state: .constant(state))
             .frame(width: size.width, height: size.height)
             .background {
-                D.deckStyle.colorStyle.backgroundColor
+                DeckBackground(controller: controller, slideNumber: controller.slideNumber)
             }
             .clipped()
             .environment(\.fontStyle, D.deckStyle.fontStyle)

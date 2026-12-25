@@ -104,6 +104,8 @@ private extension BulletsChildView {
 
         case .numbered:
             Text("\(index + 1). ")
+                // Every number as wide as the next, so that the items line up.
+                .monospacedDigit()
 
         case .lettered:
             Text("\(String(Character(int: index))). ")
