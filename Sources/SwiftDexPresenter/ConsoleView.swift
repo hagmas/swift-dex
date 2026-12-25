@@ -76,14 +76,14 @@ struct ConsoleView<D: Deck>: View {
                     isOn: Binding(get: { talk.isPresenting(demo) }, set: { _ in perform(.toggleDemo(demo.key)) })
                 ) {
                     HStack(spacing: 4) {
-                        Text("\(demo.key)")
+                        Text("⌘\(demo.key)")
                             .monospacedDigit()
                         Image(systemName: demo.systemImage)
                     }
                 }
                 .toggleStyle(.button)
                 .disabled(!talk.canToggle(demo))
-                .help(demo.isThere ? "Show \(demo.name) (\(demo.key))" : "\(demo.name) is not there to show")
+                .help(demo.isThere ? "Show \(demo.name) (⌘\(demo.key))" : "\(demo.name) is not there to show")
             }
         }
     }

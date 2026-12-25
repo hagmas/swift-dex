@@ -50,14 +50,12 @@ final class DeckCommandPerformTests: XCTestCase {
         DeckCommand.toggleDemo(2).perform(on: session.controller, in: talk)
         XCTAssertTrue(talk.isPresenting(stand.bound[1]))
         XCTAssertFalse(talk.isPresenting(stand.bound[0]))
+        XCTAssertTrue(talk.presented === stand.bound[1])
 
         DeckCommand.toggleDemo(2).perform(on: session.controller, in: talk)
         XCTAssertFalse(talk.isDemoPresented)
         XCTAssertTrue(talk.demo === stand.bound[1], "still drawn as it goes")
-
-        DeckCommand.toggleDemo(1).perform(on: session.controller, in: talk)
-        DeckCommand.closeDemo.perform(on: session.controller, in: talk)
-        XCTAssertFalse(talk.isDemoPresented)
+        XCTAssertNil(talk.presented)
     }
 
     func test_aTalk_coversItsSlides_whileTheOverviewIsOpen() {

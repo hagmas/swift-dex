@@ -94,7 +94,7 @@ public struct DeckScenes<D: Deck>: Scene {
         Window("Key Bindings", id: DeckWindow.keyBindings.rawValue) {
             KeyBindingsView(stand: session.demos)
         }
-        .defaultSize(width: 460, height: 520)
+        .defaultSize(width: 460, height: 640)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
     }

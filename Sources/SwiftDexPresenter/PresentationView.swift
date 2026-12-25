@@ -37,8 +37,9 @@ struct PresentationView<D: Deck>: View {
     /// - Parameters:
     ///   - controller: The presentation state to observe and drive.
     ///   - talk: The talk, shared by every window it is shown in.
-    ///   - onEnd: Called for Escape when a moved camera, a demo and the
-    ///     overview have had theirs, and nothing is being typed in.
+    ///   - onEnd: Called for Escape when a moved camera and the
+    ///     overview have had theirs, no demo is shown, and nothing is being
+    ///     typed in.
     init(controller: DeckController<D>, talk: Talk, onEnd: @escaping () -> Void) {
         self.controller = controller
         self.talk = talk
