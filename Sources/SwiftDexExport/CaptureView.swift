@@ -36,10 +36,17 @@ struct CaptureView<D: Deck>: View {
             // would otherwise cut into the slide's.
             .padding(Self.margin)
             .task(id: slide?.window) {
-                guard let slide, slide.window != nil else {
+                guard let slide, let window = slide.window else {
                     return
                 }
                 NSApp.activate()
+                if settings.format != .pdf {
+                    // Over other apps' windows: started from a script, the app
+                    // is not let to the front, and a window that is covered
+                    // stops its `TimelineView`s and shaders.
+                    window.level = .floating
+                    window.orderFrontRegardless()
+                }
                 let recorder = Recorder(controller: controller, slide: slide, settings: settings, report: report)
                 done(await recorder.run())
             }
