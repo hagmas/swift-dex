@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A view that plays a video.
 ///
-/// Playback uses SwiftUI's native `VideoPlayer`, with hover-revealed controls.
+/// Its controls are shown while the pointer is over it, and only then.
 /// The video rests on its first frame until a ``PlayVideo`` action fires; from
 /// then on it plays on its own clock, undisturbed by later clicks.
 ///
@@ -86,6 +86,7 @@ private extension ActionProgress<PlayVideo> {
 private struct VideoPlayerView: View {
     @Environment(\.isStaticRendering) private var isStaticRendering
     @SlideValue private var player: AVPlayer? = nil
+    @State private var isHovered = false
 
     let url: URL
     let hasFired: Bool
@@ -95,7 +96,8 @@ private struct VideoPlayerView: View {
             placeholder
         }
         else {
-            VideoPlayer(player: player)
+            PlayerView(player: player, showsControls: isHovered)
+                .onHover { isHovered = $0 }
                 // Creating the player is a store write, so it must not happen
                 // during body evaluation. Keying on its absence also covers the
                 // slide value being cleared out from under this view — by a
@@ -130,5 +132,29 @@ private extension VideoPlayerView {
                     .font(.system(size: 96))
                     .foregroundStyle(.white.opacity(0.8))
             }
+    }
+}
+
+/// AppKit's player view, as SwiftUI's `VideoPlayer` cannot leave its controls
+/// out: it shows them, and dims the video under them, whenever the video is
+/// not playing, which is how one waits for its click.
+private struct PlayerView: NSViewRepresentable {
+    let player: AVPlayer?
+    let showsControls: Bool
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.controlsStyle = .none
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {
+        if view.player !== player {
+            view.player = player
+        }
+        let style: AVPlayerViewControlsStyle = showsControls ? .inline : .none
+        if view.controlsStyle != style {
+            view.controlsStyle = style
+        }
     }
 }
