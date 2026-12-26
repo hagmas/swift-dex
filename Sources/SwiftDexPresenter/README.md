@@ -21,9 +21,11 @@ struct MyApp: App {
 - **Presentation** has the slides and nothing else, ready to be shared in a video call. Its title bar shows only when the pointer is near the top.
 - **Console** is for you: the notes, the next slide, how long you have been talking, the time, and buttons to step and to stop.
 
+<!-- image P1: the preview, with a slide chosen and its notes under it -->
+
 Press the play button in the preview, and the talk starts at the slide you chose, with the presentation and the console in place of the preview. Stop it in the console, close the presentation window or press `Escape`, and the preview comes back.
 
-<!-- image P1: the three windows -->
+<!-- image P7: the presentation, and the console beside it -->
 
 ## Keys and clicks
 
@@ -123,6 +125,8 @@ final class ClockSource: DemoSource {
     func refresh() async {}
 }
 ```
+
+<!-- image P6: the clock over the slides -->
 
 Pass `ClockSource()` in `demos`. `connect()` gets the demo ready before the talk, `body` is given its space, and `controls` are its buttons, placed at the bottom right. `refresh()` is called every few seconds, for a source whose demos come and go.
 
