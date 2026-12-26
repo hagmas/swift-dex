@@ -38,7 +38,7 @@ The simulator's screen is drawn live, in an iPhone, an iPad or an iPhone Duo.
 
 A Duo has three more buttons: closed, half open and open. Hold the pointer over the half-open one for a slider that says how far.
 
-<!-- gif T1 again: an iPhone Duo is opened, used and closed -->
+![An iPhone Duo is opened, used and closed](https://github.com/user-attachments/assets/ea4ba1ca-1461-4bd8-b5c1-63e74e4bd93a)
 
 ## What it needs
 
