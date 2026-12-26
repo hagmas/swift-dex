@@ -29,14 +29,18 @@ struct CaptureView<D: Deck>: View {
     }
 
     var body: some View {
+        // Read here, not in the task: the task started while there is no window
+        // may only get to run once there is one. It would start to record, and
+        // be cancelled by the task for the window.
+        let window = slide?.window
         DeckView(controller: controller)
             .frame(width: points.width, height: points.height)
             .background(ViewReader(view: $slide))
             // Room around the slide for the window's rounded corners, which
             // would otherwise cut into the slide's.
             .padding(Self.margin)
-            .task(id: slide?.window) {
-                guard let slide, let window = slide.window else {
+            .task(id: window) {
+                guard let slide, let window else {
                     return
                 }
                 NSApp.activate()
