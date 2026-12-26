@@ -53,7 +53,7 @@ extension SwiftDex.SlideTransition {
 
 The `SwiftDex.` is needed here: SwiftUI has a type called `SlideTransition` too, and without it the compiler cannot tell which one you mean.
 
-<!-- gif D1: one slide grows in over another -->
+![One slide grows in over another](https://github.com/user-attachments/assets/119ffcf1-6186-4881-9e8c-80540b9a0324)
 
 ## Slides
 
@@ -106,7 +106,7 @@ struct Plan: StandardLayoutSlide {
 }
 ```
 
-<!-- image D2: the slide above, its three parts -->
+![The slide above, its three parts](https://github.com/user-attachments/assets/547082d6-6a10-4b47-a62e-9883b531e47f)
 
 In a `@ViewBuilder`, a string is a `Text`, with its Markdown drawn. [`panel`](../../Examples/SwiftDexExample/Common/Style/Panel.swift) and its colors are not part of SwiftDex. They are the example deck's own, in whose style the pictures here are drawn.
 
@@ -143,7 +143,7 @@ struct Animals: StandardLayoutSlide {
 }
 ```
 
-<!-- gif D3: the animals come in one by one -->
+![The animals come in one by one](https://github.com/user-attachments/assets/d3b31f71-4daf-49c8-9c68-91fe0433fff5)
 
 ### Code
 
@@ -167,7 +167,7 @@ struct Listing: StandardLayoutSlide {
 }
 ```
 
-<!-- image D4: the listing -->
+![The listing](https://github.com/user-attachments/assets/f1a662fb-de64-4c6b-8508-82fa75e8d957)
 
 ### Flipper
 
@@ -191,7 +191,7 @@ struct Weather: StandardLayoutSlide {
 }
 ```
 
-<!-- gif D5: the sun, a cloud, and rain -->
+![The sun, a cloud, and rain](https://github.com/user-attachments/assets/dedace2b-e857-4d70-b9cb-6223d7587e9e)
 
 ### Video and gifs
 
@@ -211,7 +211,7 @@ struct Clip: StandardLayoutSlide {
 }
 ```
 
-<!-- gif D6: a video of a cat starts to play -->
+![A video of a cat starts to play](https://github.com/user-attachments/assets/3e7c4c0a-d76b-4264-b722-af55384ebefc)
 
 ## Actions
 
@@ -260,7 +260,7 @@ extension ElementID {
 | `FlipByItem` | Goes to the next view of a `Flipper` |
 | `PlayVideo` | Plays a `VideoView` |
 
-<!-- gif D9: "After" fades in, is highlighted, and is zoomed in on -->
+!["After" fades in, is highlighted, and is zoomed in on](https://github.com/user-attachments/assets/61b876ce-fce2-40ab-b094-6db49d4da626)
 
 ### Element transitions
 
@@ -305,7 +305,7 @@ struct ToDo: StandardLayoutSlide {
 }
 ```
 
-<!-- gif D7: bullets rise one by one, then are checked off -->
+![Bullets rise one by one, then are checked off](https://github.com/user-attachments/assets/27111bf1-f27f-42d1-96a4-3552b985857c)
 
 ### Together, and one after another
 
@@ -424,7 +424,7 @@ The width and the height are each `.slide`, as large as the screen, `.points`, o
 
 On such a slide you can also move the camera yourself: scroll to move, and pinch to zoom. `Escape` or the next `Camera` action puts it back. To allow it on any slide, or not at all, set `cameraControl` to `.interactive` or `.scripted`.
 
-<!-- gif D11: the camera goes there and back -->
+![The camera goes there and back](https://github.com/user-attachments/assets/f427a7d5-e229-420e-ba04-268bd072604a)
 
 ## Style
 
@@ -499,7 +499,7 @@ A background that moves by itself should hold still when `isStaticRendering` is 
 
 The example deck draws a [shader](../../Examples/SwiftDexExample/Common/Background/AuroraBackground.swift) there, whose colors change from the first slide to the last:
 
-<!-- image D12: four slides from first to last, the background changing -->
+![Four slides from first to last, the background changing](https://github.com/user-attachments/assets/82ff0021-b8b4-4975-a1a4-b5fc42162b56)
 
 ## Xcode previews
 
