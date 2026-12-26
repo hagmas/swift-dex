@@ -1,6 +1,6 @@
 # SwiftDexExport
 
-Movies, gifs and PDFs of a deck made with [SwiftDex](../SwiftDex/README.md). The gifs in these pages are made with it.
+Movies, gifs and PDFs of a deck made with [SwiftDex](../SwiftDex/README.md). The gifs in SwiftDex's README are made with it.
 
 ## Making an exporter
 
@@ -36,7 +36,7 @@ Run the app, and its window opens. Choose a format, tick the slides to export, a
 
 Along the bottom are the arguments that would export the same from a script.
 
-<!-- image T6 again: the exporter's window -->
+![The exporter's window](https://github.com/user-attachments/assets/110484d8-b861-415f-942a-016f7c4c2ed5)
 
 ## From a script
 
