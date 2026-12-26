@@ -22,6 +22,10 @@ private struct HoverTitleBar: ViewModifier {
     func body(content: Content) -> some View {
         content
             .ignoresSafeArea()
+            // Said to SwiftUI, which otherwise draws the title bar's
+            // background again when the window becomes key. A web page under a
+            // title bar with a background moves its content down, clear of it.
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .onWindow { window in
                 titleBar.take(window)
             }
