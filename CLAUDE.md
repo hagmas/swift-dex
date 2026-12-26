@@ -45,7 +45,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 **Deck**: Top-level container that defines a presentation flow
 - Implements `Deck` protocol with a `title` (names its windows and exported files) and a `flow` property
 - Can specify custom `DeckStyle` for presentation-wide styling
-- Can draw a `background(at:)` behind every slide, one view for the whole talk: it stays put while slides change and while a camera moves, and is given a `DeckPosition` to draw from (its `progress`, 0 to 1). It is a sibling under the slides in `DeckView.presentation`, not a `background` of them, which would travel with their transitions. With one, slides are see-through, so a transition should fade the slide that leaves too; without one, slides are opaque in the style's `backgroundColor`. Thumbnails and PDF pages draw it with `isStaticRendering` set, when it should hold still
+- Can draw a `background(at:)` behind every slide, one view for the whole talk: it stays put while slides change and while a camera moves, and is given a `DeckPosition` to draw from (its `progress`, 0 to 1). It is a sibling under the slides in `DeckView.presentation`, not a `background` of them, which would travel with their transitions. With one, slides are see-through, so a transition should fade the slide that leaves too; without one, slides are opaque in the style's `backgroundColor`, which also lies still behind them, or what is behind the deck would show as a thin line through the seam between two slides in a push. Thumbnails and PDF pages draw it with `isStaticRendering` set, when it should hold still
 - Example: `MyDeck` in `Examples/SwiftDexExample/MyDeck.swift`
 
 **Slide**: Individual presentation slides
