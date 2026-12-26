@@ -22,7 +22,7 @@ struct MyApp: App {
 
 You can add several, and show one after another. A simulator that is not running yet is connected to once it is.
 
-<!-- image S3: an iPhone, an iPad and an iPhone Duo -->
+![An iPhone, an iPad and an iPhone Duo](https://github.com/user-attachments/assets/b2544a30-844f-4948-b8a7-91d4516457f9)
 
 ## Using it
 
@@ -32,7 +32,7 @@ The simulator's screen is drawn live, in an iPhone, an iPad or an iPhone Duo.
 - **Drag up from the bottom edge**, or press the Home button, to go home.
 - **Press the turn button** to turn the device clockwise.
 
-<!-- gif S1: an iPad is touched and turned -->
+![An iPad is touched and turned](https://github.com/user-attachments/assets/9f67ab22-1330-4ce9-b343-5f49446e5816)
 
 ### iPhone Duo
 
