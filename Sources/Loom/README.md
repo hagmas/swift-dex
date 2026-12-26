@@ -1,0 +1,255 @@
+# Loom
+
+Figures of nodes and the lines between them, in SwiftUI. Loom works in any SwiftUI view on macOS, with or without [SwiftDex](../SwiftDex/README.md).
+
+<!-- image L1: figures of several kinds -->
+
+- [A first figure](#a-first-figure)
+- [Nodes](#nodes)
+- [Arranging nodes](#arranging-nodes)
+- [Lines](#lines)
+- [Style](#style)
+- [Changing a figure](#changing-a-figure)
+- [On a slide](#on-a-slide)
+- [Figures as images](#figures-as-images)
+
+## A first figure
+
+A `Figure` says where the nodes go, and which lines join them. `FigureView` draws it.
+
+```swift
+import Loom
+import SwiftUI
+
+struct Fetching: Figure {
+    var arrangement: some FigureElement {
+        Column(spacing: 56) {
+            TextNode(.view, title: "View")
+            TextNode(.model, title: "Model")
+            Row(spacing: 40) {
+                TextNode(.cache, title: "Cache")
+                TextNode(.server, title: "Server")
+            }
+        }
+    }
+
+    var lines: [Line] {
+        Line(from: .view, to: .model, label: "asks")
+        Line(from: .model, to: .cache, .server)
+    }
+}
+
+extension NodeID {
+    static let view = NodeID("view")
+    static let model = NodeID("model")
+    static let cache = NodeID("cache")
+    static let server = NodeID("server")
+}
+
+struct FetchingView: View {
+    var body: some View {
+        FigureView(Fetching(), routing: .orthogonal)
+    }
+}
+```
+
+There are no coordinates. SwiftUI lays out the nodes, and the lines find their way between them.
+
+## Nodes
+
+`TextNode` holds a line of text. For anything else, make a `Node` with a SwiftUI view in it. Leave out the frame around it: that is the style's.
+
+```swift
+struct ServiceNode: Node {
+    let id: NodeID
+    var name: String
+    var icon: String
+
+    var body: some View {
+        VStack {
+            Image(systemName: icon)
+            Text(name)
+        }
+    }
+}
+```
+
+A node can hold a whole figure, with a `FigureView` in its `body`.
+
+## Arranging nodes
+
+| | |
+| --- | --- |
+| `Row`, `Column` | Elements side by side, or one under another. They can be nested |
+| `Cluster` | A box with a title around some elements. Lines can cross it, or go to the box itself |
+| `Empty` | A gap the width of a node, to keep columns lined up |
+| `Waypoint` | An invisible point to lead a line through |
+
+A row is centered in its column. To line up a certain node instead, align the column on its spine, and put the node on it:
+
+```swift
+struct Backend: Figure {
+    var arrangement: some FigureElement {
+        Column(alignment: .columnSpine, spacing: 56) {
+            TextNode(.view, title: "App")
+            Cluster(.backend, title: "Backend") {
+                Row(spacing: 40) {
+                    TextNode(.server, title: "Server")
+                        .aligned(on: .columnSpine)
+                    TextNode(.cache, title: "Cache")
+                }
+            }
+        }
+    }
+
+    var lines: [Line] {
+        Line(from: .view, to: .server)
+        Line(from: .server, to: .cache)
+    }
+}
+
+extension NodeID {
+    static let backend = NodeID("backend")
+}
+```
+
+`Row` has `.rowSpine` for the same.
+
+## Lines
+
+```swift
+struct Retrying: Figure {
+    var arrangement: some FigureElement {
+        Column(spacing: 32) {
+            Row(spacing: 100) {
+                TextNode(.view, title: "View")
+                Column(spacing: 32) {
+                    TextNode(.model, title: "Model")
+                    TextNode(.cache, title: "Cache")
+                }
+                TextNode(.server, title: "Server")
+            }
+            Waypoint(.detour, axis: .horizontal)
+        }
+    }
+
+    var lines: [Line] {
+        // One line that branches to two nodes.
+        Line(from: .view, to: .model, .cache)
+        // One that gathers from two, with an arrowhead at each end.
+        Line(from: .model, .cache, to: .server, arrow: .both)
+        // From one side of a node to one side of another, through a waypoint.
+        Line(from: .view.bottom, to: .server.bottom, through: .detour, label: "directly")
+        // Back to the same node.
+        Line(looping: .server.trailing, label: "retries")
+    }
+}
+
+extension NodeID {
+    static let detour = NodeID("detour")
+}
+```
+
+`FigureView`'s `routing` is how every line goes: `.straight`, `.orthogonal` with right angles, or `.curved`. A single line can have its own.
+
+## Style
+
+`NodeStyle`, `LineStyle` and `ClusterStyle` say how a figure looks. Set them on the figure, or on a node, a row, a column or a cluster in it.
+
+```swift
+extension NodeStyle {
+    static let service = NodeStyle(
+        shape: .capsule,
+        fill: .blue.opacity(0.15),
+        stroke: .blue
+    )
+}
+
+extension LineStyle {
+    static let traffic = LineStyle(color: .blue, cornerRadius: 10, flow: .dots)
+    static let conforms = LineStyle(dash: [6, 4], arrowHead: .hollow)
+}
+
+struct StyledFetching: View {
+    var body: some View {
+        FigureView(Fetching(), routing: .orthogonal)
+            .nodeStyle(.service)
+            .lineStyle(.traffic)
+    }
+}
+```
+
+- A node's `shape` is `.roundedRectangle(cornerRadius:)`, `.capsule`, `.circle`, `.ellipse`, `.diamond` or `.none`.
+- A line with a `flow` has `.dots` or `.dashes` moving along it.
+- To style one line, give it a style of its own: `Line(from: .model, to: .cache, style: .conforms)`.
+- A label is drawn on `labelBackground`, white unless you change it. Set it to the color the figure is on.
+
+<!-- gif L2: dots flow along the lines -->
+<!-- image L4: one figure in two styles -->
+
+## Changing a figure
+
+A figure is a value. Give `FigureView` a different one in an animation: nodes that are new fade in, the others make room, and new lines are drawn.
+
+```swift
+struct Growing: Figure {
+    var showsServer: Bool
+
+    var arrangement: some FigureElement {
+        Column(spacing: 56) {
+            TextNode(.model, title: "Model")
+            if showsServer {
+                TextNode(.server, title: "Server")
+            }
+        }
+    }
+
+    var lines: [Line] {
+        Line(from: .model, to: .server)
+    }
+}
+
+struct GrowingView: View {
+    @State private var showsServer = false
+
+    var body: some View {
+        FigureView(Growing(showsServer: showsServer))
+            .figureAnimation(.phased)
+            .onTapGesture {
+                withAnimation(.bouncy) {
+                    showsServer.toggle()
+                }
+            }
+    }
+}
+```
+
+A line to a node that is not there is not drawn, so `lines` needs no `if`.
+
+With `.figureAnimation(.phased)`, lines wait until the nodes have settled. `.phased(linesFrom: 0.8)` starts them a little earlier.
+
+<!-- gif L3: a figure grows a node at a time -->
+
+## On a slide
+
+To change a figure with the clicks of a SwiftDex slide, draw it in an [`ActionReader`](../SwiftDex/README.md#actions-of-your-own), and make the figure from how far the action has come. [`AboutFigure.swift`](../../Examples/SwiftDexExample/Slides/Figures/AboutFigure.swift) in the example deck does this.
+
+Loom's sizes are in points, picked for text at 18 points. A slide is 1920 points wide, so give a figure on one a style with larger numbers.
+
+## Figures as images
+
+`FigureRenderer` draws a figure into an image just large enough for it.
+
+```swift
+@MainActor
+func writeFigure(to url: URL) throws {
+    var renderer = FigureRenderer(content: FigureView(Fetching()).background(.white))
+    renderer.scale = 2
+    renderer.margin = 24
+    try renderer.pngData()?.write(to: url)
+}
+```
+
+## More figures
+
+`Examples/LoomLab` has flowcharts, class diagrams, state machines and more, each in a file of its own under [`Gallery`](../../Examples/LoomLab/Sources/LoomLab/Gallery). Run `make lab` to see them.

@@ -21,8 +21,10 @@ let package = Package(
         .library(name: "SwiftDexSimulator", targets: ["SwiftDexSimulator"]),
     ],
     targets: [
+        // Each module's README is beside its sources, and no part of it.
         .target(
             name: "SwiftDex",
+            exclude: ["README.md"],
             // `VideoView` plays through SwiftUI's `VideoPlayer`, whose view is
             // AVKit's `AVPlayerView` underneath. Importing AVKit links only the
             // SwiftUI half, so without this an app crashes the moment a video
@@ -36,7 +38,7 @@ let package = Package(
         // Loom draws figures. It knows nothing about SwiftDex, and SwiftDex
         // knows nothing about it: the two meet only in a deck's own code, where
         // both can be imported. The compiler keeps that boundary honest.
-        .target(name: "Loom"),
+        .target(name: "Loom", exclude: ["README.md"]),
         .testTarget(
             name: "LoomTests",
             dependencies: ["Loom"]
@@ -47,7 +49,8 @@ let package = Package(
         // nothing of it reaches a talk.
         .target(
             name: "SwiftDexExport",
-            dependencies: ["SwiftDex"]
+            dependencies: ["SwiftDex"],
+            exclude: ["README.md"]
         ),
         .testTarget(
             name: "SwiftDexExportTests",
@@ -59,7 +62,8 @@ let package = Package(
         // is here. SwiftDex knows nothing about it.
         .target(
             name: "SwiftDexPresenter",
-            dependencies: ["SwiftDex"]
+            dependencies: ["SwiftDex"],
+            exclude: ["README.md"]
         ),
         .testTarget(
             name: "SwiftDexPresenterTests",
@@ -70,7 +74,8 @@ let package = Package(
         // import this, and has nothing of Xcode's private frameworks in it.
         .target(
             name: "SwiftDexSimulator",
-            dependencies: ["SwiftDexPresenter", "SimulatorBridge"]
+            dependencies: ["SwiftDexPresenter", "SimulatorBridge"],
+            exclude: ["README.md"]
         ),
         .testTarget(
             name: "SwiftDexSimulatorTests",

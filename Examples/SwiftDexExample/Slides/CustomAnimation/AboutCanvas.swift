@@ -79,11 +79,6 @@ private extension AboutCanvas {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(80)
-        .overlay(alignment: .trailing) {
-            Rectangle()
-                .fill(.white.opacity(0.14))
-                .frame(width: 2)
-        }
     }
 }
 
