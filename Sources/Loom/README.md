@@ -2,7 +2,7 @@
 
 Figures of nodes and the lines between them, in SwiftUI. Loom works in any SwiftUI view on macOS, with or without [SwiftDex](../SwiftDex/README.md).
 
-<!-- image L1: figures of several kinds -->
+![Figures of several kinds](https://github.com/user-attachments/assets/1dab43d2-ad0a-43b6-b0c7-0a677753e1a9)
 
 - [A first figure](#a-first-figure)
 - [Nodes](#nodes)
@@ -53,6 +53,8 @@ struct FetchingView: View {
 }
 ```
 
+![The view asks the model, which has a cache and a server](https://github.com/user-attachments/assets/f8c32e44-bee7-4f7d-906c-26a059861f1d)
+
 There are no coordinates. SwiftUI lays out the nodes, and the lines find their way between them.
 
 ## Nodes
@@ -66,13 +68,30 @@ struct ServiceNode: Node {
     var icon: String
 
     var body: some View {
-        VStack {
+        VStack(spacing: 8) {
             Image(systemName: icon)
+                .font(.largeTitle)
+                .frame(height: 36)
             Text(name)
         }
     }
 }
+
+struct Syncing: Figure {
+    var arrangement: some FigureElement {
+        Row(spacing: 120) {
+            ServiceNode(id: .view, name: "Phone", icon: "iphone")
+            ServiceNode(id: .server, name: "Cloud", icon: "cloud")
+        }
+    }
+
+    var lines: [Line] {
+        Line(from: .view, to: .server, label: "syncs", arrow: .both)
+    }
+}
 ```
+
+![A phone and the cloud, with a line between them](https://github.com/user-attachments/assets/c1c1390d-ad0d-4aad-9201-3680e18fb0ba)
 
 A node can hold a whole figure, with a `FigureView` in its `body`.
 
@@ -113,6 +132,8 @@ extension NodeID {
 }
 ```
 
+![The app right above the server it calls, in a box with its cache](https://github.com/user-attachments/assets/ca77c6c5-d115-42e9-adc0-c9342bd06d2c)
+
 `Row` has `.rowSpine` for the same.
 
 ## Lines
@@ -121,7 +142,7 @@ extension NodeID {
 struct Retrying: Figure {
     var arrangement: some FigureElement {
         Column(spacing: 32) {
-            Row(spacing: 100) {
+            Row(spacing: 72) {
                 TextNode(.view, title: "View")
                 Column(spacing: 32) {
                     TextNode(.model, title: "Model")
@@ -149,6 +170,8 @@ extension NodeID {
     static let detour = NodeID("detour")
 }
 ```
+
+![Lines that branch, gather, go around, and loop, at right angles](https://github.com/user-attachments/assets/772e27a2-c17f-42f7-88a2-2e24a1c9acf1)
 
 `FigureView`'s `routing` is how every line goes: `.straight`, `.orthogonal` with right angles, or `.curved`. A single line can have its own.
 
@@ -179,13 +202,12 @@ struct StyledFetching: View {
 }
 ```
 
+![The first figure in blue, with dots flowing along its lines](https://github.com/user-attachments/assets/a6b5c10a-7a72-48fc-ac30-1a685fbf092e)
+
 - A node's `shape` is `.roundedRectangle(cornerRadius:)`, `.capsule`, `.circle`, `.ellipse`, `.diamond` or `.none`.
 - A line with a `flow` has `.dots` or `.dashes` moving along it.
 - To style one line, give it a style of its own: `Line(from: .model, to: .cache, style: .conforms)`.
 - A label is drawn on `labelBackground`, white unless you change it. Set it to the color the figure is on.
-
-<!-- gif L2: dots flow along the lines -->
-<!-- image L4: one figure in two styles -->
 
 ## Changing a figure
 
@@ -224,11 +246,11 @@ struct GrowingView: View {
 }
 ```
 
+![The server fades in, a line is drawn to it, and it goes again](https://github.com/user-attachments/assets/5a3a2e29-9735-46e5-b075-f2a9a65e6c27)
+
 A line to a node that is not there is not drawn, so `lines` needs no `if`.
 
 With `.figureAnimation(.phased)`, lines wait until the nodes have settled. `.phased(linesFrom: 0.8)` starts them a little earlier.
-
-<!-- gif L3: a figure grows a node at a time -->
 
 ## On a slide
 
