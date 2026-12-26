@@ -2,7 +2,7 @@
 
 Presentations written in SwiftUI. Slides are views, clicks are animations, and a running app can be part of the talk.
 
-<!-- gif T1: from the title to the bullets, then an iPhone Duo beside the slides, opened, used and closed -->
+![A talk: the slides, then an iPhone Duo beside them, opened, used and closed](https://github.com/user-attachments/assets/ea4ba1ca-1461-4bd8-b5c1-63e74e4bd93a)
 
 ## What it does
 
@@ -10,31 +10,31 @@ Presentations written in SwiftUI. Slides are views, clicks are animations, and a
 
 Say what each click does, and to which view. Everything in a slide is SwiftUI, so any view can be animated.
 
-<!-- gif T2: bullets that come in one by one, then are checked off -->
+![Bullets that come in one by one, then are checked off](https://github.com/user-attachments/assets/1046ddc1-a86c-4ec7-b6d5-6deb3ee08fe1)
 
 ### Goes past the edge of the screen
 
 A slide can be larger than the screen, with a camera that pans over it and zooms in on a view.
 
-<!-- gif T3: the camera pans over a wide slide, zooms in, and goes back -->
+![The camera pans over a wide slide, zooms in, and goes back](https://github.com/user-attachments/assets/9fc90771-75c4-4984-b50b-70d1df5afa8f)
 
 ### Draws figures
 
 [Loom](Sources/Loom/README.md) draws nodes and the lines between them from a few lines of Swift. Give it a different figure, and it animates from one to the other.
 
-<!-- gif T4: a figure that grows a node at a time -->
+![A figure that grows a node at a time](https://github.com/user-attachments/assets/256e391c-93d4-4810-ae25-8976454f7c93)
 
 ### Shows the real thing
 
 Bring up a running iOS simulator or a live web page with a key, over the slides or beside them, and use it in front of the audience.
 
-<!-- gif T5: an iPhone over the slides, blurred behind it, touched and turned -->
+![An iPhone over the slides, blurred behind it, touched and turned](https://github.com/user-attachments/assets/e6f5e4b7-3828-458e-aae0-9f18a64a6b89)
 
 ### Leaves the app
 
 [Export](Sources/SwiftDexExport/README.md) slides to movies and gifs with their animation, or the whole deck to a PDF.
 
-<!-- image T6: the exporter's window -->
+![The exporter's window](https://github.com/user-attachments/assets/110484d8-b861-415f-942a-016f7c4c2ed5)
 
 ## Requirements
 
@@ -110,7 +110,7 @@ struct Agenda: StandardLayoutSlide {
 }
 ```
 
-<!-- gif T7: the deck above, played -->
+![The deck above, played](https://github.com/user-attachments/assets/90317aaa-b9a0-4595-87a7-c71a10522c76)
 
 Run the app, and its preview window opens, with every slide in a list. Press the play button to start the talk. Click the right half of a slide or press `→` to go on, and the left half or `←` to go back.
 
