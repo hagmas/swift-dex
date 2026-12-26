@@ -93,6 +93,13 @@ private extension DeckView {
                     // otherwise, this one included.
                     .zIndex(-1)
             }
+            else {
+                // Behind the slides too, and still: while one pushes another
+                // out, the seam between them falls within a pixel, and what is
+                // behind the deck would show through it as a thin line.
+                T.deckStyle.colorStyle.backgroundColor
+                    .zIndex(-1)
+            }
             currentView
                 .background {
                     // With nothing of the deck's own to show through it, a
