@@ -67,12 +67,15 @@ public final class WebDemo: Demo {
     /// The page, over the whole of the space.
     public var body: some View {
         ZStack {
-            Color.white
             if let page {
                 WebView(page)
                     .webViewBackForwardNavigationGestures(.enabled)
                     // Another page is another view.
                     .id(ObjectIdentifier(page))
+            }
+            else {
+                // Not behind the page too: it would show at its edges.
+                Color.white
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 12))
