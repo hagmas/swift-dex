@@ -24,6 +24,18 @@ struct Recorder<D: Deck> {
         return (width, height)
     }
 
+    /// The size to draw a slide at so that it covers all of `size`: as large
+    /// or larger, in the shape the deck's slides have.
+    ///
+    /// ``movieSize(width:)`` rounds the height, so the movie's shape can be a
+    /// little off the slide's. A slide fitted inside it would leave a thin
+    /// line of the window along two edges.
+    static func slideSize(covering size: CGSize) -> CGSize {
+        let slide = D.deckStyle.slideSize
+        let scale = max(size.width / slide.width, size.height / slide.height)
+        return CGSize(width: slide.width * scale, height: slide.height * scale)
+    }
+
     /// Records every slide asked for, reporting what was written; whether all
     /// of them were.
     func run() async -> Bool {
@@ -189,7 +201,7 @@ struct Recorder<D: Deck> {
             report(.doing("Making \(url.lastPathComponent)"))
             let clock = ContinuousClock()
             let start = clock.now
-            try await Gifski.makeGif(from: sequence, fps: settings.fps, to: url)
+            try await Gifski.makeGif(from: sequence, width: size.width, fps: settings.fps, to: url)
             return Output(url: url, frames: sequence.count, taken: taken, making: clock.now - start)
         }
         guard let movie else {
