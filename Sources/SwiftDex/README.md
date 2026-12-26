@@ -51,9 +51,9 @@ extension SwiftDex.SlideTransition {
 }
 ```
 
-SwiftUI has a `SlideTransition` too, so write `SwiftDex.SlideTransition` where you name the type.
+The `SwiftDex.` is needed here: SwiftUI has a type called `SlideTransition` too, and without it the compiler cannot tell which one you mean.
 
-<!-- gif D1: from one slide to the next -->
+<!-- gif D1: one slide grows in over another -->
 
 ## Slides
 
@@ -79,7 +79,7 @@ struct Opening: Slide {
 
 `notes` are for the presenter alone. Inline Markdown in them is drawn.
 
-A slide is laid out at 1920 × 1080 points and scaled to fit wherever it is shown, so a size you give a view looks the same in every window. Content starts at the top left; the `frame` above puts it in the middle.
+A slide is laid out at 1920 × 1080 points by default, or at the `slideSize` of the deck's [style](#style). It is scaled to fit wherever it is shown, so a size you give a view looks the same in every window. Content starts at the top left; the `frame` above puts it in the middle.
 
 ### `StandardLayoutSlide`
 
@@ -89,24 +89,26 @@ Most slides have a title and something under it. `StandardLayoutSlide` places th
 struct Plan: StandardLayoutSlide {
     @ViewBuilder
     var head: some View {
-        "The plan"
+        "Head"
     }
 
-    @ViewBuilder
     var body: some View {
-        "What we will do, in **one** sentence."
+        Text("Body")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .panel(.auroraBlue)
     }
 
     var auxiliary: some View {
-        Image(systemName: "map")
-            .font(.system(size: 320))
+        Text("Auxiliary")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .panel(.auroraRose)
     }
 }
 ```
 
-In a `@ViewBuilder`, a string is a `Text`, with its Markdown drawn.
+<!-- image D2: the slide above, its three parts -->
 
-<!-- image D2: a slide with a body and an auxiliary view -->
+In a `@ViewBuilder`, a string is a `Text`, with its Markdown drawn. [`panel`](../../Examples/SwiftDexExample/Common/Style/Panel.swift) and its colors are not part of SwiftDex. They are the example deck's own, in whose style the pictures here are drawn.
 
 ## Views
 
@@ -118,6 +120,10 @@ A list of strings, views and `Indent`s, with a `style` of `.bullet`, `.numbered`
 
 ```swift
 struct Animals: StandardLayoutSlide {
+    var head: some View {
+        Text("Animals")
+    }
+
     var body: some View {
         Bullets(elementID: .bullets, style: .numbered) {
             "Cats"
@@ -137,17 +143,18 @@ struct Animals: StandardLayoutSlide {
 }
 ```
 
-<!-- gif D3: bullets that come in one by one -->
+<!-- gif D3: the animals come in one by one -->
 
 ### Code
 
-Swift code, in the colors of an Xcode theme. Code too large for its space is drawn smaller, whole.
+Swift code, in the colors of an Xcode theme. It is drawn at `maxFontSize`, or smaller if it would not fit.
 
 ```swift
 struct Listing: StandardLayoutSlide {
     var body: some View {
         Code(
             theme: MidnightTheme(),
+            maxFontSize: 64,
             code: """
                 struct Hello: View {
                     var body: some View {
@@ -160,7 +167,7 @@ struct Listing: StandardLayoutSlide {
 }
 ```
 
-<!-- image D4: code in two themes -->
+<!-- image D4: the listing -->
 
 ### Flipper
 
@@ -174,6 +181,7 @@ struct Weather: StandardLayoutSlide {
             Image(systemName: "cloud")
             Image(systemName: "cloud.rain")
         }
+        .font(.system(size: 400))
     }
 
     @ActionContainerBuilder
@@ -183,7 +191,7 @@ struct Weather: StandardLayoutSlide {
 }
 ```
 
-<!-- gif D5: a flipper beside bullets -->
+<!-- gif D5: the sun, a cloud, and rain -->
 
 ### Video and gifs
 
@@ -192,7 +200,7 @@ struct Weather: StandardLayoutSlide {
 ```swift
 struct Clip: StandardLayoutSlide {
     var body: some View {
-        VideoView(name: "demo", elementID: .video)  // demo.mp4, in the app
+        VideoView(name: "cat", elementID: .video)  // cat.mp4, in the app
             .aspectRatio(16 / 9, contentMode: .fit)
     }
 
@@ -203,7 +211,7 @@ struct Clip: StandardLayoutSlide {
 }
 ```
 
-<!-- gif D6: a video that comes in, plays, and is zoomed in on -->
+<!-- gif D6: a video of a cat starts to play -->
 
 ## Actions
 
@@ -217,18 +225,23 @@ struct Result: StandardLayoutSlide {
         HStack(spacing: 80) {
             Element(.element(0)) {
                 Text("Before")
+                    .frame(width: 600, height: 400)
+                    .panel(.auroraBlue)
             }
             Element(.after) {
                 Text("After")
+                    .frame(width: 600, height: 400)
+                    .panel(.auroraRose)
             }
         }
+        .textStyle(.title)
     }
 
     @ActionContainerBuilder
     var actionContainer: ActionContainer {
         Apply(.fade, to: .after)
         Highlight(.dark, to: .after)
-        Camera(.zoom(to: .after, ratio: 0.5))
+        Camera(.zoom(to: .after, ratio: 0.8))
         Camera(.reset)
     }
 }
@@ -247,8 +260,7 @@ extension ElementID {
 | `FlipByItem` | Goes to the next view of a `Flipper` |
 | `PlayVideo` | Plays a `VideoView` |
 
-<!-- gif D9: the camera zooms in on one shape after another -->
-<!-- gif D10: one card is highlighted -->
+<!-- gif D9: "After" fades in, is highlighted, and is zoomed in on -->
 
 ### Element transitions
 
@@ -269,9 +281,31 @@ extension ElementTransition {
 }
 ```
 
-A view can have several actions in a row: bullets can `rise` one by one, and then be checked off.
+A view can have several actions in a row. These bullets `rise` one by one, and are then checked off:
 
-<!-- gif D7: a fade, an offset, a blur, and all three -->
+```swift
+struct ToDo: StandardLayoutSlide {
+    var head: some View {
+        Text("To do")
+    }
+
+    var body: some View {
+        Bullets(elementID: .bullets) {
+            "Write the slides"
+            "Rehearse"
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ActionContainerBuilder
+    var actionContainer: ActionContainer {
+        ApplyByItem(.rise, to: .bullets)
+        ApplyByItem(.checkOff, to: .bullets)
+    }
+}
+```
+
+<!-- gif D7: bullets rise one by one, then are checked off -->
 
 ### Together, and one after another
 
@@ -363,12 +397,19 @@ struct Journey: Slide {
     var content: some View {
         HStack(spacing: 0) {
             Element(.element(0)) {
-                Color.cyan
+                Text("Here")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .panel(.auroraBlue)
+                    .padding(80)
             }
             Element(.element(1)) {
-                Color.mint
+                Text("There")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .panel(.auroraRose)
+                    .padding(80)
             }
         }
+        .textStyle(.title)
     }
 
     @ActionContainerBuilder
@@ -383,7 +424,7 @@ The width and the height are each `.slide`, as large as the screen, `.points`, o
 
 On such a slide you can also move the camera yourself: scroll to move, and pinch to zoom. `Escape` or the next `Camera` action puts it back. To allow it on any slide, or not at all, set `cameraControl` to `.interactive` or `.scripted`.
 
-<!-- gif T3 again: the camera pans over a wide slide -->
+<!-- gif D11: the camera goes there and back -->
 
 ## Style
 
@@ -416,6 +457,14 @@ struct NightColors: ColorStyle {
 
 Return `nil` to leave a style as it is. Set `customName` in the font style to use a font of your own.
 
+The style can also set the size of the slides:
+
+```swift
+struct ClassicStyle: DeckStyle {
+    static let slideSize = CGSize(width: 1440, height: 1080)
+}
+```
+
 ## A background for the whole deck
 
 A deck can draw one `background(at:)` behind every slide. It stays in place while slides change, and is told how far along the talk is.
@@ -447,6 +496,8 @@ struct Closing: Slide {
 `progress` goes from 0 on the first slide to 1 on the last. Slides are see-through over it, so `.push()` shows one slide through the other; a transition that also fades looks better.
 
 A background that moves by itself should hold still when `isStaticRendering` is set in the environment, as it is for thumbnails and PDFs.
+
+The example deck draws a [shader](../../Examples/SwiftDexExample/Common/Background/AuroraBackground.swift) there, whose colors change from the first slide to the last:
 
 <!-- image D12: four slides from first to last, the background changing -->
 
