@@ -29,7 +29,10 @@ enum Gifski {
 
     /// Makes a gif at `output` showing `frames` one after another at `fps`
     /// frames a second, looping forever.
-    static func makeGif(from frames: [URL], fps: Int, to output: URL) async throws {
+    ///
+    /// `width` is how wide the frames are, in pixels, and so the gif. gifski
+    /// makes large frames smaller unless it is told.
+    static func makeGif(from frames: [URL], width: Int, fps: Int, to output: URL) async throws {
         guard let executable else {
             throw Failure(description: "gifski is not installed: \(installation)")
         }
@@ -40,7 +43,8 @@ enum Gifski {
         // Frames that repeat are named again; gifski shows them as one, for
         // as long as they last.
         process.arguments =
-            ["--quiet", "--fps", "\(fps)", "--quality", "100", "--output", output.path] + frames.map(\.path)
+            ["--quiet", "--width", "\(width)", "--fps", "\(fps)", "--quality", "100", "--output", output.path]
+            + frames.map(\.path)
         let errors = Pipe()
         process.standardError = errors
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in

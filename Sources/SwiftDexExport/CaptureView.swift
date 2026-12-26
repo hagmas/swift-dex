@@ -34,7 +34,11 @@ struct CaptureView<D: Deck>: View {
         // be cancelled by the task for the window.
         let window = slide?.window
         DeckView(controller: controller)
+            .frame(width: slideSize.width, height: slideSize.height)
+            // What is past the edges of the movie, a pixel or two at most, is
+            // cut off.
             .frame(width: points.width, height: points.height)
+            .clipped()
             .background(ViewReader(view: $slide))
             // Room around the slide for the window's rounded corners, which
             // would otherwise cut into the slide's.
@@ -71,6 +75,11 @@ struct CaptureView<D: Deck>: View {
     private var points: CGSize {
         let scale = slide?.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         return CGSize(width: CGFloat(pixels.width) / scale, height: CGFloat(pixels.height) / scale)
+    }
+
+    /// The size the slide is drawn at, which covers the movie.
+    private var slideSize: CGSize {
+        Recorder<D>.slideSize(covering: points)
     }
 }
 
