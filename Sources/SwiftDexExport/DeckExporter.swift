@@ -53,6 +53,9 @@ public struct DeckExporter<D: Deck>: Scene {
     public init(deck: D) {
         let launch = Launch(arguments: CommandLine.arguments)
         self.launch = launch
+        if case .open = launch {
+            NSApplication.becomeRegularIfUnbundled()
+        }
         _model = State(initialValue: ExportModel(deck: deck, settings: launch.settings))
     }
 

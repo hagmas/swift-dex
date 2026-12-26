@@ -41,7 +41,37 @@ Bring up a running iOS simulator or a live web page with a key, over the slides 
 - macOS 26 or later
 - Xcode 27 or later (Swift 6.4)
 
-## Installation
+## Ask Claude Code for a talk
+
+Add the plugin to [Claude Code](https://code.claude.com), once:
+
+```
+/plugin install swift-dex --marketplace hagmas/swift-dex
+```
+
+Then ask for the talk you want, in any folder:
+
+```
+/swift-dex:new-deck a five-minute introduction to Swift actors, for iOS engineers
+```
+
+It makes a folder for the talk, writes the slides, draws them to check how they look, and opens them ready to present.
+
+## Start from the command line
+
+The same folder, with two slides to replace with your own:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hagmas/swift-dex/main/plugin/scripts/new-deck.sh | bash -s -- my-talk --title "My Talk"
+```
+
+```bash
+cd my-talk && swift run Talk
+```
+
+It is a Swift package, with no Xcode project: write the slides in `Sources/Slides` with any editor, or open `Package.swift` in Xcode. `swift run Export` exports them. Add `--simulators` to show iOS simulators in the talk.
+
+## Add it to an app of your own
 
 In Xcode, choose **File** → **Add Package Dependencies…**, and enter:
 

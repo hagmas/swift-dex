@@ -1,0 +1,53 @@
+---
+name: new-deck
+description: Makes a presentation with SwiftDex, slides written in SwiftUI and presented on a Mac. Use when the user asks for a new talk, presentation, deck or slides made with SwiftDex or SwiftUI, or to be presented live from their Mac with animations, code, figures or a running iOS simulator.
+argument-hint: "[what the talk is about]"
+allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/scripts/new-deck.sh" *)
+---
+
+# Make a deck with SwiftDex
+
+What the user asked for: $ARGUMENTS
+
+It needs macOS 26 and Xcode 27, both or later. If `xcodebuild -version` says there is no such Xcode, say so and stop.
+
+## 1. Settle what the talk is
+
+From what was asked: the subject, who it is for, how long, and the language to write in, which is the user's own unless they say otherwise. Choose what is not said and tell the user what you chose. Ask only when there is nothing to write from.
+
+If the talk is about code or documents at hand, read them first. Do not make up facts, numbers or quotes: leave out what you cannot support, or mark it for the user to fill in.
+
+## 2. Make the package
+
+```bash
+"${CLAUDE_PLUGIN_ROOT}/scripts/new-deck.sh" <folder> --title "<title>"
+```
+
+Make it where the user says, or else in a new folder of its own named after the talk, in the current folder. If the current folder is inside a git repository that the talk is not part of, make it beside the repository instead. Add `--simulators` if the talk will show an app in an iOS simulator.
+
+Then, in the new folder, run `swift build`. The first time takes about half a minute, and it fetches SwiftDex's documentation too.
+
+## 3. Read before writing
+
+Read the new folder's `CLAUDE.md`. It says where everything is, SwiftDex's documentation included. Read SwiftDex's README there in full: its API is not one to guess at. Read Loom's too if a slide has a figure, and look at the example deck for how a whole one is put together.
+
+## 4. Write the slides
+
+- Replace the two slides that come with the package, `TitleSlide.swift` and `Agenda.swift`. Give each slide a file.
+- One idea a slide, in few words. What is said aloud goes in `notes`, and all of it together fits the time there is: about 130 words a minute in English, 300 characters in Japanese.
+- Show rather than list: a figure, a piece of code, a big number, a picture. Not every slide is bullets.
+- Use clicks where they help the telling, such as bullets that come one at a time or a figure that grows. Leave out motion that says nothing.
+- Give the deck a look of its own in `MyDeckStyle.swift`, to suit the subject, and keep to it.
+
+## 5. Look at it, and fix it
+
+```bash
+swift run Export --format pdf --pdf-pages clicks --output out
+swift Scripts/pages.swift "out/<title>.pdf"
+```
+
+This draws a page for every click of every slide, and says where the PDF is, then an image of each page in a folder beside it. Look at every image with the Read tool, not just the PDF's text. Fix what is off, then draw and look again: words cut off or running over each other, text too small to read from the back of a room, a slide too full or oddly empty, one that is empty before its first click, things that jump between clicks or do not line up. Do this until every page is right.
+
+## 6. Hand it over
+
+Open it with `swift run Talk`, in the background, as it runs until the user quits it. Tell the user where the folder is, what each slide is in a line, anything they need to fill in, and how to present: the play button starts the talk, a click or `→` goes on, `Esc` ends it.

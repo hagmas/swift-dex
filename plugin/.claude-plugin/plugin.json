@@ -1,0 +1,8 @@
+{
+  "name": "swift-dex",
+  "description": "Makes a presentation from what you ask for, as SwiftUI slides",
+  "author": { "name": "hagmas" },
+  "homepage": "https://github.com/hagmas/swift-dex",
+  "repository": "https://github.com/hagmas/swift-dex",
+  "license": "MIT"
+}
