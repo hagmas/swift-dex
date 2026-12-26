@@ -53,6 +53,8 @@ struct FetchingView: View {
 }
 ```
 
+<!-- image L5: the view asks the model, which has a cache and a server -->
+
 There are no coordinates. SwiftUI lays out the nodes, and the lines find their way between them.
 
 ## Nodes
@@ -66,13 +68,30 @@ struct ServiceNode: Node {
     var icon: String
 
     var body: some View {
-        VStack {
+        VStack(spacing: 8) {
             Image(systemName: icon)
+                .font(.largeTitle)
+                .frame(height: 36)
             Text(name)
         }
     }
 }
+
+struct Syncing: Figure {
+    var arrangement: some FigureElement {
+        Row(spacing: 120) {
+            ServiceNode(id: .view, name: "Phone", icon: "iphone")
+            ServiceNode(id: .server, name: "Cloud", icon: "cloud")
+        }
+    }
+
+    var lines: [Line] {
+        Line(from: .view, to: .server, label: "syncs", arrow: .both)
+    }
+}
 ```
+
+<!-- image L8: a phone and the cloud, with a line between them -->
 
 A node can hold a whole figure, with a `FigureView` in its `body`.
 
@@ -113,6 +132,8 @@ extension NodeID {
 }
 ```
 
+<!-- image L6: the app right above the server it calls, in a box with its cache -->
+
 `Row` has `.rowSpine` for the same.
 
 ## Lines
@@ -121,7 +142,7 @@ extension NodeID {
 struct Retrying: Figure {
     var arrangement: some FigureElement {
         Column(spacing: 32) {
-            Row(spacing: 100) {
+            Row(spacing: 72) {
                 TextNode(.view, title: "View")
                 Column(spacing: 32) {
                     TextNode(.model, title: "Model")
@@ -149,6 +170,8 @@ extension NodeID {
     static let detour = NodeID("detour")
 }
 ```
+
+<!-- image L7: lines that branch, gather, go around, and loop, at right angles -->
 
 `FigureView`'s `routing` is how every line goes: `.straight`, `.orthogonal` with right angles, or `.curved`. A single line can have its own.
 
@@ -179,13 +202,12 @@ struct StyledFetching: View {
 }
 ```
 
+<!-- gif L2: the first figure in blue, with dots flowing along its lines -->
+
 - A node's `shape` is `.roundedRectangle(cornerRadius:)`, `.capsule`, `.circle`, `.ellipse`, `.diamond` or `.none`.
 - A line with a `flow` has `.dots` or `.dashes` moving along it.
 - To style one line, give it a style of its own: `Line(from: .model, to: .cache, style: .conforms)`.
 - A label is drawn on `labelBackground`, white unless you change it. Set it to the color the figure is on.
-
-<!-- gif L2: dots flow along the lines -->
-<!-- image L4: one figure in two styles -->
 
 ## Changing a figure
 
@@ -224,11 +246,11 @@ struct GrowingView: View {
 }
 ```
 
+<!-- gif L3: the server fades in, a line is drawn to it, and it goes again -->
+
 A line to a node that is not there is not drawn, so `lines` needs no `if`.
 
 With `.figureAnimation(.phased)`, lines wait until the nodes have settled. `.phased(linesFrom: 0.8)` starts them a little earlier.
-
-<!-- gif L3: a figure grows a node at a time -->
 
 ## On a slide
 
