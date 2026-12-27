@@ -3,8 +3,8 @@ import SwiftUI
 /// The buttons that move a device, together at the bottom
 /// right: for a device that folds, three that fold it closed, half open or
 /// open, with a slider over the half-open one,
-/// while the pointer is on it, that says how far; and for all, one that goes
-/// home, and one that turns the device a quarter turn clockwise, as its
+/// while the pointer is on it, that says how far; for one that has a way
+/// back, one that goes back; and for all, one that goes home, and one that turns the device a quarter turn clockwise, as its
 /// symbol shows.
 package struct DeviceControls: View {
     let device: (any ConnectedDevice)?
@@ -45,6 +45,17 @@ package struct DeviceControls: View {
                         .alignmentGuide(.bottom) { $0[.bottom] + 36 + 6 + 8 }
                 }
                 foldButton("Open", systemImage: "ipad.landscape", at: 180, isChosen: hinge == 180)
+            }
+            if let device, device.hasBack {
+                Button {
+                    device.pressBack()
+                } label: {
+                    label(systemImage: "chevron.backward", isChosen: false)
+                }
+                .buttonStyle(.plain)
+                .help("Back")
+                .accessibilityLabel("Back")
+                .disabled(device.frame == nil)
             }
             Button {
                 device?.pressHome()

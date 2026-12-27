@@ -68,9 +68,44 @@ public protocol DemoSource: AnyObject, Observable {
     /// Why there are no demos, while there are none.
     var problem: String? { get }
 
+    /// What is not on this Mac that demos of this kind need, if anything:
+    /// not a demo that is not running yet, but what no demo can be shown
+    /// without.
+    ///
+    /// The presenter is told of it where demos are bound to keys, before the
+    /// talk, and never in one.
+    var missing: DemoRequirement? { get }
+
     /// Looks again at which demos there are.
     ///
     /// It is asked to every few seconds, while the deck is previewed and while
     /// a talk plays.
     func refresh() async
+}
+
+extension DemoSource {
+    /// Nothing, unless the source says otherwise.
+    public var missing: DemoRequirement? { nil }
+}
+
+/// Something demos of a kind need that is not on this Mac, and how to come by
+/// it.
+public struct DemoRequirement: Equatable, Sendable {
+    /// What is needed, such as "Android needs adb".
+    public let title: String
+
+    /// How to come by it, in a sentence or two.
+    public let explanation: String
+
+    /// A command to run in a terminal that installs it, if there is one.
+    ///
+    /// It is shown to be copied, and never run.
+    public let command: String?
+
+    /// Creates a requirement to show the presenter.
+    public init(title: String, explanation: String, command: String? = nil) {
+        self.title = title
+        self.explanation = explanation
+        self.command = command
+    }
 }

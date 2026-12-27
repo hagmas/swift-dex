@@ -23,7 +23,7 @@ If the talk is about code or documents at hand, read them first. Do not make up 
 "${CLAUDE_PLUGIN_ROOT}/scripts/new-deck.sh" <folder> --title "<title>"
 ```
 
-Make it where the user says, or else in a new folder of its own named after the talk, in the current folder. If the current folder is inside a git repository that the talk is not part of, make it beside the repository instead. Add `--simulators` if the talk will show an app in an iOS simulator.
+Make it where the user says, or else in a new folder of its own named after the talk, in the current folder. If the current folder is inside a git repository that the talk is not part of, make it beside the repository instead. Add `--simulators` if the talk will show an app in an iOS simulator, and `--android` if in an Android emulator.
 
 Then, in the new folder, run `swift build`. The first time takes about half a minute, and it fetches SwiftDex's documentation too.
 

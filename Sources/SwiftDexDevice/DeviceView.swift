@@ -28,14 +28,18 @@ package struct DeviceView: View {
     /// What the device is called while there is none, such as "simulator".
     let kind: String
 
+    /// Whose device is drawn while there is none.
+    let make: DeviceMake
+
     /// How long the device takes to turn.
     static let turnDuration = 0.45
 
     /// How long a device that folds takes to fold or open.
     static let foldDuration = 0.6
 
-    package init(_ device: (any ConnectedDevice)?, isConnecting: Bool, kind: String) {
+    package init(_ device: (any ConnectedDevice)?, isConnecting: Bool, kind: String, make: DeviceMake = .apple) {
         self.device = device
+        self.make = make
         self.isConnecting = isConnecting
         self.kind = kind
     }
@@ -47,7 +51,7 @@ package struct DeviceView: View {
     }
 
     private func drawn(turns: Int) -> some View {
-        let frame = device?.frame ?? .empty
+        let frame = device?.frame ?? .empty(make)
         return GeometryReader { proxy in
             let width = frame.screenWidth(fitting: proxy.size, quarterTurns: turns)
             ZStack {
@@ -92,11 +96,14 @@ struct DeviceNotice: View {
 
 extension DeviceFrame {
     /// The device drawn while there is none: a phone.
-    static let empty = DeviceFrame(
-        family: .phone,
-        screenSize: CGSize(width: 1206, height: 2622),
-        cornerRadiusFraction: 0.15
-    )
+    static func empty(_ make: DeviceMake) -> DeviceFrame {
+        DeviceFrame(
+            family: .phone,
+            screenSize: CGSize(width: 1206, height: 2622),
+            cornerRadiusFraction: make == .android ? 0.093 : 0.15,
+            make: make
+        )
+    }
 }
 
 /// Counts a device's quarter turns on from the last, rather than taking them

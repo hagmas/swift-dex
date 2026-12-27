@@ -24,6 +24,8 @@ targets:
         product: SwiftDexPresenter
       - package: SwiftDex
         product: SwiftDexSimulator
+      - package: SwiftDex
+        product: SwiftDexAndroid
     sources:
         - SwiftDexExample
 

@@ -5,6 +5,16 @@ package enum DeviceFamily: Sendable {
     case phone, tablet
 }
 
+/// Whose devices one is drawn after: their metal, and where their buttons
+/// are.
+package enum DeviceMake: Sendable {
+    /// Bright metal, right around the glass.
+    case apple
+
+    /// Dark metal, a thin bright edge with a wider, darker ring inside it.
+    case android
+}
+
 /// The shape of a device drawn around a device's screen: how wide its
 /// glass and its band are, and where its buttons stand.
 ///
@@ -31,6 +41,26 @@ package struct DeviceFrame: Equatable {
     /// not.
     let cover: Cover?
 
+    /// Whose devices it is drawn after.
+    let make: DeviceMake
+
+    /// The hole in the screen its camera looks out of, where the picture of
+    /// the screen does not have it.
+    let camera: Camera?
+
+    /// A round hole in the screen, as it stands upright, in the same units
+    /// as the screen's size.
+    package struct Camera: Equatable, Sendable {
+        /// Its middle, from the screen's top left.
+        package let center: CGPoint
+        package let radius: CGFloat
+
+        package init(center: CGPoint, radius: CGFloat) {
+            self.center = center
+            self.radius = radius
+        }
+    }
+
     /// The outer screen of a device that folds.
     package struct Cover: Equatable {
         /// Its size as it stands upright, in the same units as the inner
@@ -42,11 +72,20 @@ package struct DeviceFrame: Equatable {
         }
     }
 
-    package init(family: DeviceFamily, screenSize: CGSize, cornerRadiusFraction: CGFloat, cover: Cover? = nil) {
+    package init(
+        family: DeviceFamily,
+        screenSize: CGSize,
+        cornerRadiusFraction: CGFloat,
+        cover: Cover? = nil,
+        make: DeviceMake = .apple,
+        camera: Camera? = nil
+    ) {
         self.family = family
         self.screenSize = screenSize
         self.cornerRadiusFraction = cornerRadiusFraction
         self.cover = cover
+        self.make = make
+        self.camera = camera
     }
 
     /// A button on the device's side.
@@ -60,8 +99,13 @@ package struct DeviceFrame: Equatable {
         let length: CGFloat
     }
 
-    /// The black glass between the screen and the body.
+    /// What is between the screen and the band: the black glass, and the ring
+    /// around it if there is one.
     var bezel: CGFloat { family == .tablet ? 0.02 : 0.025 }
+
+    /// The darker ring of metal inside the band, which Android's devices are
+    /// drawn with: it takes the outer part of the bezel.
+    var ring: CGFloat { make == .android ? bezel * 0.58 : 0 }
 
     /// The metal band around the edge.
     var band: CGFloat { 0.007 }
@@ -75,11 +119,21 @@ package struct DeviceFrame: Equatable {
     /// The buttons: on an iPhone, the action button and the volume buttons on
     /// the left and the side button on the right; on an iPad, the top button
     /// at the top, near its right end, and the volume buttons at the top of
-    /// the right side; none yet on a device that folds.
+    /// the right side; on an Android phone, the power button on the right,
+    /// over the volume buttons, which are one; none on an Android tablet, as
+    /// they are anywhere, and none yet on a device that folds.
     var buttons: [Button] {
         // Where a device that folds has its buttons is not drawn yet.
         if cover != nil {
             return []
+        }
+        if make == .android {
+            return family == .tablet
+                ? []
+                : [
+                    Button(edge: .trailing, start: 0.31, length: 0.052),
+                    Button(edge: .trailing, start: 0.427, length: 0.133),
+                ]
         }
         return switch family {
         case .tablet:

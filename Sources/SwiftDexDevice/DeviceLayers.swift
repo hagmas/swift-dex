@@ -39,6 +39,10 @@ package final class DeviceLayers {
     private let backGlass = CAShapeLayer()
     private var buttons: [CALayer] = []
 
+    /// The hole the camera looks out of, on the screen, so that it turns with
+    /// it.
+    private let camera = CAShapeLayer()
+
     /// The device the layers are laid out for, so that its parts are made
     /// only when it changes.
     private var frame: DeviceFrame?
@@ -73,9 +77,10 @@ package final class DeviceLayers {
             face.isDoubleSided = false
             back.addSublayer(face)
         }
-        Slab.paint(backBody)
         backBody.mask = backBodyShape
         backGlass.fillColor = NSColor.black.cgColor
+        camera.fillColor = NSColor.black.cgColor
+        camera.isDoubleSided = false
         // Unrounded and clear: the surface is rounded by its own mask, on
         // each corner as the screen is, and where it is clear the glass
         // shows.
@@ -120,6 +125,7 @@ package final class DeviceLayers {
         let bodyRadius = radius + bezel + band
         let screenRect = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
         let angle = turns * .pi / 2
+        layCamera(frame, screenWidth: width)
 
         guard let cover = frame.cover else {
             layer.sublayerTransform = CATransform3DIdentity
@@ -129,6 +135,7 @@ package final class DeviceLayers {
                 screen: screenRect,
                 radius: (bodyRadius, radius),
                 band: band,
+                ring: width * frame.ring,
                 hinge: nil,
                 thickness: thickness,
                 shadowFall: width * 0.02,
@@ -167,6 +174,7 @@ package final class DeviceLayers {
             screen: topScreen.extended(by: lap, past: .maxYEdge),
             radius: (bodyRadius, radius),
             band: band,
+            ring: width * frame.ring,
             hinge: Slab.Hinge(edge: .maxYEdge, rounding: rounding, lap: lap),
             thickness: thickness,
             shadowFall: width * 0.02,
@@ -179,6 +187,7 @@ package final class DeviceLayers {
             screen: bottomScreen.extended(by: lap, past: .minYEdge),
             radius: (bodyRadius, radius),
             band: band,
+            ring: width * frame.ring,
             hinge: Slab.Hinge(edge: .minYEdge, rounding: rounding, lap: lap),
             thickness: thickness,
             shadowFall: width * 0.02,
@@ -301,13 +310,18 @@ package final class DeviceLayers {
         buttons = frame.buttons.flatMap { _ in
             (0..<Self.buttonSlices).map { index in
                 let button = CALayer()
-                let shade = 0.42 - 0.1 * CGFloat(index) / CGFloat(Self.buttonSlices - 1)
+                let front = frame.make == .android ? 0.36 : 0.42
+                let shade = front - 0.1 * CGFloat(index) / CGFloat(Self.buttonSlices - 1)
                 button.backgroundColor = NSColor(white: shade, alpha: 1).cgColor
                 button.cornerCurve = .continuous
                 return button
             }
         }
         buttons.forEach { top.layer.addSublayer($0) }
+        for slab in [top, bottom] {
+            slab.paint(after: frame.make)
+        }
+        Slab.paint(backBody, after: frame.make)
         bottom.layer.isHidden = frame.cover == nil
         if frame.cover != nil {
             bottom.layer.addSublayer(back)
@@ -316,6 +330,27 @@ package final class DeviceLayers {
             back.removeFromSuperlayer()
         }
         top.screen.contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1)
+    }
+
+    private func layCamera(_ frame: DeviceFrame, screenWidth width: CGFloat) {
+        guard let hole = frame.camera, frame.screenSize.width > 0 else {
+            camera.removeFromSuperlayer()
+            return
+        }
+        if camera.superlayer == nil {
+            // Under the dot that shows a touch.
+            top.screen.insertSublayer(camera, at: 0)
+        }
+        let scale = width / frame.screenSize.width
+        camera.path = CGPath(
+            ellipseIn: CGRect(
+                x: (hole.center.x - hole.radius) * scale,
+                y: (hole.center.y - hole.radius) * scale,
+                width: 2 * hole.radius * scale,
+                height: 2 * hole.radius * scale
+            ),
+            transform: nil
+        )
     }
 
     private func layButtons(_ frame: DeviceFrame, body bodySize: CGSize, depth: CGFloat, thickness: CGFloat) {
@@ -401,6 +436,7 @@ private final class Slab {
     private let shadow = CALayer()
     private let body = CAGradientLayer()
     private let bodyShape = CAShapeLayer()
+    private let ring = CAShapeLayer()
     private let glass = CAShapeLayer()
     private var slices: [CAShapeLayer] = []
 
@@ -411,29 +447,44 @@ private final class Slab {
         shadow.shadowColor = NSColor.black.cgColor
         shadow.shadowOpacity = 0.45
         layer.addSublayer(shadow)
-        for index in 0..<Self.sliceCount {
+        for _ in 0..<Self.sliceCount {
             let slice = CAShapeLayer()
-            let shade = 0.34 - 0.14 * CGFloat(index) / CGFloat(Self.sliceCount - 1)
-            slice.fillColor = NSColor(white: shade, alpha: 1).cgColor
             slices.append(slice)
             layer.addSublayer(slice)
         }
-        Self.paint(body)
         body.mask = bodyShape
+        ring.fillColor = NSColor(srgbRed: 0.337, green: 0.345, blue: 0.361, alpha: 1).cgColor
         glass.fillColor = NSColor.black.cgColor
         // Clear, as the glass behind it is black: black of its own would
         // darken its smoothed edge at a hinge.
         screen.contentsGravity = .resize
         screen.mask = screenShape
-        for face in [body, glass, screen] {
+        for face in [body, ring, glass, screen] {
             face.isDoubleSided = false
             layer.addSublayer(face)
         }
     }
 
+    /// Paints the metal as a make's is.
+    func paint(after make: DeviceMake) {
+        Self.paint(body, after: make)
+        let front = make == .android ? 0.27 : 0.34
+        for (index, slice) in slices.enumerated() {
+            let shade = front - 0.14 * CGFloat(index) / CGFloat(Self.sliceCount - 1)
+            slice.fillColor = NSColor(white: shade, alpha: 1).cgColor
+        }
+    }
+
     /// Paints a layer as the metal band of a device.
-    static func paint(_ body: CAGradientLayer) {
-        body.colors = [0.6, 0.34, 0.55].map { NSColor(white: $0, alpha: 1).cgColor }
+    static func paint(_ body: CAGradientLayer, after make: DeviceMake) {
+        let colors: [NSColor] =
+            switch make {
+            case .apple: [0.6, 0.34, 0.55].map { NSColor(white: $0, alpha: 1) }
+            case .android:
+                // A little blue, as graphite is.
+                [0.55, 0.4, 0.51].map { NSColor(srgbRed: $0 - 0.02, green: $0 - 0.01, blue: $0 + 0.01, alpha: 1) }
+            }
+        body.colors = colors.map(\.cgColor)
         body.startPoint = CGPoint(x: 0, y: 0)
         body.endPoint = CGPoint(x: 1, y: 1)
     }
@@ -475,6 +526,7 @@ private final class Slab {
         screen screenRect: CGRect,
         radius: (body: CGFloat, screen: CGFloat),
         band: CGFloat,
+        ring ringWidth: CGFloat,
         hinge: Hinge?,
         thickness: CGFloat,
         shadowFall: CGFloat,
@@ -489,26 +541,29 @@ private final class Slab {
         }
         body.frame = rect
         bodyShape.path = bodyPath
-        // The glass runs on across the hinge: it is inset from the band only
-        // on the other sides.
-        var glassRect = rect.insetBy(dx: band, dy: 0)
-        if hinge?.edge != .minYEdge {
-            glassRect.origin.y += band
-            glassRect.size.height -= band
+        ring.isHidden = ringWidth == 0
+        for (shape, inset) in [(ring, band), (glass, band + ringWidth)] {
+            // It runs on across the hinge: it is inset only on the other
+            // sides.
+            var inner = rect.insetBy(dx: inset, dy: 0)
+            if hinge?.edge != .minYEdge {
+                inner.origin.y += inset
+                inner.size.height -= inset
+            }
+            if hinge?.edge != .maxYEdge {
+                inner.size.height -= inset
+            }
+            if let hinge {
+                inner = inner.extended(by: hinge.lap / 2, past: hinge.edge)
+            }
+            shape.frame = inner
+            shape.path = Self.path(
+                in: CGRect(origin: .zero, size: inner.size),
+                radius: radius.body - inset,
+                hingeRadius: max(radius.body * (hinge?.rounding ?? 1) - inset, 0),
+                hingeEdge: hinge?.edge
+            )
         }
-        if hinge?.edge != .maxYEdge {
-            glassRect.size.height -= band
-        }
-        if let hinge {
-            glassRect = glassRect.extended(by: hinge.lap / 2, past: hinge.edge)
-        }
-        glass.frame = glassRect
-        glass.path = Self.path(
-            in: CGRect(origin: .zero, size: glassRect.size),
-            radius: radius.body - band,
-            hingeRadius: max(radius.body * (hinge?.rounding ?? 1) - band, 0),
-            hingeEdge: hinge?.edge
-        )
         screen.frame = screenRect
         screenShape.path = Self.path(
             in: CGRect(origin: .zero, size: screenRect.size),

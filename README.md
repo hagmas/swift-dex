@@ -26,7 +26,7 @@ A slide can be larger than the screen, with a camera that pans over it and zooms
 
 ### Shows the real thing
 
-Bring up a running iOS simulator or a live web page with a key, over the slides or beside them, and use it in front of the audience.
+Bring up a running iOS simulator, an Android emulator or a live web page with a key, over the slides or beside them, and use it in front of the audience.
 
 ![An iPhone over the slides, blurred behind it, touched and turned](https://github.com/user-attachments/assets/e6f5e4b7-3828-458e-aae0-9f18a64a6b89)
 
@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/hagmas/swift-dex/main/plugin/script
 cd my-talk && swift run Talk
 ```
 
-It is a Swift package, with no Xcode project: write the slides in `Sources/Slides` with any editor, or open `Package.swift` in Xcode. `swift run Export` exports them. Add `--simulators` to show iOS simulators in the talk.
+It is a Swift package, with no Xcode project: write the slides in `Sources/Slides` with any editor, or open `Package.swift` in Xcode. `swift run Export` exports them. Add `--simulators` to show iOS simulators in the talk, and `--android` to show Android emulators.
 
 ## Add it to an app of your own
 
@@ -158,10 +158,11 @@ Add only the ones you use.
 | [SwiftDex](Sources/SwiftDex/README.md) | Decks, slides, and what moves in them |
 | [SwiftDexPresenter](Sources/SwiftDexPresenter/README.md) | Giving the talk: its windows, keys, notes and demos, web pages included |
 | [SwiftDexSimulator](Sources/SwiftDexSimulator/README.md) | Running iOS simulators, as demos in a talk |
+| [SwiftDexAndroid](Sources/SwiftDexAndroid/README.md) | Running Android emulators, as demos in a talk |
 | [SwiftDexExport](Sources/SwiftDexExport/README.md) | Movies, gifs and PDFs of a deck |
 | [Loom](Sources/Loom/README.md) | Figures of nodes and lines. It can be used without SwiftDex |
 
-`SwiftDexSimulator` uses Xcode's private frameworks. An app that does not add it has none of them in it.
+`SwiftDexSimulator` uses Xcode's private frameworks. An app that does not add it has none of them in it. `SwiftDexAndroid` includes [scrcpy](https://github.com/Genymobile/scrcpy)'s server, under the Apache License 2.0.
 
 ## Example deck
 

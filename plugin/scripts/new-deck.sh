@@ -14,6 +14,7 @@ Makes a new SwiftDex deck.
 
   --title <title>       The talk's title (default: the folder's name)
   --simulators          Lets the talk show running iOS simulators
+  --android             Lets the talk show running Android emulators
   --swift-dex <folder>  Uses a copy of swift-dex on this Mac, not GitHub's
 USAGE
 }
@@ -26,6 +27,7 @@ fail() {
 folder=""
 title=""
 simulators=false
+android=false
 local_copy=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -44,6 +46,7 @@ while [ $# -gt 0 ]; do
             shift
             ;;
         --simulators) simulators=true ;;
+        --android) android=true ;;
         -*) fail "there is no option $1" ;;
         *)
             [ -z "$folder" ] || fail "only one folder can be given; quote a name with spaces"
@@ -89,16 +92,27 @@ else
     source=".build/checkouts/swift-dex"
 fi
 
-simulator_product=""
-simulator_import=""
-demos=""
-if $simulators; then
-    simulator_product="
-                .product(name: \"SwiftDexSimulator\", package: \"$package\"),"
-    simulator_import="
-import SwiftDexSimulator"
-    demos=", demos: [.simulators]"
+demo_products=""
+imports="import SwiftDexPresenter"
+sources=""
+# In the order of their names, as imports are.
+if $android; then
+    demo_products="
+                .product(name: \"SwiftDexAndroid\", package: \"$package\"),"
+    imports="import SwiftDexAndroid
+$imports"
 fi
+if $simulators; then
+    demo_products="$demo_products
+                .product(name: \"SwiftDexSimulator\", package: \"$package\"),"
+    imports="$imports
+import SwiftDexSimulator"
+    sources=".simulators"
+fi
+if $android; then
+    sources="${sources:+$sources, }.android"
+fi
+demos="${sources:+, demos: [$sources]}"
 
 mkdir -p "$folder/Sources/Slides/Resources" "$folder/Sources/Talk" "$folder/Sources/Export" "$folder/Scripts"
 cd "$folder"
@@ -131,7 +145,7 @@ let package = Package(
             name: "Talk",
             dependencies: [
                 "Slides",
-                .product(name: "SwiftDexPresenter", package: "$package"),$simulator_product
+                .product(name: "SwiftDexPresenter", package: "$package"),$demo_products
             ]
         ),
         // Exports it: swift run Export
@@ -149,7 +163,7 @@ SWIFT
 
 cat > Sources/Talk/TalkApp.swift <<SWIFT
 import Slides
-import SwiftDexPresenter$simulator_import
+$imports
 import SwiftUI
 
 @main

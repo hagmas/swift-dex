@@ -46,6 +46,7 @@
 		8694581A2D3B2A70D7DCFEDA /* AboutTransition.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2C23E7D5C1B84F8C87E8CC6 /* AboutTransition.swift */; };
 		87797A72EF44C7BC18F1760F /* SlideFigureStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11B4301B10FD5F3121658F6 /* SlideFigureStyles.swift */; };
 		8AFBCEE242DF52041D4AA5D5 /* ElementTransition+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D1F2148F8EBF20D2C49FEF /* ElementTransition+Extensions.swift */; };
+		904B2A340D501391C3267747 /* SwiftDexAndroid in Frameworks */ = {isa = PBXBuildFile; productRef = 2EEA4A46B9FF60E97915EFDF /* SwiftDexAndroid */; };
 		93912B3C4425A6203FC96450 /* SwiftDexExampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BD7255273A93DB0FEF98C81 /* SwiftDexExampleApp.swift */; };
 		93CB059A502685A6FDFC0FA8 /* Panel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F2CE439EE6AA56C85CD3161 /* Panel.swift */; };
 		93EB87A547FCDAFA077B9A1A /* cat-chan.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 69FE6C82C9FB80970BECBC0B /* cat-chan.mp4 */; };
@@ -139,6 +140,7 @@
 				6118543FB2ED7015F30E309F /* Loom in Frameworks */,
 				253759F4F60E7E9A1B1AE34F /* SwiftDexPresenter in Frameworks */,
 				F46445BFC7A6036D731F2C7C /* SwiftDexSimulator in Frameworks */,
+				904B2A340D501391C3267747 /* SwiftDexAndroid in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -351,6 +353,7 @@
 				C128EA7F3E6D3B8D52E85EDE /* Loom */,
 				1B585805723DB15C8BC217F4 /* SwiftDexPresenter */,
 				0F7BC39E99BDC2B578EE2307 /* SwiftDexSimulator */,
+				2EEA4A46B9FF60E97915EFDF /* SwiftDexAndroid */,
 			);
 			productName = SwiftDexExample;
 			productReference = 1CF0C9952FE28D81CF2AAC16 /* SwiftDexExample.app */;
@@ -739,6 +742,10 @@
 		1B585805723DB15C8BC217F4 /* SwiftDexPresenter */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SwiftDexPresenter;
+		};
+		2EEA4A46B9FF60E97915EFDF /* SwiftDexAndroid */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SwiftDexAndroid;
 		};
 		7612A4E2889AC006DD759B1D /* SwiftDexExport */ = {
 			isa = XCSwiftPackageProductDependency;
