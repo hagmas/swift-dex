@@ -17,13 +17,12 @@ struct AboutVideo: StandardLayoutSlide {
         }
     }
 
-    // A video is an ordinary element: the same identity takes Apply, PlayVideo,
-    // and Camera, and playback keeps running across the later clicks.
+    // A video is an ordinary element: the same identity takes Camera and
+    // PlayVideo, and playback keeps running as the camera goes back.
     @ActionContainerBuilder
     var actionContainer: ActionContainer {
-        Apply(.fade, to: .video)
-        PlayVideo(.video)
         Camera(.zoom(to: .video, ratio: 0.8))
+        PlayVideo(.video)
         Camera(.reset)
     }
 }
