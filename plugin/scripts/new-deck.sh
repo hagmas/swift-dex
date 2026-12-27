@@ -319,6 +319,7 @@ A talk made with [SwiftDex](https://github.com/hagmas/swift-dex): slides written
 ## Commands
 
 - \`swift run Talk\`: open the deck to look through it and present it. It runs until it is quit, so run it in the background
+- \`swift run Export\`: open the exporter's window, to choose what to export and how. It too runs until it is quit
 - \`swift run Export --format pdf --output out\`: draw every slide to a PDF, a page a slide, with every click played. \`--pdf-pages clicks\` draws a page a click. Both write the same file
 - \`swift Scripts/pages.swift "out/$file.pdf"\`: draw the PDF's pages to images, to look at them
 - \`swift run Export --format gif --slide 3 --width 960 --output out\`: record slide 3 (from 1) to a gif, which needs gifski, or with \`--format mov\` to a movie. It records a window: the mouse and the keyboard are left alone until it is done
