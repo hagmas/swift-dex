@@ -288,10 +288,7 @@ SWIFT
 
 # Git and SwiftPM both pass over an empty folder.
 cat > Sources/Slides/Resources/README.md <<'MD'
-Images and videos for the slides go here.
-
-- An image: `Image(nsImage: Bundle.module.image(forResource: "photo")!)`, for `photo.png`
-- A video, or any other file: `Bundle.module.url(forResource: "clip", withExtension: "mp4")`
+Images and videos for the slides go here. AGENTS.md says how a slide shows one.
 MD
 
 cat > Scripts/pages.swift <<'SWIFT'
@@ -347,6 +344,15 @@ They write to caches outside this folder and open windows, so in a sandbox they 
 - \`Sources/Slides/\`: the deck, a file a slide. \`MyDeck.swift\` has their order and the transitions between them, \`MyDeckStyle.swift\` the fonts and colors
 - \`Sources/Slides/Resources/\`: images and videos
 - \`Sources/Talk/\`, \`Sources/Export/\`: the two apps. They seldom need a change
+
+## Adding an image or a video
+
+Put the file in \`Sources/Slides/Resources/\`: the next build takes it in, with nothing to register. A slide shows it from \`Bundle.module\`:
+
+- An image, \`photo.png\`: \`Image(nsImage: Bundle.module.image(forResource: "photo")!)\`. Not \`Image("photo", bundle: .module)\`, which looks only in asset catalogs, as the example deck has, and here draws nothing, without an error
+- A gif, \`clip.gif\`: \`GifView(name: "clip", bundle: .module)\`
+- A video, \`clip.mp4\`: \`VideoView(name: "clip", bundle: .module, elementID: .clip)\`
+- Any other file: \`Bundle.module.url(forResource: "data", withExtension: "json")\`
 
 ## SwiftDex's documentation
 
