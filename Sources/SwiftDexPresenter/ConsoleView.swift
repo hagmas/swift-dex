@@ -78,7 +78,7 @@ struct ConsoleView<D: Deck>: View {
                     HStack(spacing: 4) {
                         Text("⌘\(demo.key)")
                             .monospacedDigit()
-                        Image(systemName: demo.systemImage)
+                        talk.demos?.icon(of: demo)
                     }
                 }
                 .toggleStyle(.button)

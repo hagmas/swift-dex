@@ -25,7 +25,7 @@ public final class SimulatorSource: DemoSource {
     public let name = "Simulator"
 
     /// The symbol that stands for them in that menu.
-    public let systemImage = "iphone"
+    public let systemImage = "apple.logo"
 
     /// The simulators that are running, as last looked at.
     private(set) var simulators: [SimulatorDemo] = []
@@ -95,7 +95,7 @@ final class SimulatorDemo: Demo {
 
     var detail: String? { device.runtimeName }
 
-    let systemImage = "iphone"
+    let systemImage = "apple.logo"
 
     /// Whether it is connected, or being connected to.
     var isInUse: Bool {

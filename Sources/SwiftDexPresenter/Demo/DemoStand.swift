@@ -51,6 +51,12 @@ final class DemoStand {
         bound.contains { $0.source == source.name && $0.demoID == demo.id }
     }
 
+    /// The picture that stands for a bound demo: its source's, whether or not
+    /// the demo is there.
+    func icon(of demo: BoundDemo) -> Image {
+        sources.first { $0.name == demo.source }?.icon ?? Image(systemName: demo.systemImage)
+    }
+
     /// Binds a demo to the first free key, if there is one, and connects to
     /// it.
     func bind(_ demo: any Demo, of source: any DemoSource) {
