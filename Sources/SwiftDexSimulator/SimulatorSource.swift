@@ -1,5 +1,6 @@
 import Foundation
 import SimulatorBridge
+import SwiftDexDevice
 import SwiftDexPresenter
 import SwiftUI
 
@@ -136,14 +137,14 @@ final class SimulatorDemo: Demo {
     }
 
     var body: some View {
-        SimulatorDeviceView(simulator: connected, isConnecting: isInUse)
+        DeviceView(connected, isConnecting: isInUse, kind: "simulator")
             // Made again for another connection, since its layers are its
             // simulator's for good.
             .id(connected.map(ObjectIdentifier.init))
     }
 
     var controls: some View {
-        SimulatorControls(simulator: connected)
+        DeviceControls(connected, kind: "simulator")
     }
 }
 

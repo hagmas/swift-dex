@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 
+@testable import SwiftDexDevice
 @testable import SwiftDexPresenter
 @testable import SwiftDexSimulator
 
@@ -19,13 +20,13 @@ final class SideBySideTouchTests: XCTestCase {
         // Clear of the notice in the middle that no simulator is connected.
         let point = CGPoint(x: layout.column.midX, y: layout.column.minY + layout.column.height / 4)
         let hit = try XCTUnwrap(window.contentView).hitTest(point)
-        XCTAssertTrue(hit is SimulatorDeviceLayerView, "\(String(describing: hit))")
+        XCTAssertTrue(hit is DeviceLayerView, "\(String(describing: hit))")
     }
 
     func test_aClickOnTheDevice_reachesIt_overTheSlides() throws {
         let hit = try XCTUnwrap(window(.overSlides).contentView)
             .hitTest(CGPoint(x: viewport.width / 2, y: viewport.height / 4))
-        XCTAssertTrue(hit is SimulatorDeviceLayerView, "\(String(describing: hit))")
+        XCTAssertTrue(hit is DeviceLayerView, "\(String(describing: hit))")
     }
 
     private func window(_ style: DemoStyle) -> NSWindow {

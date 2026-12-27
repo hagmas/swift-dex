@@ -1,18 +1,17 @@
 import AppKit
 import QuartzCore
-import SimulatorBridge
 import SwiftUI
 
 /// A device drawn in layers around its screen, upright, and turned as one.
 ///
 /// The device has depth: its body is a face with slices behind it, and its
 /// buttons stand out from its side part way back, so it reads as a solid
-/// when it is seen at an angle. An iPhone or an iPad is one slab, seen from
+/// when it is seen at an angle. A phone or a tablet is one slab, seen from
 /// the front. A device that folds is two, one for each half of its inner
 /// screen, folded at the hinge between them and seen in perspective; its
 /// outer screen is on the back of the half that turns over to close it.
 @MainActor
-final class DeviceLayers {
+package final class DeviceLayers {
     /// The device, laid out around its middle.
     ///
     /// It flattens what is in it into one picture, in perspective for a
@@ -23,7 +22,7 @@ final class DeviceLayers {
     /// depth.
     private let device = CATransformLayer()
 
-    /// The slab of an iPhone or an iPad, or the half of a folding device's
+    /// The slab of a phone or a tablet, or the half of a folding device's
     /// inner screen that stays put as it closes.
     private let top = Slab()
 
@@ -52,7 +51,7 @@ final class DeviceLayers {
 
     /// The quarter turns, clockwise, the outer screen stands from the inner
     /// one's frame: it is set across the half it is on.
-    static let coverTurns = -1
+    package static let coverTurns = -1
 
     /// How round the corners at a closed device's spine are, as a fraction
     /// of those of its other corners.

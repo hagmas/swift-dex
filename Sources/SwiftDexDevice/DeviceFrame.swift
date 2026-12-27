@@ -1,20 +1,24 @@
-import SimulatorBridge
 import SwiftUI
 
-/// The shape of a device drawn around a simulator's screen: how wide its
+/// Whether a device is a phone or a tablet.
+package enum DeviceFamily: Sendable {
+    case phone, tablet
+}
+
+/// The shape of a device drawn around a device's screen: how wide its
 /// glass and its band are, and where its buttons stand.
 ///
 /// Every measure is a fraction of the screen's width as it stands upright,
 /// so the device is the same shape at any size and either way up. It is
-/// drawn, not a picture of one, and stands for any iPhone or iPad, not one
+/// drawn, not a picture of one, and stands for any phone or tablet, not one
 /// model.
 ///
 /// A device that folds is drawn open, with its hinge across the middle of
 /// its inner screen as that stands upright, and its outer screen on the back
 /// of the half that turns over to close it.
-struct DeviceFrame: Equatable {
-    /// Whether an iPhone or an iPad is drawn.
-    let family: SimulatorDeviceFamily
+package struct DeviceFrame: Equatable {
+    /// Whether a phone or a tablet is drawn.
+    let family: DeviceFamily
 
     /// The screen's size as it stands upright: only the ratio of its sides
     /// counts.
@@ -25,13 +29,24 @@ struct DeviceFrame: Equatable {
 
     /// The outer screen of a device that folds, or `nil` for one that does
     /// not.
-    var cover: Cover? = nil
+    let cover: Cover?
 
     /// The outer screen of a device that folds.
-    struct Cover: Equatable {
+    package struct Cover: Equatable {
         /// Its size as it stands upright, in the same units as the inner
         /// screen's: the two are drawn to one scale.
         let screenSize: CGSize
+
+        package init(screenSize: CGSize) {
+            self.screenSize = screenSize
+        }
+    }
+
+    package init(family: DeviceFamily, screenSize: CGSize, cornerRadiusFraction: CGFloat, cover: Cover? = nil) {
+        self.family = family
+        self.screenSize = screenSize
+        self.cornerRadiusFraction = cornerRadiusFraction
+        self.cover = cover
     }
 
     /// A button on the device's side.
@@ -73,7 +88,7 @@ struct DeviceFrame: Equatable {
                 Button(edge: .trailing, start: 0.067, length: 0.039),
                 Button(edge: .trailing, start: 0.116, length: 0.04),
             ]
-        default:
+        case .phone:
             [
                 Button(edge: .leading, start: 0.19, length: 0.045),
                 Button(edge: .leading, start: 0.26, length: 0.08),

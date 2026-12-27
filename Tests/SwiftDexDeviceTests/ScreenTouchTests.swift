@@ -1,7 +1,6 @@
-import SimulatorBridge
 import XCTest
 
-@testable import SwiftDexSimulator
+@testable import SwiftDexDevice
 
 final class ScreenTouchTests: XCTestCase {
     private let size = CGSize(width: 200, height: 400)
@@ -23,7 +22,7 @@ final class ScreenTouchTests: XCTestCase {
     }
 
     func test_aTouch_startingAboveTheBottom_isFromNoEdge() {
-        XCTAssertEqual(ScreenTouch.edge(startingAt: CGPoint(x: 0.5, y: 0.9), quarterTurns: 0), .none)
+        XCTAssertNil(ScreenTouch.edge(startingAt: CGPoint(x: 0.5, y: 0.9), quarterTurns: 0))
     }
 
     // An interface stood upright by a quarter turn clockwise has the device's
@@ -36,7 +35,7 @@ final class ScreenTouchTests: XCTestCase {
     }
 
     func test_aTouch_atTheDevicesBottom_onATurnedScreen_isFromNoEdge() {
-        XCTAssertEqual(ScreenTouch.edge(startingAt: CGPoint(x: 0.5, y: 0.99), quarterTurns: 1), .none)
+        XCTAssertNil(ScreenTouch.edge(startingAt: CGPoint(x: 0.5, y: 0.99), quarterTurns: 1))
     }
 
     func test_theBottomAsShown_isTheDevicesEdgeThatIsDown() {
@@ -44,17 +43,6 @@ final class ScreenTouchTests: XCTestCase {
         XCTAssertEqual(ScreenTouch.upright(.bottom, quarterTurns: 1), .right)
         XCTAssertEqual(ScreenTouch.upright(.bottom, quarterTurns: 2), .top)
         XCTAssertEqual(ScreenTouch.upright(.bottom, quarterTurns: 3), .left)
-        XCTAssertEqual(ScreenTouch.upright(.none, quarterTurns: 1), .none)
-    }
-
-    func test_turningClockwise_goesRoundTheFourWaysUp() {
-        var orientation = SimulatorScreenOrientation.portrait
-        var turns: [Int] = []
-        for _ in 0..<4 {
-            orientation = orientation.turnedClockwise
-            turns.append(orientation.quarterTurns)
-        }
-        XCTAssertEqual(turns, [1, 2, 3, 0])
     }
 
     func test_aDevice_fitsTheSpace_whicheverWayItIsTurned() {

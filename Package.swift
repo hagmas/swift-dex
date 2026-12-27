@@ -69,17 +69,26 @@ let package = Package(
             name: "SwiftDexPresenterTests",
             dependencies: ["SwiftDexPresenter"]
         ),
+        // A phone or a tablet drawn around its live screen, touched, turned and
+        // folded: what every kind of device shown as a demo shares. It knows
+        // neither where the screen comes from nor what a touch is sent to,
+        // and is no product: only the modules that do lean on it.
+        .target(name: "SwiftDexDevice"),
+        .testTarget(
+            name: "SwiftDexDeviceTests",
+            dependencies: ["SwiftDexDevice"]
+        ),
         // Running simulators, as demos to show in a talk. The presenter knows
         // only that there are demos: an app that shows no simulator does not
         // import this, and has nothing of Xcode's private frameworks in it.
         .target(
             name: "SwiftDexSimulator",
-            dependencies: ["SwiftDexPresenter", "SimulatorBridge"],
+            dependencies: ["SwiftDexPresenter", "SwiftDexDevice", "SimulatorBridge"],
             exclude: ["README.md"]
         ),
         .testTarget(
             name: "SwiftDexSimulatorTests",
-            dependencies: ["SwiftDexSimulator", "SwiftDexPresenter", "SimulatorBridge"]
+            dependencies: ["SwiftDexSimulator", "SwiftDexDevice", "SwiftDexPresenter", "SimulatorBridge"]
         ),
         // What SwiftDexSimulator needs of Xcode's private simulator frameworks, to
         // show a running simulator in a talk: in Objective-C, which reaches
