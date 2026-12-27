@@ -325,12 +325,16 @@ cat > .gitignore <<'IGNORE'
 out/
 IGNORE
 
-cat > CLAUDE.md <<MD
+# What Codex and others read; Claude Code reads it through CLAUDE.md.
+echo '@AGENTS.md' > CLAUDE.md
+cat > AGENTS.md <<MD
 # $title
 
 A talk made with [SwiftDex](https://github.com/hagmas/swift-dex): slides written in SwiftUI. It is a Swift package, with no Xcode project.
 
 ## Commands
+
+They write to caches outside this folder and open windows, so in a sandbox they fail: ask to run them outside it.
 
 - \`swift run Talk\`: open the deck to look through it and present it. It runs until it is quit, so run it in the background
 - \`swift run Export\`: open the exporter's window, to choose what to export and how. It too runs until it is quit
