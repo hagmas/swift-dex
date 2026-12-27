@@ -17,6 +17,11 @@ struct KeyBindingsView: View {
             // An app that has nothing to bind them to has no use for these.
             if !stand.sources.isEmpty {
                 Section {
+                    ForEach(stand.sources, id: \.name) { source in
+                        if let missing = source.missing {
+                            MissingRow(missing: missing)
+                        }
+                    }
                     if stand.bound.isEmpty {
                         Text("Add a demo to show it in the talk with ⌘ and a number.")
                             .foregroundStyle(.secondary)
@@ -70,7 +75,7 @@ struct KeyBindingsView: View {
             ForEach(stand.sources, id: \.name) { source in
                 Menu(source.name, systemImage: source.systemImage) {
                     if source.demos.isEmpty {
-                        Text(source.problem ?? "None found")
+                        Text(source.missing?.title ?? source.problem ?? "None found")
                     }
                     ForEach(source.demos, id: \.id) { demo in
                         Button(demo.detail.map { "\(demo.name) (\($0))" } ?? demo.name) {
@@ -89,6 +94,47 @@ struct KeyBindingsView: View {
         .fixedSize()
         .disabled(stand.freeKeys.isEmpty)
         .help("Bind a demo to ⌘ and a number")
+    }
+}
+
+/// What a kind of demo needs that is not on this Mac, and how to come by it.
+///
+/// It goes by itself once it is there, at the next look at the demos.
+private struct MissingRow: View {
+    let missing: DemoRequirement
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(missing.title)
+                    .fontWeight(.semibold)
+                Text(missing.explanation)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let command = missing.command {
+                    HStack(spacing: 8) {
+                        Text(command)
+                            .font(.callout.monospaced())
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Button("Copy", systemImage: "doc.on.doc") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(command, forType: .string)
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Copy the command")
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                }
+            }
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+        }
     }
 }
 

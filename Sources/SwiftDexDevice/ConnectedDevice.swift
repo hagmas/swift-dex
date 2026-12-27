@@ -36,12 +36,25 @@ package protocol ConnectedDevice: AnyObject, Observable {
     /// Goes home, as the Home button does.
     func pressHome()
 
+    /// Whether it has a way back to what was shown before, as Android's
+    /// devices do and Apple's do not.
+    var hasBack: Bool { get }
+
+    /// Goes back, as the Back button does, if there is one.
+    func pressBack()
+
     /// Turns the device a quarter turn clockwise.
     func turnClockwise()
 
     /// Opens a device that folds to the given angle, in degrees: 0 closed,
     /// 180 flat open.
     func open(to degrees: Double)
+}
+
+extension ConnectedDevice {
+    package var hasBack: Bool { false }
+
+    package func pressBack() {}
 }
 
 /// What a finger does at one moment of a touch.

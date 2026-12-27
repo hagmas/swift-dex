@@ -19,6 +19,7 @@ let package = Package(
         .library(name: "SwiftDexExport", targets: ["SwiftDexExport"]),
         .library(name: "SwiftDexPresenter", targets: ["SwiftDexPresenter"]),
         .library(name: "SwiftDexSimulator", targets: ["SwiftDexSimulator"]),
+        .library(name: "SwiftDexAndroid", targets: ["SwiftDexAndroid"]),
     ],
     targets: [
         // Each module's README is beside its sources, and no part of it.
@@ -89,6 +90,19 @@ let package = Package(
         .testTarget(
             name: "SwiftDexSimulatorTests",
             dependencies: ["SwiftDexSimulator", "SwiftDexDevice", "SwiftDexPresenter", "SimulatorBridge"]
+        ),
+        // Running Android emulators, as demos to show in a talk, through `adb`
+        // and scrcpy's server, which is here as scrcpy releases it, under
+        // its own license.
+        .target(
+            name: "SwiftDexAndroid",
+            dependencies: ["SwiftDexPresenter", "SwiftDexDevice"],
+            exclude: ["README.md"],
+            resources: [.copy("Resources/scrcpy")]
+        ),
+        .testTarget(
+            name: "SwiftDexAndroidTests",
+            dependencies: ["SwiftDexAndroid", "SwiftDexDevice", "SwiftDexPresenter"]
         ),
         // What SwiftDexSimulator needs of Xcode's private simulator frameworks, to
         // show a running simulator in a talk: in Objective-C, which reaches

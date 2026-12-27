@@ -45,7 +45,7 @@ While you type in something on a slide, such as a text field, the keys are its o
 
 ## Demos
 
-A demo is something live to show in the middle of a talk: a web page, or a [running iOS simulator](../SwiftDexSimulator/README.md). Say where demos come from:
+A demo is something live to show in the middle of a talk: a web page, a [running iOS simulator](../SwiftDexSimulator/README.md) or an [Android emulator](../SwiftDexAndroid/README.md). Say where demos come from:
 
 ```swift
 import SwiftDex
