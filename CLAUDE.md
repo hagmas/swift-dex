@@ -18,8 +18,9 @@ SwiftDex is a Swift Package Manager library for creating presentations in SwiftU
 - `SWIFT_DEX_DEVELOPMENT=1 swift build -c release` - Build with development dependencies
 
 ### Example Project
-- `make proj` - Generate Xcode project for the example app using XcodeGen
-- The example project is in `Examples/SwiftDexExample.xcodeproj`
+- `make example` - Open the example deck (`Examples/SwiftDexExample`, a package of its own, in the shape `new-deck.sh` gives a deck: a `Slides` library, a `Talk` app and an `Export` app). There is no Xcode project: Xcode opens its `Package.swift`
+- What is in `Slides` is found in `Bundle.module`, not the main bundle, so an image, a gif or a video is given `bundle: .module`
+- `plugin/skills/example/scripts/example.sh` - Get the example deck from GitHub into `~/Library/Caches/swift-dex/example`, or bring it up to date, and open it. It is what the plugin's `example` skill runs, and works through `curl | bash` too
 
 ### Loom Lab
 - `make lab` - Open Loom's workbench (`Examples/LoomLab`, a package of its own): a figure played through its steps, with a meter for late frames
@@ -31,16 +32,16 @@ SwiftDex is a Swift Package Manager library for creating presentations in SwiftU
 - `make lab ARGS="--snapshot <folder>"` - Draw every scenario (a gallery of figure kinds) into images in the folder and quit, to look through how figures read. Each image is cut to its figure, lines that reach past the nodes included, by `FigureRenderer`. Add a scenario as a file of its own in `Examples/LoomLab/Sources/LoomLab/Gallery/` (its figure, node IDs and styles together): a type conforming to `Scenario`, which is made with a step and a routing, and listed in `scenarios`. Each image draws a scenario's last step with its own routing
 
 ### Export
-- `make export ARGS="--slide 4"` - Build the example deck's exporter app (`Examples/SwiftDexExampleExporter`) and record slide 4, numbered from 1 as the overview numbers them, to a `.mov` on the Desktop, then quit. One format at a time, and movies and gifs need `--slide`. `--slide 4,9` records several, one movie each, and a run such as `--slide 2-4` records slides 2 to 4 to one movie, through the transitions between them; `--format gif` writes gifs instead, made with gifski (`brew install gifski`), whose colours hold up on photos and video where ffmpeg's single palette dulls them; `--format pdf` draws every slide given (all, without `--slide`) to one PDF, as shapes and words rather than captured pixels, a page a slide with every click played, or a page a click with `--pdf-pages clicks`; `--output <folder>`, `--width`, `--fps`, `--lead`, `--interval` and `--tail` say where and how, and `--help` lists them
+- `make export ARGS="--slide 4"` - Build the example deck's exporter app (`Export` in `Examples/SwiftDexExample`) and record slide 4, numbered from 1 as the overview numbers them, to a `.mov` on the Desktop, then quit. One format at a time, and movies and gifs need `--slide`. `--slide 4,9` records several, one movie each, and a run such as `--slide 2-4` records slides 2 to 4 to one movie, through the transitions between them; `--format gif` writes gifs instead, made with gifski (`brew install gifski`), whose colours hold up on photos and video where ffmpeg's single palette dulls them; `--format pdf` draws every slide given (all, without `--slide`) to one PDF, as shapes and words rather than captured pixels, a page a slide with every click played, or a page a click with `--pdf-pages clicks`; `--output <folder>`, `--width`, `--fps`, `--lead`, `--interval` and `--tail` say where and how, and `--help` lists them
 - `make export` without arguments opens the exporter's window instead: the format from a menu, the slides to export ticked in a list (every slide for a PDF, none for movies and gifs), the one selected played in a preview a click at a time, the format's settings beside it, and along the bottom the arguments that would export the same from a script. Movies and gifs are recorded in a second window, opened at the movie's size only while it records; a PDF is drawn from the preview. The CLI and the window share `ExportSettings`, and `ExportSettings.arguments` turns settings back into arguments
 - A slide or a run is recorded from where its first slide starts, one click after another, until the last slide's last click has played out; the transition into the first slide is not. The exporter captures its own window, which needs no screen-recording permission, so the window must stay on screen while it records, and floats over other apps' windows until it is done: one that is covered stops its shaders and `TimelineView`s
 
 ### New decks and the plugin for Claude Code and Codex
 - `plugin/skills/new-deck/scripts/new-deck.sh <folder> --title "<title>"` - Make a deck of its own outside this repository: a Swift package with a `Slides` library, a `Talk` app and an `Export` app, run with `swift run`, with no Xcode project. `--simulators` adds SwiftDexSimulator, `--android` SwiftDexAndroid, and `--swift-dex .` uses this checkout in place of GitHub's main, to try a change to the library or the template. The template is in the script itself, so that it works through `curl | bash` too. An app run this way has no bundle, so `DeckScenes` and `DeckExporter` make it a regular app (`NSApplication.becomeRegularIfUnbundled`), or no key would reach it
-- `plugin/` is a plugin for Claude Code, and the repository its marketplace (`.claude-plugin/marketplace.json`). Codex reads both as they are, so there is one of each: keep what the skill says free of either's own variables and tool names. A new deck's instructions are its `AGENTS.md`, which its `CLAUDE.md` brings in. Only `plugin/` is copied when it is installed, so nothing in it may refer to a file outside it. Its skill, `new-deck`, says how to go about a talk, and leaves SwiftDex's API to the READMEs, which come with the package in the version the deck uses. Check it with `claude plugin validate ./plugin` and `claude plugin validate .`
+- `plugin/` is a plugin for Claude Code, and the repository its marketplace (`.claude-plugin/marketplace.json`). Codex reads both as they are, so there is one of each: keep what the skill says free of either's own variables and tool names. A new deck's instructions are its `AGENTS.md`, which its `CLAUDE.md` brings in. Only `plugin/` is copied when it is installed, so nothing in it may refer to a file outside it. One of its skills, `example`, opens the example deck. The other, `new-deck`, says how to go about a talk, and leaves SwiftDex's API to the READMEs, which come with the package in the version the deck uses. Check it with `claude plugin validate ./plugin` and `claude plugin validate .`
 
 ### Development Dependencies
-Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only included when `SWIFT_DEX_DEVELOPMENT` environment variable is set.
+Development dependencies (swift-docc-plugin) are only included when `SWIFT_DEX_DEVELOPMENT` environment variable is set.
 
 ## Core Architecture
 
@@ -50,7 +51,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 - Implements `Deck` protocol with a `title` (names its windows and exported files) and a `flow` property
 - Can specify custom `DeckStyle` for presentation-wide styling
 - Can draw a `background(at:)` behind every slide, one view for the whole talk: it stays put while slides change and while a camera moves, and is given a `DeckPosition` to draw from (its `progress`, 0 to 1). It is a sibling under the slides in `DeckView.presentation`, not a `background` of them, which would travel with their transitions. With one, slides are see-through, so a transition should fade the slide that leaves too; without one, slides are opaque in the style's `backgroundColor`, which also lies still behind them, or what is behind the deck would show as a thin line through the seam between two slides in a push. Thumbnails and PDF pages draw it with `isStaticRendering` set, when it should hold still
-- Example: `MyDeck` in `Examples/SwiftDexExample/MyDeck.swift`
+- Example: `MyDeck` in `Examples/SwiftDexExample/Sources/Slides/MyDeck.swift`
 
 **Slide**: Individual presentation slides
 - Implement `Slide` protocol with `content` and optional `background` views, and optional `notes` for the presenter  
@@ -110,7 +111,7 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
   - `Style/` - `NodeStyle`, `ClusterStyle`, `LineStyle`. Their numbers are points, drawn as they are: Loom has no scale of its own, and a figure shown larger is given styles with larger numbers
   - `Animation/` - How a figure's parts appear: `FigureAnimation` and the stand-ins behind it
 - `Tests/LoomTests/` - Loom's test suite
-- `Examples/SwiftDexExample/` - Example presentation demonstrating features. Its background is a Metal shader (`Common/Background/`), kept as a string and compiled as the app starts, since a `.metal` file needs Xcode's Metal toolchain, a separate download, to build
+- `Examples/SwiftDexExample/` - Example presentation demonstrating features. Its background is a Metal shader (`Sources/Slides/Common/Background/`), kept as a string and compiled as the app starts, since a `.metal` file needs Xcode's Metal toolchain, a separate download, to build
 - `Examples/LoomLab/` - Loom's workbench (see Loom Lab above)
 - `Sources/SwiftDexPresenter/` - Presenting: `DeckScenes` (the preview, presentation, console and key bindings windows), `PreviewView`, `PresentationView`, `ConsoleView`, the keys and clicks that step a talk, and `Demo/`, what a talk shows for a demo and how. It depends on SwiftDex; SwiftDex knows nothing about it
 - `Sources/SwiftDexDevice/` - A device drawn around its live screen, touched, turned and folded, whatever kind it is: what the modules that show devices share. It depends on nothing, and is no product
@@ -118,7 +119,6 @@ Development dependencies (swift-docc-plugin, swift-format, XcodeGen) are only in
 - `Sources/SwiftDexAndroid/` - Running Android emulators as demos, through `adb` and scrcpy's server, which it has a copy of. It depends on SwiftDexPresenter, which knows nothing about it, and SwiftDexDevice
 - `Sources/SimulatorBridge/` - Objective-C: what SwiftDexSimulator needs of Xcode's private CoreSimulator and SimulatorKit, kept to itself
 - `Sources/SwiftDexExport/` - Export: `DeckExporter`, a window that plays a deck's slides by themselves and writes them to movies, gifs and PDFs. It depends on SwiftDex; SwiftDex knows nothing about it
-- `Examples/SwiftDexExampleExporter/` - The example deck again, as an app that exports it (see Export above)
 
 ## Platform Requirements
 - macOS 26.0+

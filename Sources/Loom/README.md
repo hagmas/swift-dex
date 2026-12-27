@@ -254,7 +254,7 @@ With `.figureAnimation(.phased)`, lines wait until the nodes have settled. `.pha
 
 ## On a slide
 
-To change a figure with the clicks of a SwiftDex slide, draw it in an [`ActionReader`](../SwiftDex/README.md#actions-of-your-own), and make the figure from how far the action has come. [`AboutFigure.swift`](../../Examples/SwiftDexExample/Slides/Figures/AboutFigure.swift) in the example deck does this.
+To change a figure with the clicks of a SwiftDex slide, draw it in an [`ActionReader`](../SwiftDex/README.md#actions-of-your-own), and make the figure from how far the action has come. [`AboutFigure.swift`](../../Examples/SwiftDexExample/Sources/Slides/Figures/AboutFigure.swift) in the example deck does this.
 
 Loom's sizes are in points, picked for text at 18 points. A slide is 1920 points wide, so give a figure on one a style with larger numbers.
 

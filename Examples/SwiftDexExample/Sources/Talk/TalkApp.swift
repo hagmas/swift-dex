@@ -1,10 +1,12 @@
+import Slides
 import SwiftDexAndroid
 import SwiftDexPresenter
 import SwiftDexSimulator
 import SwiftUI
 
+/// Presents the example deck: `make example`.
 @main
-struct SwiftDexExample: App {
+struct TalkApp: App {
     var body: some Scene {
         DeckScenes(
             deck: MyDeck(),

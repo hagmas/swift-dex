@@ -9,7 +9,7 @@ struct AboutGif: StandardLayoutSlide {
     var body: some View {
         VStack(alignment: .leading, spacing: 32) {
             "**GifView** plays an animated GIF. It loops continuously while visible."
-            GifView(name: "cat-chan")
+            GifView(name: "cat-chan", bundle: .module)
                 .aspectRatio(contentMode: .fit)
                 .framed()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

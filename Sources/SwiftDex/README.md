@@ -108,7 +108,7 @@ struct Plan: StandardLayoutSlide {
 
 ![The slide above, its three parts](https://github.com/user-attachments/assets/547082d6-6a10-4b47-a62e-9883b531e47f)
 
-In a `@ViewBuilder`, a string is a `Text`, with its Markdown drawn. [`panel`](../../Examples/SwiftDexExample/Common/Style/Panel.swift) and its colors are not part of SwiftDex. They are the example deck's own, in whose style the pictures here are drawn.
+In a `@ViewBuilder`, a string is a `Text`, with its Markdown drawn. [`panel`](../../Examples/SwiftDexExample/Sources/Slides/Common/Style/Panel.swift) and its colors are not part of SwiftDex. They are the example deck's own, in whose style the pictures here are drawn.
 
 ## Views
 
@@ -499,7 +499,7 @@ struct Closing: Slide {
 
 A background that moves by itself should hold still when `isStaticRendering` is set in the environment, as it is for thumbnails and PDFs.
 
-The example deck draws a [shader](../../Examples/SwiftDexExample/Common/Background/AuroraBackground.swift) there, whose colors change from the first slide to the last:
+The example deck draws a [shader](../../Examples/SwiftDexExample/Sources/Slides/Common/Background/AuroraBackground.swift) there, whose colors change from the first slide to the last:
 
 ![Four slides from first to last, the background changing](https://github.com/user-attachments/assets/82ff0021-b8b4-4975-a1a4-b5fc42162b56)
 

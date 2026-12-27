@@ -10,7 +10,7 @@ struct AboutVideo: StandardLayoutSlide {
         VStack(alignment: .leading, spacing: 32) {
             "**VideoView** rests on its first frame until **PlayVideo** fires."
             "Hover over it to reveal the playback controls."
-            VideoView(name: "cat-chan", elementID: .video)
+            VideoView(name: "cat-chan", bundle: .module, elementID: .video)
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .framed()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

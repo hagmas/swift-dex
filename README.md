@@ -178,7 +178,19 @@ Add only the ones you use.
 
 ## Example deck
 
-The slides shown on this page are in [`Examples/SwiftDexExample`](Examples/SwiftDexExample). Open `Examples/SwiftDexExample.xcodeproj` and run the `SwiftDexExample` scheme.
+The slides shown on this page are in [`Examples/SwiftDexExample`](Examples/SwiftDexExample). With the plugin, ask Claude Code or Codex for SwiftDex's example deck, or in Claude Code:
+
+```
+/swift-dex:example
+```
+
+Without it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hagmas/swift-dex/main/plugin/skills/example/scripts/example.sh | bash
+```
+
+Either gets the deck from GitHub, builds it and opens it. In a clone of this repository, `make example` does.
 
 ## License
 
