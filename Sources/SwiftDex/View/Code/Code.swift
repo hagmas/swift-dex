@@ -143,20 +143,24 @@ private struct LineView: View {
     @ViewBuilder
     var body: some View {
         HStack(alignment: .center, spacing: 0) {
+            if elements.isEmpty {
+                // An empty stack has no height, and the lines around a blank one would close up.
+                Text(verbatim: " ")
+            }
             ForEach(0..<elements.endIndex, id: \.self) { j in
                 let element = elements[j]
                 switch element {
                 case .token(let text, let tokenType):
-                    Text(.init(text))
+                    Text(verbatim: text)
                         .foregroundStyle(theme.color(for: tokenType))
                         .fontWeight(tokenType == .keyword ? theme.keywordWeight : nil)
 
                 case .plainText(let text):
-                    Text(.init(text))
+                    Text(verbatim: text)
                         .foregroundStyle(theme.plainText)
 
                 case .whiteSpace(let text):
-                    Text(.init(text))
+                    Text(verbatim: text)
                 }
             }
         }
