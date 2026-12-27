@@ -22,7 +22,7 @@ struct MyApp: App {
 
 You can add several, and show one after another. An emulator that is not running yet is connected to once it is.
 
-<!-- a1: A Pixel, a foldable open, and the same one closed -->
+![A Pixel, a foldable open, and the same one closed](https://github.com/user-attachments/assets/dd3348b3-c368-46e6-812b-1e3d0577318e)
 
 ## Using it
 
@@ -33,11 +33,11 @@ The emulator's screen is drawn live, in a phone or a tablet with the emulator's 
 - **Drag up from the bottom edge**, or press the Home button, to go home.
 - **Press the turn button** to turn the device clockwise.
 
-<!-- a2: A Pixel over the slides, scrolled, taken into a page and back, and turned -->
+![A Pixel over the slides, scrolled, taken into a page and back, and turned](https://github.com/user-attachments/assets/93d75fa9-2ad4-4dd4-8501-0d10b165dfe9)
 
 A device that folds as a book does, such as a Pixel Fold, is drawn folding: buttons fold it closed, half open and open, and it follows when it is folded from the emulator's own window. One that folds some other way is drawn flat, with the screen that is on.
 
-<!-- a3: A foldable folded half way, closed, used on its outer screen, and opened again -->
+![A foldable folded half way, closed, used on its outer screen, and opened again](https://github.com/user-attachments/assets/7029fd77-bab2-4d99-a0a1-1f8eb60fd192)
 
 ## What it needs
 
