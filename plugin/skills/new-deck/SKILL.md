@@ -37,9 +37,10 @@ Read the new folder's `AGENTS.md`. It says where everything is, SwiftDex's docum
 
 - Replace the two slides that come with the package, `TitleSlide.swift` and `Agenda.swift`. Give each slide a file.
 - One idea a slide, in few words. What is said aloud goes in `notes`, and all of it together fits the time there is: about 130 words a minute in English, 300 characters in Japanese.
-- Show rather than list: a figure, a piece of code, a big number, a picture. Not every slide is bullets.
-- Use clicks where they help the telling, such as bullets that come one at a time or a figure that grows. Leave out motion that says nothing.
+- Show rather than list: a figure, a piece of code, a big number, a picture. Not every slide is bullets. When the subject is something seen or in motion, put the thing itself on the slide, running, not only its code or a symbol for it. If code stands beside it, the two say the same.
+- Tell it with clicks: what is said in steps comes in steps, such as points one at a time, a figure that grows, or a line of code picked out as it is explained. A talk where no slide has a click is a document. Do it with actions, not a button to press on the slide, so that the presenter's click or key drives it. Leave out motion that says nothing.
 - Give the deck a look of its own in `MyDeckStyle.swift`, to suit the subject, and keep to it.
+- Line things up: a slide's body starts at the same left edge as its title, and boxes in a row are the same height. Keep words at 32 points or more on a slide 1920 wide.
 
 ## 5. Look at it, and fix it
 
@@ -48,7 +49,7 @@ swift run Export --format pdf --pdf-pages clicks --output out
 swift Scripts/pages.swift "out/<title>.pdf"
 ```
 
-This draws a page for every click of every slide, and says where the PDF is, then an image of each page in a folder beside it. Open every image and look at it, not just the PDF's text. Fix what is off, then draw and look again: words cut off or running over each other, text too small to read from the back of a room, a slide too full or oddly empty, one that is empty before its first click, things that jump between clicks or do not line up. Do this until every page is right.
+This draws a page for every click of every slide, and says where the PDF is, then an image of each page in a folder beside it. Open every image and look at it, not just the PDF's text. Fix what is off, then draw and look again: words cut off or running over each other, text too small to read from the back of a room, a slide too full or oddly empty, one that is empty before its first click, things that jump between clicks or do not line up. Do this until every page is right, and always once more after the last change.
 
 ## 6. Hand it over
 

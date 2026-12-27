@@ -222,7 +222,7 @@ private struct MyFontStyle: FontStyle {
         case .title: 112
         case .subtitle: 60
         case .body: 44
-        case .caption: 28
+        case .caption: 32
         default: nil
         }
     }

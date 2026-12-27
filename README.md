@@ -49,7 +49,13 @@ Add the plugin to [Claude Code](https://code.claude.com), once:
 /plugin install swift-dex --marketplace hagmas/swift-dex
 ```
 
-Or to [Codex](https://developers.openai.com/codex), in a terminal:
+Or to [Codex](https://developers.openai.com/codex), in the ChatGPT app for Mac:
+
+1. In Plugins, choose to add a plugin marketplace.
+2. Enter `hagmas/swift-dex` as its source, and leave the rest empty.
+3. Install `swift-dex` from it, and start a new chat.
+
+If you have the `codex` command, a terminal does the same:
 
 ```bash
 codex plugin marketplace add hagmas/swift-dex
