@@ -28,6 +28,7 @@ A slide can be larger than the screen, with a camera that pans over it and zooms
 
 Bring up a running iOS simulator, an Android emulator or a live web page with a key, over the slides or beside them, and use it in front of the audience.
 
+<!-- t5: An iPhone over the slides, blurred behind it, then a Pixel in its place -->
 ![An iPhone over the slides, blurred behind it, touched and turned](https://github.com/user-attachments/assets/e6f5e4b7-3828-458e-aae0-9f18a64a6b89)
 
 ### Leaves the app
