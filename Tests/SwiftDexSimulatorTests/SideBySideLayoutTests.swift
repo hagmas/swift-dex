@@ -67,13 +67,13 @@ final class SideBySideLayoutTests: XCTestCase {
         let gap = layout.column.minX - layout.slides.maxX
         for hinge in stride(from: 0.0, through: 180, by: 5) {
             let width = drawn(duo, turns: 1, hinge: hinge).screenWidth
-            let across = duo.uprightSize.height * DeviceLayers.apparentSize(hinge: hinge).height * width
+            let across = duo.uprightSize.height * DeviceLayers.apparentSize(hinge: hinge).across * width
             XCTAssertLessThan((across - layout.column.width) / 2, gap / 2)
         }
     }
 
     func test_aFoldingDevice_looksHalfAsTall_closed() {
-        XCTAssertEqual(DeviceLayers.apparentSize(hinge: 180).height, 1, accuracy: 0.001)
-        XCTAssertEqual(DeviceLayers.apparentSize(hinge: 0).height, 0.5, accuracy: 0.001)
+        XCTAssertEqual(DeviceLayers.apparentSize(hinge: 180).across, 1, accuracy: 0.001)
+        XCTAssertEqual(DeviceLayers.apparentSize(hinge: 0).across, 0.5, accuracy: 0.001)
     }
 }

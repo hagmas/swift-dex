@@ -180,9 +180,9 @@ final class DeviceLayerView: NSView {
                 touched.layer.addSublayer(dot)
             }
             // About a finger's width: a ninth of a phone's screen, half that
-            // of a tablet's.
+            // of a tablet's inner or only one.
             let width = touched.layer.bounds.width
-            let diameter = width * (geometry?.frame.family == .tablet ? 0.055 : 0.11)
+            let diameter = width * (geometry?.frame.family == .tablet && !touched.isCover ? 0.055 : 0.11)
             dot.lineWidth = diameter * 0.05
             dot.path = CGPath(
                 ellipseIn: CGRect(x: 0, y: 0, width: diameter, height: diameter)

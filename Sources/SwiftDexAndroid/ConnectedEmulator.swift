@@ -4,7 +4,7 @@ import SwiftDexDevice
 import SwiftUI
 
 /// An emulator while it is connected: its screen, live, and what is done to
-/// it, touching and turning it.
+/// it, touching, turning and folding it.
 ///
 /// It is made when an emulator is connected and gone when it is disconnected,
 /// so nothing of one connection is left for the next.
@@ -17,26 +17,39 @@ final class ConnectedEmulator: ConnectedDevice {
     /// The quarter turns, clockwise, the device is held turned.
     private(set) var quarterTurns: Int
 
+    /// How far one that folds is open, in degrees.
+    private(set) var hinge: Double?
+
     /// Whether the emulator has ended the connection.
     private(set) var isEnded = false
 
     @ObservationIgnored private let emulator: Emulator
     @ObservationIgnored private let link: EmulatorLink
 
-    /// The size of the screen's picture, in pixels.
-    @ObservationIgnored private var size = CGSize.zero
+    /// The only screen, or the inner one of a device that folds, and the
+    /// outer one.
+    ///
+    /// Only the one that is on is sent: the other keeps its last picture, to
+    /// be seen as the device folds.
+    @ObservationIgnored private let inner = EmulatorDisplay()
+    @ObservationIgnored private let cover = EmulatorDisplay()
 
-    /// The picture shown, and the one before it, which may still be on the
-    /// display: kept, so that the decoder does not draw the next into it.
-    @ObservationIgnored private var pictures: [CVPixelBuffer] = []
+    /// The size of the last picture, in pixels, and the screen it is of.
+    @ObservationIgnored private var lit: (size: CGSize, isCover: Bool)?
 
-    /// The layers showing the screen.
-    @ObservationIgnored private let layers = NSHashTable<CALayer>.weakObjects()
+    /// The angle to fold it to next, while it is being folded to another.
+    @ObservationIgnored private var nextHinge: Double?
+    @ObservationIgnored private var isFolding = false
+
+    /// How often it has been folded from here, to tell what it said of its
+    /// hinge before that from what it says after.
+    @ObservationIgnored private var folds = 0
 
     init(_ emulator: Emulator, link: EmulatorLink) {
         self.emulator = emulator
         self.link = link
         quarterTurns = link.quarterTurns
+        hinge = link.hinge
         let latest = LatestPicture()
         link.connection.start { [weak self] picture in
             latest.set(picture) {
@@ -64,31 +77,20 @@ final class ConnectedEmulator: ConnectedDevice {
 
     // MARK: Drawing
 
-    /// One that folds is not drawn folding: the screen that is lit is drawn
-    /// flat.
-    var hinge: Double? { nil }
-
     func addLayer(_ layer: CALayer, onCover: Bool) {
-        guard !onCover else {
-            return
-        }
-        layers.add(layer)
-        layer.contents = pictures.last.flatMap { CVPixelBufferGetIOSurface($0)?.takeUnretainedValue() }
+        (onCover ? cover : inner).addLayer(layer)
     }
 
     private func show(_ picture: CVPixelBuffer) {
-        pictures = pictures.suffix(1) + [picture]
-        let surface = CVPixelBufferGetIOSurface(picture)?.takeUnretainedValue()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for layer in layers.allObjects {
-            layer.contents = surface
-        }
-        CATransaction.commit()
         let size = CGSize(width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture))
-        if size != self.size {
-            self.size = size
-            frame = link.shape.frame(screenSize: size)
+        let isCover = link.screens.isCover(size)
+        (isCover ? cover : inner).show(picture)
+        if size != lit?.size {
+            lit = (size, isCover)
+            let frame = link.screens.frame(screenSize: size)
+            if frame != self.frame {
+                self.frame = frame
+            }
         }
     }
 
@@ -97,7 +99,8 @@ final class ConnectedEmulator: ConnectedDevice {
     /// Android finds the bottom edge by itself, so the edge a touch starts
     /// from is not passed on.
     func touch(_ phase: TouchPhase, at location: CGPoint, from edge: ScreenEdge?, onCover: Bool) {
-        guard size != .zero else {
+        // A screen that is off takes no touches.
+        guard let lit, lit.isCover == onCover else {
             return
         }
         let action: ScrcpyMessages.TouchAction =
@@ -106,7 +109,7 @@ final class ConnectedEmulator: ConnectedDevice {
             case .moved: .move
             case .ended: .up
             }
-        link.connection.send(ScrcpyMessages.touch(action, at: location, screenSize: size))
+        link.connection.send(ScrcpyMessages.touch(action, at: location, screenSize: lit.size))
     }
 
     func pressHome() {
@@ -138,14 +141,22 @@ final class ConnectedEmulator: ConnectedDevice {
         }
     }
 
-    /// Reads which way up the emulator is held: it may have been turned from
-    /// its own window.
-    func readOrientation() async {
-        held(
-            await AndroidQueue.run { [link, emulator] in
-                EmulatorLink.quarterTurns(of: emulator, through: link.adb)
-            }
-        )
+    /// Reads how the emulator is held and folded: it may have been turned or
+    /// folded from its own window.
+    func readPose() async {
+        let folds = folds
+        let isFoldable = hinge != nil
+        let (turns, hinge) = await AndroidQueue.run { [link, emulator] in
+            (
+                EmulatorLink.quarterTurns(of: emulator, through: link.adb),
+                isFoldable ? EmulatorLink.hinge(of: emulator, through: link.adb) : nil
+            )
+        }
+        held(turns)
+        // Read before it was folded from here, it is out of date.
+        if let hinge, hinge != self.hinge, folds == self.folds, !isFolding {
+            self.hinge = hinge
+        }
     }
 
     private func held(_ turns: Int?) {
@@ -154,8 +165,63 @@ final class ConnectedEmulator: ConnectedDevice {
         }
     }
 
-    /// How a device that does not fold is folded is no one's to say.
-    func open(to degrees: Double) {}
+    // MARK: Folding
+
+    /// Folds the emulator to the given angle, in degrees.
+    ///
+    /// A slider asks for many angles in a row, faster than `adb` passes them
+    /// on: those it has no time for are left out, but never the last.
+    func open(to degrees: Double) {
+        guard hinge != nil else {
+            return
+        }
+        let degrees = min(max(degrees, 0), 180)
+        hinge = degrees
+        folds += 1
+        nextHinge = degrees
+        guard !isFolding else {
+            return
+        }
+        isFolding = true
+        Task {
+            while let next = nextHinge {
+                nextHinge = nil
+                await AndroidQueue.run { [link, emulator] in
+                    _ = try? link.adb.run(["emu", "sensor", "set", "hinge-angle0", "\(next)"], on: emulator.serial)
+                }
+            }
+            isFolding = false
+        }
+    }
+}
+
+/// One of an emulator's screens: its last picture, in the layers showing it.
+@MainActor
+private final class EmulatorDisplay {
+    /// The picture shown, and the one before it, which may still be on the
+    /// display: kept, so that the decoder does not draw the next into it.
+    private var pictures: [CVPixelBuffer] = []
+
+    private let layers = NSHashTable<CALayer>.weakObjects()
+
+    func addLayer(_ layer: CALayer) {
+        layers.add(layer)
+        layer.contents = surface
+    }
+
+    func show(_ picture: CVPixelBuffer) {
+        pictures = pictures.suffix(1) + [picture]
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for layer in layers.allObjects {
+            layer.contents = surface
+        }
+        CATransaction.commit()
+    }
+
+    private var surface: IOSurfaceRef? {
+        pictures.last.flatMap { CVPixelBufferGetIOSurface($0)?.takeUnretainedValue() }
+    }
 }
 
 /// What an emulator is reached through, and what it said of itself as it was
@@ -164,18 +230,29 @@ final class ConnectedEmulator: ConnectedDevice {
 /// Making one blocks, so it is done on `AndroidQueue`.
 struct EmulatorLink: Sendable {
     let adb: ADB
-    let shape: EmulatorShape
+    let screens: EmulatorScreens
     let quarterTurns: Int
+
+    /// How far open one that is drawn folding is, in degrees.
+    let hinge: Double?
     let connection: ScrcpyConnection
 
     init(to emulator: Emulator, through adb: ADB) throws {
         self.adb = adb
-        shape = EmulatorShape(
-            display: try adb.run(
-                ["shell", "dumpsys display | grep -m1 'DisplayDeviceInfo{\"Built-in'"],
+        // An older Android does not know what the last asks for.
+        screens = EmulatorScreens(
+            displays: try adb.run(
+                [
+                    "shell",
+                    """
+                    dumpsys display | grep 'DisplayDeviceInfo{"Built-in'; \
+                    cmd overlay lookup android android:string/config_display_features || true
+                    """,
+                ],
                 on: emulator.serial
             )
         )
+        hinge = screens.cover == nil ? nil : Self.hinge(of: emulator, through: adb) ?? 180
         quarterTurns = Self.quarterTurns(of: emulator, through: adb) ?? 0
         connection = try ScrcpyConnection(to: emulator, through: adb)
     }
@@ -184,6 +261,17 @@ struct EmulatorLink: Sendable {
     /// it does not say or lies flat.
     static func quarterTurns(of emulator: Emulator, through adb: ADB) -> Int? {
         (try? adb.run(["emu", "sensor", "get", "acceleration"], on: emulator.serial)).flatMap(quarterTurns(acceleration:))
+    }
+
+    /// How far open an emulator that folds is, in degrees, or `nil` if it does
+    /// not say.
+    static func hinge(of emulator: Emulator, through adb: ADB) -> Double? {
+        (try? adb.run(["emu", "sensor", "get", "hinge-angle0"], on: emulator.serial)).flatMap(hinge(said:))
+    }
+
+    /// Reads "hinge-angle0 = 180".
+    static func hinge(said: String) -> Double? {
+        said.firstMatch(of: /hinge-angle0 = ([^\s:]+)/).flatMap { Double($0.1) }
     }
 
     /// Tells how a device is held by which of its sides is up, from what its

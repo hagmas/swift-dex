@@ -98,17 +98,61 @@ final class DeviceLayersTests: XCTestCase {
         XCTAssertEqual(touched.location.y, 0.5, accuracy: 0.01)
     }
 
+    // One that folds as a book does has its hinge down the middle.
+
+    private let book = DeviceFrame(
+        family: .tablet,
+        screenSize: CGSize(width: 1000, height: 1000),
+        cornerRadiusFraction: 0.05,
+        cover: DeviceFrame.Cover(screenSize: CGSize(width: 450, height: 1000), hinge: .vertical),
+        make: .android
+    )
+
+    func test_aBook_showsItsInnerScreenAcrossBothHalves() throws {
+        let (space, device) = device(book)
+        for (x, across) in [(450.0, 0.25), (550, 0.75)] {
+            let touched = try XCTUnwrap(device.screen(at: CGPoint(x: x, y: 550), from: space))
+            XCTAssertFalse(touched.isCover)
+            XCTAssertEqual(touched.location.x, across, accuracy: 0.001)
+            XCTAssertEqual(touched.location.y, 0.75, accuracy: 0.001)
+        }
+    }
+
+    func test_aClosedBook_showsItsOuterScreen_upright_inTheMiddle() throws {
+        let (space, device) = device(book, hinge: 0)
+        XCTAssertTrue(device.showsCover)
+        let middle = try XCTUnwrap(device.screen(at: CGPoint(x: 500, y: 500), from: space))
+        XCTAssertTrue(middle.isCover)
+        XCTAssertEqual(middle.location.x, 0.5, accuracy: 0.01)
+        let upperLeft = try XCTUnwrap(device.screen(at: CGPoint(x: 470, y: 430), from: space))
+        XCTAssertLessThan(upperLeft.location.x, 0.3)
+        XCTAssertLessThan(upperLeft.location.y, 0.3)
+    }
+
+    func test_onlyAnAndroidDeviceThatFolds_hasASpine() {
+        XCTAssertGreaterThan(book.spine, 0)
+        XCTAssertEqual(duo.spine, 0)
+        XCTAssertEqual(DeviceFrame.empty(.android).spine, 0)
+    }
+
+    func test_aBook_isHalfAsWideClosed_uprightAndAsTallTurned() {
+        let open = book.uprightSize
+        XCTAssertEqual(book.width(turns: 0, hinge: 180), open.width, accuracy: 0.001)
+        XCTAssertEqual(book.width(turns: 0, hinge: 0), open.width / 2, accuracy: 0.001)
+        XCTAssertEqual(book.width(turns: 1, hinge: 0), open.height, accuracy: 0.001)
+    }
+
     func test_aHalfOpenDevice_showsItsInnerScreen() {
         let (_, device) = device(duo, hinge: 135)
         XCTAssertFalse(device.showsCover)
     }
 
     func test_folding_sharesTheFoldDownToUpright_thenTurnsOneHalfOver() {
-        XCTAssertEqual(DeviceLayers.tilts(hinge: 180).top, 0)
-        XCTAssertEqual(DeviceLayers.tilts(hinge: 180).bottom, 0)
-        XCTAssertEqual(DeviceLayers.tilts(hinge: 90).top, 45)
-        XCTAssertEqual(DeviceLayers.tilts(hinge: 90).bottom, 45)
-        XCTAssertEqual(DeviceLayers.tilts(hinge: 0).top, 0)
-        XCTAssertEqual(DeviceLayers.tilts(hinge: 0).bottom, 180)
+        XCTAssertEqual(DeviceLayers.tilts(hinge: 180).still, 0)
+        XCTAssertEqual(DeviceLayers.tilts(hinge: 180).turning, 0)
+        XCTAssertEqual(DeviceLayers.tilts(hinge: 90).still, 45)
+        XCTAssertEqual(DeviceLayers.tilts(hinge: 90).turning, 45)
+        XCTAssertEqual(DeviceLayers.tilts(hinge: 0).still, 0)
+        XCTAssertEqual(DeviceLayers.tilts(hinge: 0).turning, 180)
     }
 }
