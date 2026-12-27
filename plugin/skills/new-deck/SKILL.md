@@ -2,14 +2,14 @@
 name: new-deck
 description: Makes a presentation with SwiftDex, slides written in SwiftUI and presented on a Mac. Use when the user asks for a new talk, presentation, deck or slides made with SwiftDex or SwiftUI, or to be presented live from their Mac with animations, code, figures or a running iOS simulator.
 argument-hint: "[what the talk is about]"
-allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/scripts/new-deck.sh" *)
+allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/skills/new-deck/scripts/new-deck.sh" *)
 ---
 
 # Make a deck with SwiftDex
 
-What the user asked for: $ARGUMENTS
-
 It needs macOS 26 and Xcode 27, both or later. If `xcodebuild -version` says there is no such Xcode, say so and stop.
+
+The `swift` commands below write to caches outside the folder, fetch packages and open windows. If your commands run in a sandbox, ask the user to let these run outside it, from the start: in it they fail.
 
 ## 1. Settle what the talk is
 
@@ -19,8 +19,10 @@ If the talk is about code or documents at hand, read them first. Do not make up 
 
 ## 2. Make the package
 
+Run `scripts/new-deck.sh`, which is beside this file, by its full path:
+
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/new-deck.sh" <folder> --title "<title>"
+"<this skill's folder>/scripts/new-deck.sh" <folder> --title "<title>"
 ```
 
 Make it where the user says, or else in a new folder of its own named after the talk, in the current folder. If the current folder is inside a git repository that the talk is not part of, make it beside the repository instead. Add `--simulators` if the talk will show an app in an iOS simulator, and `--android` if in an Android emulator.
@@ -29,7 +31,7 @@ Then, in the new folder, run `swift build`. The first time takes about half a mi
 
 ## 3. Read before writing
 
-Read the new folder's `CLAUDE.md`. It says where everything is, SwiftDex's documentation included. Read SwiftDex's README there in full: its API is not one to guess at. Read Loom's too if a slide has a figure, and look at the example deck for how a whole one is put together.
+Read the new folder's `AGENTS.md`. It says where everything is, SwiftDex's documentation included. Read SwiftDex's README there in full: its API is not one to guess at. Read Loom's too if a slide has a figure, and look at the example deck for how a whole one is put together.
 
 ## 4. Write the slides
 
@@ -46,7 +48,7 @@ swift run Export --format pdf --pdf-pages clicks --output out
 swift Scripts/pages.swift "out/<title>.pdf"
 ```
 
-This draws a page for every click of every slide, and says where the PDF is, then an image of each page in a folder beside it. Look at every image with the Read tool, not just the PDF's text. Fix what is off, then draw and look again: words cut off or running over each other, text too small to read from the back of a room, a slide too full or oddly empty, one that is empty before its first click, things that jump between clicks or do not line up. Do this until every page is right.
+This draws a page for every click of every slide, and says where the PDF is, then an image of each page in a folder beside it. Open every image and look at it, not just the PDF's text. Fix what is off, then draw and look again: words cut off or running over each other, text too small to read from the back of a room, a slide too full or oddly empty, one that is empty before its first click, things that jump between clicks or do not line up. Do this until every page is right.
 
 ## 6. Hand it over
 

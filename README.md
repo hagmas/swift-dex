@@ -41,12 +41,22 @@ Bring up a running iOS simulator, an Android emulator or a live web page with a 
 - macOS 26 or later
 - Xcode 27 or later (Swift 6.4)
 
-## Ask Claude Code for a talk
+## Ask Claude Code or Codex for a talk
 
 Add the plugin to [Claude Code](https://code.claude.com), once:
 
 ```
 /plugin install swift-dex --marketplace hagmas/swift-dex
+```
+
+Or to [Codex](https://developers.openai.com/codex), in a terminal:
+
+```bash
+codex plugin marketplace add hagmas/swift-dex
+```
+
+```bash
+codex plugin add swift-dex@swift-dex
 ```
 
 Then ask for the talk you want, in any folder:
@@ -55,6 +65,8 @@ Then ask for the talk you want, in any folder:
 /swift-dex:new-deck a five-minute introduction to Swift actors, for iOS engineers
 ```
 
+In Codex, start with `$swift-dex:new-deck` instead of `/swift-dex:new-deck`, and let it run `swift` outside its sandbox when it asks: Swift cannot build in it.
+
 It makes a folder for the talk, writes the slides, draws them to check how they look, and opens them ready to present.
 
 ## Start from the command line
@@ -62,7 +74,7 @@ It makes a folder for the talk, writes the slides, draws them to check how they 
 The same folder, with two slides to replace with your own:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hagmas/swift-dex/main/plugin/scripts/new-deck.sh | bash -s -- my-talk --title "My Talk"
+curl -fsSL https://raw.githubusercontent.com/hagmas/swift-dex/main/plugin/skills/new-deck/scripts/new-deck.sh | bash -s -- my-talk --title "My Talk"
 ```
 
 ```bash
