@@ -39,6 +39,7 @@ public struct DeckScenes<D: Deck>: Scene {
     ///     window.
     @MainActor
     public init(deck: D, demos: [any DemoSource] = []) {
+        NSApplication.becomeRegularIfUnbundled()
         self._session = State(initialValue: DeckSession(deck: deck, sources: demos))
     }
 

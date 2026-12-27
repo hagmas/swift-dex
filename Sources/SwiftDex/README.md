@@ -428,7 +428,7 @@ On such a slide you can also move the camera yourself: scroll to move, and pinch
 
 ## Style
 
-Text on slides uses a `TextStyle`: `.title`, `.titleSmall`, `.subtitle`, `.subtitleSmall`, `.body`, `.caption` or `.quate`. A `DeckStyle` says what they look like in the whole deck, along with the color behind the slides.
+Text on slides uses a `TextStyle`: `.title`, `.titleSmall`, `.subtitle`, `.subtitleSmall`, `.body`, `.caption` or `.quate`. A title is 128 points, a subtitle 60, body text 44 and a caption 24, unless changed. A `DeckStyle` says what they look like in the whole deck, along with the color behind the slides.
 
 ```swift
 struct NightStyle: DeckStyle {
@@ -454,6 +454,8 @@ struct NightColors: ColorStyle {
     }
 }
 ```
+
+A text style sets the color too, so to give one text another color, write `foregroundStyle` before `textStyle`.
 
 Return `nil` to leave a style as it is. Set `customName` in the font style to use a font of your own.
 

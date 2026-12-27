@@ -1,0 +1,12 @@
+{
+  "name": "swift-dex",
+  "description": "Presentations written in SwiftUI",
+  "owner": { "name": "hagmas" },
+  "plugins": [
+    {
+      "name": "swift-dex",
+      "source": "./plugin",
+      "description": "Makes a presentation from what you ask for, as SwiftUI slides"
+    }
+  ]
+}
