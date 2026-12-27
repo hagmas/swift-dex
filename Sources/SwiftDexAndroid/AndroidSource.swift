@@ -26,6 +26,9 @@ public final class AndroidSource: DemoSource {
     /// The symbol that stands for them in that menu.
     public let systemImage = "smartphone"
 
+    /// The Android robot, which is not among the system's symbols.
+    public var icon: Image { AndroidMark.image }
+
     /// The emulators that are running, as last looked at.
     private(set) var emulators: [AndroidDemo] = []
 

@@ -47,3 +47,7 @@ A device that folds as a book does, such as a Pixel Fold, is drawn folding: butt
 ## scrcpy
 
 The screen comes from the server of [scrcpy](https://github.com/Genymobile/scrcpy), which `adb` starts in the emulator. Version 5.2 of it is in this module, as scrcpy released it, under the [Apache License 2.0](Resources/scrcpy/LICENSE). There is no need to install scrcpy.
+
+## The Android robot
+
+The Android robot, which stands for the emulators in the key bindings window and the console, is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).

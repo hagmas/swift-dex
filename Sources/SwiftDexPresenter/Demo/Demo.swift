@@ -59,6 +59,13 @@ public protocol DemoSource: AnyObject, Observable {
     /// The symbol that stands for its demos in that menu.
     var systemImage: String { get }
 
+    /// The picture that stands for its demos wherever one does, for a source
+    /// whose mark is not among the system's symbols: one the size of a symbol,
+    /// that takes its colour from where it is.
+    ///
+    /// It is the symbol, unless the source says otherwise.
+    var icon: Image { get }
+
     /// The demos there are, as last looked at: the same objects from one look
     /// to the next, for as long as they are there.
     ///
@@ -84,6 +91,9 @@ public protocol DemoSource: AnyObject, Observable {
 }
 
 extension DemoSource {
+    /// The symbol, unless the source says otherwise.
+    public var icon: Image { Image(systemName: systemImage) }
+
     /// Nothing, unless the source says otherwise.
     public var missing: DemoRequirement? { nil }
 }

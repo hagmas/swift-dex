@@ -73,7 +73,7 @@ struct KeyBindingsView: View {
     private var addMenu: some View {
         Menu {
             ForEach(stand.sources, id: \.name) { source in
-                Menu(source.name, systemImage: source.systemImage) {
+                Menu {
                     if source.demos.isEmpty {
                         Text(source.missing?.title ?? source.problem ?? "None found")
                     }
@@ -82,6 +82,12 @@ struct KeyBindingsView: View {
                             stand.bind(demo, of: source)
                         }
                         .disabled(stand.isBound(demo, of: source))
+                    }
+                } label: {
+                    Label {
+                        Text(source.name)
+                    } icon: {
+                        source.icon
                     }
                 }
             }
@@ -154,7 +160,11 @@ private struct BoundDemoRow: View {
             .labelsHidden()
             .fixedSize()
             .frame(width: 70, alignment: .leading)
-            Label(demo.name, systemImage: demo.systemImage)
+            Label {
+                Text(demo.name)
+            } icon: {
+                stand.icon(of: demo)
+            }
             Spacer()
             status
             Button("Remove", systemImage: "minus.circle") {
