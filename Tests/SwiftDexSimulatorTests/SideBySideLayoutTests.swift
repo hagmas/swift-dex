@@ -1,8 +1,8 @@
 import CoreGraphics
 import XCTest
 
+@testable import SwiftDexDevice
 @testable import SwiftDexPresenter
-@testable import SwiftDexSimulator
 
 final class SideBySideLayoutTests: XCTestCase {
     private let viewport = CGSize(width: 1600, height: 900)
@@ -27,10 +27,10 @@ final class SideBySideLayoutTests: XCTestCase {
 
     /// The device as it is drawn in the column, at rest where `turns` is whole
     /// and part way to the next quarter turn where it is not.
-    private func drawn(_ frame: DeviceFrame, turns: Double, hinge: Double) -> SimulatorDeviceGeometry {
+    private func drawn(_ frame: DeviceFrame, turns: Double, hinge: Double) -> DeviceGeometry {
         let from = frame.screenWidth(fitting: layout.column.size, quarterTurns: Int(turns.rounded(.down)))
         let to = frame.screenWidth(fitting: layout.column.size, quarterTurns: Int(turns.rounded(.up)))
-        return SimulatorDeviceGeometry(
+        return DeviceGeometry(
             frame: frame,
             screenWidth: from + (to - from) * turns.truncatingRemainder(dividingBy: 1),
             turns: turns,

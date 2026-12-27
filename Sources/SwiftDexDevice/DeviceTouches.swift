@@ -1,8 +1,7 @@
 import AppKit
-import SimulatorBridge
 import SwiftUI
 
-/// What a drag on a simulator's screen means to the simulator.
+/// What a drag on a device's screen means to the device.
 enum ScreenTouch {
     /// How far up from the bottom a drag may start and still be a swipe from
     /// the bottom edge, which goes home: a fraction of the screen's height.
@@ -26,24 +25,24 @@ enum ScreenTouch {
     /// upright screen starts from, when the screen has to be turned the given
     /// quarter turns clockwise to stand its interface upright: the edge at
     /// the interface's bottom, wherever that is shown.
-    static func edge(startingAt location: CGPoint, quarterTurns: Int) -> SimulatorScreenEdge {
+    static func edge(startingAt location: CGPoint, quarterTurns: Int) -> ScreenEdge? {
         let bottom = upright(.bottom, quarterTurns: quarterTurns)
         let isNear =
             switch bottom {
             case .top: location.y <= bottomEdge
             case .left: location.x <= bottomEdge
             case .right: location.x >= 1 - bottomEdge
-            default: location.y >= 1 - bottomEdge
+            case .bottom: location.y >= 1 - bottomEdge
             }
-        return isNear ? bottom : .none
+        return isNear ? bottom : nil
     }
 
     /// An edge of the interface, whose screen is turned the given quarter
     /// turns clockwise to stand it upright, as the edge of the device's
     /// upright screen.
-    static func upright(_ edge: SimulatorScreenEdge, quarterTurns: Int) -> SimulatorScreenEdge {
+    static func upright(_ edge: ScreenEdge, quarterTurns: Int) -> ScreenEdge {
         // The edges clockwise from the top, as the surface has them.
-        let clockwise: [SimulatorScreenEdge] = [.top, .right, .bottom, .left]
+        let clockwise: [ScreenEdge] = [.top, .right, .bottom, .left]
         guard let index = clockwise.firstIndex(of: edge) else {
             return edge
         }
@@ -64,32 +63,32 @@ enum ScreenTouch {
 /// because a gesture misses the click that brings its window to the front:
 /// in a talk the console window is often in front, and the first touch on
 /// the device would be lost.
-final class SimulatorDeviceLayerView: NSView {
-    /// The simulator touched, if one is connected.
-    private let simulator: ConnectedSimulator?
+final class DeviceLayerView: NSView {
+    /// The device touched, if one is connected.
+    private let connected: (any ConnectedDevice)?
 
     /// The device, in layers.
     let device = DeviceLayers()
 
     /// How the device is drawn now.
-    private var geometry: SimulatorDeviceGeometry?
+    private var geometry: DeviceGeometry?
 
     /// The screen the touch going on is on, and the edge it started from,
     /// while one is.
-    private var touching: (screen: CALayer, isCover: Bool, edge: SimulatorScreenEdge)?
+    private var touching: (screen: CALayer, isCover: Bool, edge: ScreenEdge?)?
 
     /// Where the finger is, drawn over the screen while it is down.
     private let dot = CAShapeLayer()
 
-    init(simulator: ConnectedSimulator?) {
-        self.simulator = simulator
+    init(_ connected: (any ConnectedDevice)?) {
+        self.connected = connected
         super.init(frame: .zero)
         wantsLayer = true
         layer?.addSublayer(device.layer)
         for screen in device.innerScreens {
-            simulator?.inner.addLayer(screen)
+            connected?.addLayer(screen, onCover: false)
         }
-        simulator?.cover?.addLayer(device.cover)
+        connected?.addLayer(device.cover, onCover: true)
     }
 
     @available(*, unavailable)
@@ -101,7 +100,7 @@ final class SimulatorDeviceLayerView: NSView {
 
     /// Draws the device as the geometry says, at once: a turn or a fold is
     /// animated by being given one geometry after another.
-    func show(_ geometry: SimulatorDeviceGeometry) {
+    func show(_ geometry: DeviceGeometry) {
         guard geometry != self.geometry else {
             return
         }
@@ -136,10 +135,10 @@ final class SimulatorDeviceLayerView: NSView {
         }
         let edge = ScreenTouch.edge(
             startingAt: touched.location,
-            quarterTurns: simulator?.interfaceTurns(onCover: touched.isCover) ?? 0
+            quarterTurns: connected?.interfaceTurns(onCover: touched.isCover) ?? 0
         )
         touching = (touched.layer, touched.isCover, edge)
-        simulator?.touch(.began, at: touched.location, from: edge, onCover: touched.isCover)
+        connected?.touch(.began, at: touched.location, from: edge, onCover: touched.isCover)
         showDot(at: touched)
     }
 
@@ -148,7 +147,7 @@ final class SimulatorDeviceLayerView: NSView {
             return
         }
         let touched = device.screenPoint(point(of: event), from: layer, on: touching.screen)
-        simulator?.touch(.moved, at: touched.location, from: touching.edge, onCover: touching.isCover)
+        connected?.touch(.moved, at: touched.location, from: touching.edge, onCover: touching.isCover)
         showDot(at: touched)
     }
 
@@ -157,7 +156,7 @@ final class SimulatorDeviceLayerView: NSView {
             return
         }
         let touched = device.screenPoint(point(of: event), from: layer, on: touching.screen)
-        simulator?.touch(.ended, at: touched.location, from: touching.edge, onCover: touching.isCover)
+        connected?.touch(.ended, at: touched.location, from: touching.edge, onCover: touching.isCover)
         self.touching = nil
         showDot(at: nil)
     }
@@ -180,8 +179,8 @@ final class SimulatorDeviceLayerView: NSView {
                 dot.isDoubleSided = false
                 touched.layer.addSublayer(dot)
             }
-            // About a finger's width: a ninth of an iPhone's screen, half that
-            // of an iPad's.
+            // About a finger's width: a ninth of a phone's screen, half that
+            // of a tablet's.
             let width = touched.layer.bounds.width
             let diameter = width * (geometry?.frame.family == .tablet ? 0.055 : 0.11)
             dot.lineWidth = diameter * 0.05

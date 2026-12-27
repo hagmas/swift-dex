@@ -2,7 +2,7 @@ import Metal
 import QuartzCore
 import XCTest
 
-@testable import SwiftDexSimulator
+@testable import SwiftDexDevice
 
 /// Draws a device as Core Animation does, to see which of its layers comes
 /// out in front.

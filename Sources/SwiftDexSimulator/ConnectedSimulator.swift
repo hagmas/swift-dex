@@ -1,4 +1,6 @@
+import QuartzCore
 import SimulatorBridge
+import SwiftDexDevice
 import SwiftUI
 
 /// A simulator while it is connected: its screens, live, and what is done to
@@ -13,7 +15,7 @@ import SwiftUI
 /// every look at the running simulators tries again.
 @Observable
 @MainActor
-final class ConnectedSimulator {
+final class ConnectedSimulator: ConnectedDevice {
     let device: SimulatorDevice
 
     /// The main screen: the only one, or the inner one of a device that
@@ -25,7 +27,7 @@ final class ConnectedSimulator {
     let cover: SimulatorDisplay?
 
     /// How a device that folds is folded, or `nil` for one that does not.
-    private(set) var fold: SimulatorFold?
+    private(set) var fold: DeviceFold?
 
     /// Which way up the device is held, once it has said.
     private(set) var orientation: SimulatorScreenOrientation?
@@ -49,7 +51,7 @@ final class ConnectedSimulator {
         inner = SimulatorDisplay(parts.inner)
         if let cover = parts.cover {
             self.cover = SimulatorDisplay(cover)
-            fold = SimulatorFold()
+            fold = DeviceFold()
         }
         else {
             cover = nil
@@ -61,7 +63,7 @@ final class ConnectedSimulator {
             on: .main,
             foldStateChanged: { [weak self] state in
                 MainActor.assumeIsolated {
-                    self?.fold?.found(state)
+                    self?.fold?.found(state.hinge)
                 }
             },
             orientationChanged: { [weak self] orientation in
@@ -82,6 +84,25 @@ final class ConnectedSimulator {
         reader?.stop()
         digitizer?.cancel()
         digitizer = nil
+    }
+
+    // MARK: Drawing
+
+    var frame: DeviceFrame? {
+        inner.size.map { size in
+            DeviceFrame(
+                family: DeviceFamily(device.family),
+                screenSize: size,
+                cornerRadiusFraction: inner.cornerRadiusFraction,
+                cover: cover?.size.map { DeviceFrame.Cover(screenSize: $0) }
+            )
+        }
+    }
+
+    var hinge: Double? { fold?.hinge }
+
+    func addLayer(_ layer: CALayer, onCover: Bool) {
+        (onCover ? cover : inner)?.addLayer(layer)
     }
 
     // MARK: Touching
@@ -114,17 +135,22 @@ final class ConnectedSimulator {
     ///
     /// A touch that comes before the simulator takes touches is dropped.
     func touch(
-        _ phase: SimulatorTouchPhase,
+        _ phase: TouchPhase,
         at location: CGPoint,
-        from edge: SimulatorScreenEdge = .none,
-        onCover: Bool = false
+        from edge: ScreenEdge?,
+        onCover: Bool
     ) {
         guard let digitizer, digitizer.isConnected else {
             return
         }
         // A device with one screen takes its touches with no screen named.
         let displayID = cover.map { (onCover ? $0 : inner).displayID } ?? 0
-        digitizer.sendTouch(at: location, phase: phase, edge: edge, displayID: displayID)
+        digitizer.sendTouch(
+            at: location,
+            phase: SimulatorTouchPhase(phase),
+            edge: SimulatorScreenEdge(edge),
+            displayID: displayID
+        )
     }
 
     /// Presses the Home button and lets go of it: the simulator goes home,
@@ -225,6 +251,48 @@ final class ConnectedSimulator {
         fold.open(to: degrees)
         self.fold = fold
         pose.open(to: fold.hinge)
+    }
+}
+
+extension SimulatorFoldState {
+    /// How far open the device is, in degrees, as near as it says.
+    var hinge: Double {
+        switch self {
+        case .closed: 0
+        case .partlyOpen: 135
+        case .flat: 180
+        @unknown default: 180
+        }
+    }
+}
+
+extension DeviceFamily {
+    init(_ family: SimulatorDeviceFamily) {
+        self = family == .tablet ? .tablet : .phone
+    }
+}
+
+extension SimulatorTouchPhase {
+    init(_ phase: TouchPhase) {
+        self =
+            switch phase {
+            case .began: .began
+            case .moved: .moved
+            case .ended: .ended
+            }
+    }
+}
+
+extension SimulatorScreenEdge {
+    init(_ edge: ScreenEdge?) {
+        self =
+            switch edge {
+            case .top: .top
+            case .right: .right
+            case .bottom: .bottom
+            case .left: .left
+            case nil: .none
+            }
     }
 }
 
