@@ -291,6 +291,60 @@ cat > Sources/Slides/Resources/README.md <<'MD'
 Images and videos for the slides go here. AGENTS.md says how a slide shows one.
 MD
 
+cat > Scripts/frames.swift <<'SWIFT'
+// Lays the frames of a movie out in images beside it, to look at how things
+// move. Each image has 20 frames, a tenth of a second apart, read as words are:
+//
+//   swift Scripts/frames.swift "out/My Talk slide 3.mov"
+
+import AVFoundation
+import AppKit
+
+guard CommandLine.arguments.count > 1 else {
+    print("Give a movie to draw")
+    exit(1)
+}
+let movie = URL(filePath: CommandLine.arguments[1])
+let folder = movie.deletingPathExtension()
+let asset = AVURLAsset(url: movie)
+let duration = try await asset.load(.duration).seconds
+let generator = AVAssetImageGenerator(asset: asset)
+generator.requestedTimeToleranceBefore = .zero
+generator.requestedTimeToleranceAfter = .zero
+generator.maximumSize = CGSize(width: 480, height: 480)
+
+var frames: [CGImage] = []
+for index in 0..<Int(duration * 10) {
+    // In the middle of each tenth: a movie has no picture before its first
+    // frame, which can be a little after its start.
+    let time = CMTime(value: CMTimeValue(index * 2 + 1), timescale: 20)
+    if let frame = try? await generator.image(at: time).image {
+        frames.append(frame)
+    }
+}
+try? FileManager.default.removeItem(at: folder)
+try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+for start in stride(from: 0, to: frames.count, by: 20) {
+    let (width, height) = (frames[0].width + 8, frames[0].height + 8)
+    let sheet = CGContext(
+        data: nil,
+        width: width * 4,
+        height: height * 5,
+        bitsPerComponent: 8,
+        bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )!
+    for (place, frame) in frames[start..<min(start + 20, frames.count)].enumerated() {
+        let origin = CGPoint(x: place % 4 * width, y: (4 - place / 4) * height)
+        sheet.draw(frame, in: CGRect(origin: origin, size: CGSize(width: frame.width, height: frame.height)))
+    }
+    let file = folder.appending(path: String(format: "from %04.1fs.png", Double(start) / 10))
+    try NSBitmapImageRep(cgImage: sheet.makeImage()!).representation(using: .png, properties: [:])?.write(to: file)
+    print(file.path)
+}
+SWIFT
+
 cat > Scripts/pages.swift <<'SWIFT'
 // Draws each page of a PDF to an image beside it, to be looked at:
 //
@@ -338,6 +392,7 @@ They write to caches outside this folder and open windows, so in a sandbox they 
 - \`swift run Export --format pdf --output out\`: draw every slide to a PDF, a page a slide, with every click played. \`--pdf-pages clicks\` draws a page a click. Both write the same file
 - \`swift Scripts/pages.swift "out/$file.pdf"\`: draw the PDF's pages to images, to look at them
 - \`swift run Export --format gif --slide 3 --width 960 --output out\`: record slide 3 (from 1) to a gif, which needs gifski, or with \`--format mov\` to a movie. It records a window: the mouse and the keyboard are left alone until it is done
+- \`swift Scripts/frames.swift "out/$file slide 3.mov"\`: lay the movie's frames out in images, a tenth of a second apart, to look at how things move
 
 ## Where things are
 

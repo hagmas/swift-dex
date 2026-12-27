@@ -51,6 +51,15 @@ swift Scripts/pages.swift "out/<title>.pdf"
 
 This draws a page for every click of every slide, and says where the PDF is, then an image of each page in a folder beside it. Open every image and look at it, not just the PDF's text. Fix what is off, then draw and look again: words cut off or running over each other, text too small to read from the back of a room, a slide too full or oddly empty, one that is empty before its first click, things that jump between clicks or do not line up. Do this until every page is right, and always once more after the last change.
 
+The pages show where things come to rest, not how they move. If a slide moves in a way of its own, more than things fading in and slides changing, look at that too:
+
+```bash
+swift run Export --format mov --slide 3 --output out
+swift Scripts/frames.swift "out/<title> slide 3.mov"
+```
+
+This records a window on the user's screen, for a few seconds a slide, and the mouse and the keyboard must be left alone meanwhile. Ask before starting it. The second command lays the frames out in images, a tenth of a second apart: check that each part moves when and how it should.
+
 ## 6. Hand it over
 
 Open it with `swift run Talk`, in the background, as it runs until the user quits it. Tell the user where the folder is, what each slide is in a line, anything they need to fill in, and how to present: the play button starts the talk, a click or `→` goes on, `Esc` ends it.

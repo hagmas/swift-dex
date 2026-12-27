@@ -147,7 +147,7 @@ struct Animals: StandardLayoutSlide {
 
 ### Code
 
-Swift code, in the colors of an Xcode theme. It is drawn at `maxFontSize`, or smaller if it would not fit.
+Swift code, in the colors of an Xcode theme. It is drawn at `maxFontSize`, or smaller if it would not fit, with padding around it of two thirds of `maxFontSize`.
 
 ```swift
 struct Listing: StandardLayoutSlide {
@@ -168,6 +168,25 @@ struct Listing: StandardLayoutSlide {
 ```
 
 ![The listing](https://github.com/user-attachments/assets/f1a662fb-de64-4c6b-8508-82fa75e8d957)
+
+The themes are Xcode's own: `BasicTheme`, `CivicTheme`, `ClassicDarkTheme`, `ClassicLightTheme`, `DefaultDarkTheme`, `DefaultLightTheme`, `DuskTheme`, `HighContrastDarkTheme`, `HighContrastLightTheme`, `LowKeyTheme`, `MidnightTheme`, `PresentationDarkTheme`, `PresentationLightTheme`, `PrintingTheme` and `SunsetTheme`. For code in the deck's own colors, write one:
+
+```swift
+struct PaperTheme: XcodeTheme {
+    let background = Color.white
+    let selection = Color.yellow.opacity(0.3)
+    let plainText = Color.black
+    let keyword = Color.purple
+    let string = Color.red
+    let type = Color.blue
+    let call = Color.blue
+    let number = Color.red
+    let comment = Color.gray
+    let property = Color.black
+    let dotAccess = Color.teal
+    let preprocessing = Color.black
+}
+```
 
 ### Flipper
 
@@ -378,7 +397,64 @@ struct Launch: Slide {
 }
 ```
 
-The view draws whatever the progress says, so going back works by itself. It is how [Loom](../Loom/README.md)'s figures grow a click at a time.
+The view draws whatever the progress says, so going back works by itself. It is how [Loom](../Loom/README.md)'s figures grow a click at a time. The progress is:
+
+- `.active` while there are clicks left to take, with `step` counting them from 1
+- `.completed` once the last is taken, until the next click
+- `.idle` the rest of the time. `previous` is the action already past, and is `nil` when none is
+
+### Parts that move in their own ways
+
+The `animation` of an `ActionReader` is for all it draws. A part can have another, given for the value that moves it. Here a click sets three balls off at once, each with a curve of its own:
+
+```swift
+struct Run: Action {
+    let elementID: ElementID
+}
+
+struct Race: Slide {
+    var content: some View {
+        ActionReader(Run.self, elementID: .element(0), clicks: 1) { progress in
+            let hasRun = progress.nearestAction != nil
+            VStack(alignment: .leading, spacing: 60) {
+                ball(hasRun, .linear(duration: 1))
+                ball(hasRun, .easeInOut(duration: 1))
+                ball(hasRun, .bouncy(duration: 1))
+            }
+        } animation: { _ in
+            .default
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(160)
+    }
+
+    private func ball(_ hasRun: Bool, _ animation: Animation) -> some View {
+        Circle()
+            .foregroundStyle(.orange)
+            .frame(width: 140, height: 140)
+            .offset(x: hasRun ? 1300 : 0)
+            .played(animation, value: hasRun)
+    }
+
+    @ActionContainerBuilder
+    var actionContainer: ActionContainer {
+        Run(elementID: .element(0))
+    }
+}
+
+extension View {
+    /// Animates a change its own way when a click plays it, and only then.
+    func played(_ animation: Animation, value: some Equatable) -> some View {
+        transaction(value: value) { transaction in
+            if transaction.animation != nil {
+                transaction.animation = animation
+            }
+        }
+    }
+}
+```
+
+SwiftUI's `.animation(_:value:)` in place of `played` does the same going forward, but it also plays when the talk goes back a click, where everything else is put back at once.
 
 ## State in a slide
 
