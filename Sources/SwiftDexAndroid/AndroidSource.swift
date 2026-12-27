@@ -175,7 +175,7 @@ final class AndroidDemo: Demo {
             }
         }
         else {
-            await connected?.readOrientation()
+            await connected?.readPose()
         }
     }
 

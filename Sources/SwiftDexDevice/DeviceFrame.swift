@@ -23,9 +23,9 @@ package enum DeviceMake: Sendable {
 /// drawn, not a picture of one, and stands for any phone or tablet, not one
 /// model.
 ///
-/// A device that folds is drawn open, with its hinge across the middle of
-/// its inner screen as that stands upright, and its outer screen on the back
-/// of the half that turns over to close it.
+/// A device that folds is drawn open, with its hinge across or down the
+/// middle of its inner screen as that stands upright, and its outer screen on
+/// the back of the half that turns over to close it.
 package struct DeviceFrame: Equatable {
     /// Whether a phone or a tablet is drawn.
     let family: DeviceFamily
@@ -67,9 +67,31 @@ package struct DeviceFrame: Equatable {
         /// screen's: the two are drawn to one scale.
         let screenSize: CGSize
 
-        package init(screenSize: CGSize) {
+        /// Which way the hinge runs, on the device as its inner screen stands
+        /// upright: across its middle, or down it, as a book's spine does.
+        let hinge: Axis
+
+        /// The radius of its corners, as a fraction of its width, or 0 if the
+        /// picture of it is rounded already.
+        let cornerRadiusFraction: CGFloat
+
+        /// The hole its camera looks out of, in the same units as its size.
+        let camera: Camera?
+
+        package init(
+            screenSize: CGSize,
+            hinge: Axis = .horizontal,
+            cornerRadiusFraction: CGFloat = 0,
+            camera: Camera? = nil
+        ) {
             self.screenSize = screenSize
+            self.hinge = hinge
+            self.cornerRadiusFraction = cornerRadiusFraction
+            self.camera = camera
         }
+
+        /// The quarter turns, clockwise, it stands from the inner screen.
+        var turns: Int { hinge == .horizontal ? DeviceLayers.coverTurns : 0 }
     }
 
     package init(
@@ -115,6 +137,19 @@ package struct DeviceFrame: Equatable {
 
     /// How thick the device is, front to back: each half of one that folds.
     var thickness: CGFloat { cover != nil ? 0.03 : family == .tablet ? 0.035 : 0.1 }
+
+    /// How round the corners at the hinge of a device that folds are once it
+    /// is closed, as a fraction of its other corners.
+    ///
+    /// An iPhone Duo's are nearly square, as its outer screen's are there. An
+    /// Android device's outer screen is as round on either side, and the
+    /// device around it nearly so.
+    var spineRounding: CGFloat { make == .android ? 0.83 : 0.2 }
+
+    /// How far the hinge's barrel stands out past the edge of a closed device:
+    /// it tells one whose corners are round all about from one that does not
+    /// fold.
+    var spine: CGFloat { cover != nil && make == .android ? 0.022 : 0 }
 
     /// The buttons: on an iPhone, the action button and the volume buttons on
     /// the left and the side button on the right; on an iPad, the top button
@@ -188,10 +223,11 @@ package struct DeviceFrame: Equatable {
     /// - Returns: The box's width, in widths of the screen.
     func width(turns: Double, hinge: Double) -> CGFloat {
         var size = uprightSize
-        if cover != nil {
-            let looks = DeviceLayers.apparentSize(hinge: hinge)
-            size.width *= min(1, looks.width)
-            size.height *= min(1, looks.height)
+        if let cover {
+            // Along the hinge, only its edges look larger.
+            let across = min(1, DeviceLayers.apparentSize(hinge: hinge).across)
+            size.width *= cover.hinge == .vertical ? across : 1
+            size.height *= cover.hinge == .horizontal ? across : 1
         }
         let angle = turns * .pi / 2
         return size.width * abs(cos(angle)) + size.height * abs(sin(angle))

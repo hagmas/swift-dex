@@ -31,7 +31,7 @@ The emulator's screen is drawn live, in a phone or a tablet with the emulator's 
 - **Drag up from the bottom edge**, or press the Home button, to go home.
 - **Press the turn button** to turn the device clockwise.
 
-A device that folds is drawn flat, with the screen that is on.
+A device that folds as a book does, such as a Pixel Fold, is drawn folding: buttons fold it closed, half open and open, and it follows when it is folded from the emulator's own window. One that folds some other way is drawn flat, with the screen that is on.
 
 ## What it needs
 

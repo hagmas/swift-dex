@@ -130,6 +130,59 @@ final class EmulatorTests: XCTestCase {
         XCTAssertTrue(frame.buttons.isEmpty)
     }
 
+    // MARK: Folding
+
+    private let foldable = """
+        DisplayDeviceInfo{"Built-in Screen": uniqueId="local:1", 2076 x 2152, density 390, cutoutSpec={m 2027,80 a 39.5,39.5 0 0 0 \
+        -79,0 z @left} physicalDisplayWidth=2076 RoundedCorner{position=TopLeft, radius=85, }}
+        DisplayDeviceInfo{"Built-in Screen": uniqueId="local:2", 1080 x 2364, density 390, cutoutSpec={m 581.5,86 a 41.5,41.5 0 0 0 \
+        -83,0 z @left} physicalDisplayWidth=1080 RoundedCorner{position=TopLeft, radius=115, }}
+        """
+
+    func test_aFoldable_hasTheLargerScreenInside_andAHingeDownIt() throws {
+        let screens = EmulatorScreens(displays: foldable + "\r\nfold-[1038,0,1038,2152]")
+        let frame = screens.frame(screenSize: CGSize(width: 1080, height: 2364))
+        let cover = try XCTUnwrap(frame.cover)
+
+        XCTAssertEqual(frame.screenSize, CGSize(width: 2076, height: 2152))
+        XCTAssertEqual(frame.cornerRadiusFraction, 85 / 2076, accuracy: 1e-9)
+        XCTAssertEqual(cover.hinge, .vertical)
+        // Taller than the inner one in pixels, it is drawn as tall.
+        XCTAssertEqual(cover.screenSize.height, 2152, accuracy: 0.001)
+        XCTAssertEqual(cover.screenSize.width, 1080 * 2152 / 2364, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(cover.camera).center.x, 540 * 2152 / 2364, accuracy: 0.001)
+        XCTAssertEqual(cover.cornerRadiusFraction, EmulatorShape.roundestCorner)
+    }
+
+    func test_aPicture_isOfTheScreenItIsTheSizeOf() {
+        let screens = EmulatorScreens(displays: foldable + "\nfold-[1038,0,1038,2152]")
+
+        XCTAssertTrue(screens.isCover(CGSize(width: 1080, height: 2360)))
+        XCTAssertFalse(screens.isCover(CGSize(width: 2072, height: 2152)))
+    }
+
+    /// Folded across, as a flip phone is, or not said how.
+    func test_aDeviceThatFoldsAnotherWay_isDrawnFlat_withTheScreenThatIsOn() {
+        for fold in ["", "\nfold-[0,1076,2076,1076]"] {
+            let screens = EmulatorScreens(displays: foldable + fold)
+            let frame = screens.frame(screenSize: CGSize(width: 1080, height: 2364))
+
+            XCTAssertNil(frame.cover)
+            XCTAssertFalse(screens.isCover(CGSize(width: 1080, height: 2364)))
+            XCTAssertEqual(frame.family, .phone)
+            XCTAssertEqual(frame.camera?.radius, 41.5)
+        }
+    }
+
+    func test_aPhone_doesNotFold() {
+        XCTAssertNil(EmulatorScreens(displays: display).cover)
+    }
+
+    func test_theHinge_isReadInDegrees() {
+        XCTAssertEqual(EmulatorLink.hinge(said: "hinge-angle0 = 92.5\r\nOK"), 92.5)
+        XCTAssertNil(EmulatorLink.hinge(said: "KO: 'hinge-angle0' sensor is disabled."))
+    }
+
     // MARK: Which way up
 
     func test_quarterTurns_areTakenFromWhichSideIsUp() {
