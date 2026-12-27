@@ -355,7 +355,7 @@ It comes with the package, in the version this deck uses, once \`swift build\` h
 - \`$source/Sources/SwiftDex/README.md\`: slides, layouts, bullets, code, transitions, actions, cameras, styles
 - \`$source/Sources/Loom/README.md\`: figures of nodes and lines
 - \`$source/Sources/SwiftDexPresenter/README.md\`: the talk, its keys, web pages and other demos
-- \`$source/Examples/SwiftDexExample/\`: a whole deck to take from
+- \`$source/Examples/SwiftDexExample/Sources/Slides/\`: a whole deck to take from
 
 ## After changing slides
 

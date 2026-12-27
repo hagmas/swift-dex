@@ -1,15 +1,17 @@
 import SwiftDex
 import SwiftUI
 
-struct MyDeck: Deck {
-    let title = "Introducing SwiftDex"
-    static let deckStyle: DeckStyle.Type = MyDeckStyle.self
+package struct MyDeck: Deck {
+    package let title = "Introducing SwiftDex"
+    package static let deckStyle: DeckStyle.Type = MyDeckStyle.self
 
-    func background(at position: DeckPosition) -> some View {
+    package init() {}
+
+    package func background(at position: DeckPosition) -> some View {
         AuroraBackground(progress: position.progress)
     }
 
-    var flow: some Flow {
+    package var flow: some Flow {
         Title(title: "Introducing SwiftDex")
             .next(Introduction(), transition: .customPush())
             .next(customViewsFlow, transition: .customPush())

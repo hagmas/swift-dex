@@ -20,7 +20,7 @@ struct Layout2: StandardLayoutSlide {
     }
 
     var background: some View {
-        Image("Image")
+        Image("Image", bundle: .module)
             .resizable()
             // Dark enough for the words on it.
             .overlay(.black.opacity(0.35))

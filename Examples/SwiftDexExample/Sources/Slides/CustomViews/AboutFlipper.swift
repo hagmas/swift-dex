@@ -26,19 +26,19 @@ struct AboutFlipper: StandardLayoutSlide {
                     transition: .opacity,
                     animation: .linear
                 ) {
-                    Image("bengal_cat")
+                    Image("bengal_cat", bundle: .module)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .framed()
-                    Image("british_shorthair")
+                    Image("british_shorthair", bundle: .module)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .framed()
-                    Image("munchkin")
+                    Image("munchkin", bundle: .module)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .framed()
-                    Image("scottish_fold")
+                    Image("scottish_fold", bundle: .module)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .framed()
