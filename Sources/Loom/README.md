@@ -268,8 +268,12 @@ struct Checkout: SequenceDiagram {
         Message(from: .user, to: .app, "Buy")
         Message(from: .app, to: .api, "POST /pay")
         Message(from: .api, to: .api, "Validate")
-        Reply(from: .api, to: .app, "200 OK")
-        Reply(from: .app, to: .user, "Done")
+        reply(from: .api, to: .app, "200 OK")
+        reply(from: .app, to: .user, "Done")
+    }
+
+    func reply(from: NodeID, to: NodeID, _ label: String) -> Message {
+        Message(from: from, to: to, label) { $0.dash = [5, 5] }
     }
 }
 
@@ -277,7 +281,8 @@ SequenceDiagramView(Checkout())
 ```
 
 - Any `Node` can be a participant. Each is drawn twice, above the timeline and below it, so a view in it that keeps `@State` keeps it separately in each.
-- `nodeStyle` and `lineStyle` style the participants and the messages, as they do a figure's nodes and lines. A `Reply` is dashed.
+- `nodeStyle` and `lineStyle` style the participants and the messages, as they do a figure's nodes and lines. A message can change the diagram's line style for itself, as `reply` does above, or be given a `style` of its own in its place.
+- A message is known by where it is written as well as by what it says, as SwiftUI's views are. The same message in the `if` and in the `else` is two, the second drawn in anew, so write one that stays outside of both.
 - Add a message in an animation, and it is drawn in while the others make room. With `.figureAnimation(.phased)`, room is made first, and the message is drawn once there is.
 - When there is no room for all of the timeline, it scrolls between the participants, and follows a message added at its end. `SequenceDiagramView(Checkout(), overflow: .visible)` draws all of it instead, past the room there is.
 - `FigureRenderer` draws all of it into an image.

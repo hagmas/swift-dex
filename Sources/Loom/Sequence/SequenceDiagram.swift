@@ -15,8 +15,8 @@ import SwiftUI
 ///         Message(from: .user, to: .app, "Buy")
 ///         Message(from: .app, to: .api, "POST /pay")
 ///         Message(from: .api, to: .api, "Validate")
-///         Reply(from: .api, to: .app, "200 OK")
-///         Reply(from: .app, to: .user, "Done")
+///         Message(from: .api, to: .app, "200 OK")
+///         Message(from: .app, to: .user, "Done")
 ///     }
 /// }
 ///
@@ -52,43 +52,6 @@ public extension SequenceDiagram {
     }
 }
 
-/// One row of a diagram's timeline: a ``Message`` or a ``Reply``.
-public struct TimelineRow: Sendable {
-    let from: NodeID
-    let to: NodeID
-    let label: String?
-    let style: LineStyle?
-    let isReply: Bool
-
-    init(from: NodeID, to: NodeID, label: String?, style: LineStyle?, isReply: Bool) {
-        // A side means nothing here: a message goes from lifeline to lifeline.
-        self.from = from.node
-        self.to = to.node
-        self.label = label
-        self.style = style
-        self.isReply = isReply
-    }
-
-    /// What the row is known by from one drawing to the next, but for others
-    /// that say the same.
-    var key: LineKey {
-        LineKey(route: [from, to], name: .label(label))
-    }
-
-    /// How the row is drawn, in a diagram whose lines are drawn as `diagram`.
-    func style(in diagram: LineStyle) -> LineStyle {
-        if let style {
-            return style
-        }
-        guard isReply, diagram.dash.isEmpty else {
-            return diagram
-        }
-        var dashed = diagram
-        dashed.dash = [diagram.width * 3, diagram.width * 3]
-        return dashed
-    }
-}
-
 /// Something one participant sends another, drawn as an arrow with its words
 /// above it.
 ///
@@ -97,8 +60,23 @@ public struct TimelineRow: Sendable {
 /// ```swift
 /// Message(from: .api, to: .api, "Validate")
 /// ```
+///
+/// What a kind of message looks like is for each diagram to say. One that
+/// dashes its replies can have a function for them, which changes the
+/// diagram's line style and so keeps its colour and width:
+///
+/// ```swift
+/// func reply(from: NodeID, to: NodeID, _ label: String) -> Message {
+///     Message(from: from, to: to, label) { $0.dash = [5, 5] }
+/// }
+/// ```
 public struct Message: Sendable {
-    let row: TimelineRow
+    let from: NodeID
+    let to: NodeID
+    let label: String?
+
+    /// Makes the diagram's line style the message's own.
+    let restyle: @Sendable (inout LineStyle) -> Void
 
     /// Creates a message.
     ///
@@ -106,26 +84,68 @@ public struct Message: Sendable {
     ///   - from: Who sends it.
     ///   - to: Who it is sent to.
     ///   - label: The words above the arrow.
-    ///   - style: How the arrow looks. Defaults to the diagram's line style.
+    ///   - style: How the arrow looks, in place of the diagram's line style.
+    ///     Defaults to the diagram's.
     public init(from: NodeID, to: NodeID, _ label: String? = nil, style: LineStyle? = nil) {
-        row = TimelineRow(from: from, to: to, label: label, style: style, isReply: false)
+        self.init(from: from, to: to, label) { $0 = style ?? $0 }
+    }
+
+    /// Creates a message drawn in the diagram's line style, but for what
+    /// `restyle` changes.
+    ///
+    /// - Parameters:
+    ///   - from: Who sends it.
+    ///   - to: Who it is sent to.
+    ///   - label: The words above the arrow.
+    ///   - restyle: Changes the diagram's line style for this message.
+    public init(
+        from: NodeID,
+        to: NodeID,
+        _ label: String? = nil,
+        restyle: @escaping @Sendable (inout LineStyle) -> Void
+    ) {
+        // A side means nothing here: a message goes from lifeline to lifeline.
+        self.from = from.node
+        self.to = to.node
+        self.label = label
+        self.restyle = restyle
+    }
+
+    /// How the message is drawn, in a diagram whose lines are drawn as
+    /// `diagram`.
+    func style(in diagram: LineStyle) -> LineStyle {
+        var style = diagram
+        restyle(&style)
+        return style
     }
 }
 
-/// An answer to a ``Message``, drawn as one is, but dashed.
-public struct Reply: Sendable {
-    let row: TimelineRow
-
-    /// Creates a reply.
+/// One row of a diagram's timeline: what it is, and where in the timeline it
+/// is written. ``TimelineBuilder`` makes them.
+public struct TimelineRow: Sendable {
+    /// What a row can be.
     ///
-    /// - Parameters:
-    ///   - from: Who answers.
-    ///   - to: Who is answered.
-    ///   - label: The words above the arrow.
-    ///   - style: How the arrow looks. Defaults to the diagram's line style,
-    ///     dashed; a style given here is drawn as it is.
-    public init(from: NodeID, to: NodeID, _ label: String? = nil, style: LineStyle? = nil) {
-        row = TimelineRow(from: from, to: to, label: label, style: style, isReply: true)
+    /// Closed, as a figure's arrangement is: each is laid out and drawn in a
+    /// way of its own.
+    enum Content: Sendable {
+        case message(Message)
+    }
+
+    let content: Content
+
+    /// Where the row is written, from the outermost block in: which statement
+    /// of a block it is in, and which branch of an `if`.
+    private(set) var place: [Int] = []
+
+    init(_ content: Content) {
+        self.content = content
+    }
+
+    /// The row, written in the part `index` of a block or an `if`.
+    func placed(in index: Int) -> TimelineRow {
+        var row = self
+        row.place.insert(index, at: 0)
+        return row
     }
 }
 
@@ -169,16 +189,17 @@ public enum ParticipantBuilder {
 }
 
 /// Collects the rows of a timeline written as a block.
+///
+/// Each row is marked with where it is written, which is what tells it apart
+/// from others that say the same, as SwiftUI tells views apart: a message in
+/// the `else` of an `if` is another than the same one in the `if`, and is
+/// drawn in anew when the one gives way to the other. What a `for` makes is
+/// all written in one place, and told apart by what it says.
 @resultBuilder
 public enum TimelineBuilder {
     /// Takes a message.
     public static func buildExpression(_ message: Message) -> [TimelineRow] {
-        [message.row]
-    }
-
-    /// Takes a reply.
-    public static func buildExpression(_ reply: Reply) -> [TimelineRow] {
-        [reply.row]
+        [TimelineRow(.message(message))]
     }
 
     /// Takes a ready-made array of rows.
@@ -188,7 +209,7 @@ public enum TimelineBuilder {
 
     /// Gathers everything the block produced.
     public static func buildBlock(_ rows: [TimelineRow]...) -> [TimelineRow] {
-        rows.flatMap { $0 }
+        rows.enumerated().flatMap { index, rows in rows.map { $0.placed(in: index) } }
     }
 
     /// Keeps the rows an `if` may or may not have reached.
@@ -198,12 +219,12 @@ public enum TimelineBuilder {
 
     /// Takes the `if` branch of an `if`/`else`.
     public static func buildEither(first rows: [TimelineRow]) -> [TimelineRow] {
-        rows
+        rows.map { $0.placed(in: 0) }
     }
 
     /// Takes the `else` branch of an `if`/`else`.
     public static func buildEither(second rows: [TimelineRow]) -> [TimelineRow] {
-        rows
+        rows.map { $0.placed(in: 1) }
     }
 
     /// Gathers the rows a `for` produced.

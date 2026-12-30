@@ -44,7 +44,7 @@ private struct Order: SequenceDiagram {
     var timeline: [TimelineRow] {
         Message(from: .customer, to: .app, "Open")
         Message(from: .app, to: .orders, "GET /cart")
-        Reply(from: .orders, to: .app, "3 items")
+        reply(from: .orders, to: .app, "3 items")
         if step >= 1 {
             Message(from: .customer, to: .app, "Buy")
             Message(from: .app, to: .orders, "POST /orders")
@@ -53,19 +53,24 @@ private struct Order: SequenceDiagram {
         if step >= 2 {
             Message(from: .orders, to: .bank, "Charge the card")
             Message(from: .bank, to: .bank, "Look for fraud")
-            Reply(from: .bank, to: .orders, "Paid")
+            reply(from: .bank, to: .orders, "Paid")
         }
         if step >= 3 {
-            Reply(from: .orders, to: .app, "201 Created")
-            Reply(from: .app, to: .customer, "Thank you")
+            reply(from: .orders, to: .app, "201 Created")
+            reply(from: .app, to: .customer, "Thank you")
             Message(from: .orders, to: .orders, "Pack")
         }
         if step >= 4 {
             Message(from: .orders, to: .customer, "On its way, with a link to follow it by")
             Message(from: .customer, to: .app, "Open")
             Message(from: .app, to: .orders, "GET /orders/42")
-            Reply(from: .orders, to: .app, "Two streets away")
+            reply(from: .orders, to: .app, "Two streets away")
         }
+    }
+
+    /// An answer, drawn as this diagram draws them: dashed.
+    private func reply(from: NodeID, to: NodeID, _ label: String) -> Message {
+        Message(from: from, to: to, label) { $0.dash = [$0.width * 3, $0.width * 3] }
     }
 }
 

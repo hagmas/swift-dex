@@ -225,7 +225,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                     }
                 }
                 ForEach(rows) { row in
-                    if let label = places[.row(row.id)], let from = middles[row.row.from], let to = middles[row.row.to] {
+                    if let label = places[.row(row.id)], let from = middles[row.message.from], let to = middles[row.message.to] {
                         LineView(
                             route: row.route(
                                 from: from,
@@ -258,10 +258,10 @@ public enum SequenceOverflow: Hashable, Sendable {
     case visible
 }
 
-/// A row that is drawn, with what it takes to place and draw it.
+/// A message that is drawn, with what it takes to place and draw it.
 struct PlacedRow: Identifiable {
     let id: DrawnLineID
-    let row: TimelineRow
+    let message: Message
     let style: LineStyle
     let shape: SequenceLayout.RowShape
 
@@ -269,15 +269,22 @@ struct PlacedRow: Identifiable {
     static func rows(of timeline: [TimelineRow], among participants: [NodeID], in lineStyle: LineStyle) -> [PlacedRow] {
         var seen: [LineKey: Int] = [:]
         return timeline.compactMap { row in
-            guard let from = participants.firstIndex(of: row.from), let to = participants.firstIndex(of: row.to) else {
+            let message =
+                switch row.content {
+                case .message(let message): message
+                }
+            guard let from = participants.firstIndex(of: message.from),
+                let to = participants.firstIndex(of: message.to)
+            else {
                 return nil
             }
-            // Asking the same thing again is ordinary in a conversation, so
-            // which time it is tells two alike apart.
-            let id = DrawnLineID(key: row.key, occurrence: seen[row.key, default: 0])
-            seen[row.key, default: 0] += 1
+            // Those a `for` makes are written in one place and may say the
+            // same, so which time it is tells two alike apart.
+            let key = LineKey(route: [message.from, message.to], name: .label(message.label), place: row.place)
+            let id = DrawnLineID(key: key, occurrence: seen[key, default: 0])
+            seen[key, default: 0] += 1
 
-            let style = row.style(in: lineStyle)
+            let style = message.style(in: lineStyle)
             let shape = SequenceGeometry.Row(
                 from: from,
                 to: to,
@@ -286,14 +293,14 @@ struct PlacedRow: Identifiable {
                 clearance: Swift.max(style.arrowHead.size ?? style.width * 5, style.labelPadding) * 1.5,
                 loop: CGSize(width: style.labelFontSize * 2, height: style.labelFontSize * 1.5)
             )
-            return PlacedRow(id: id, row: row, style: style, shape: .init(id: id, row: shape))
+            return PlacedRow(id: id, message: message, style: style, shape: .init(id: id, row: shape))
         }
     }
 
     /// The row's arrow, between two lifelines, given where its words go.
     func route(from: CGFloat, to: CGFloat, label: CGRect) -> RoutedLine {
         let loop = shape.row.loop
-        guard row.from != row.to else {
+        guard message.from != message.to else {
             let out = from + loop.width
             let top = label.midY - loop.height / 2
             return RoutedLine(
@@ -306,7 +313,7 @@ struct PlacedRow: Identifiable {
                     CGPoint(x: from, y: top + loop.height),
                 ],
                 arrow: .end,
-                label: row.label,
+                label: message.label,
                 labelPoint: CGPoint(x: out, y: label.midY),
                 labelSide: CGVector(dx: 1, dy: 0)
             )
@@ -317,7 +324,7 @@ struct PlacedRow: Identifiable {
             line: 0,
             points: [CGPoint(x: from, y: y), CGPoint(x: to, y: y)],
             arrow: .end,
-            label: row.label,
+            label: message.label,
             labelPoint: CGPoint(x: (from + to) / 2, y: y),
             labelSide: CGVector(dx: 0, dy: -1)
         )
@@ -329,7 +336,7 @@ private struct RowLabel: View {
     let row: PlacedRow
 
     var body: some View {
-        if let label = row.row.label {
+        if let label = row.message.label {
             Text(label)
                 .font(.system(size: row.style.labelFontSize))
                 .padding(.horizontal, row.style.labelPadding)

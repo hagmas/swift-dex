@@ -93,14 +93,69 @@ final class SequenceDiagramTests: XCTestCase {
     }
 
     func testARowSentToASideGoesToTheParticipant() {
-        let row = Message(from: .a.bottom, to: .b.top).row
-        XCTAssertEqual([row.from, row.to], [.a, .b])
+        let message = Message(from: .a.bottom, to: .b.top)
+        XCTAssertEqual([message.from, message.to], [.a, .b])
     }
 
-    func testAReplyIsDashedUnlessGivenAStyle() {
-        XCTAssertFalse(Reply(from: .a, to: .b).row.style(in: .standard).dash.isEmpty)
-        XCTAssertTrue(Reply(from: .a, to: .b, style: .standard).row.style(in: .standard).dash.isEmpty)
-        XCTAssertTrue(Message(from: .a, to: .b).row.style(in: .standard).dash.isEmpty)
+    func testAMessageChangesTheDiagramsStyleOrReplacesIt() {
+        var diagram = LineStyle.standard
+        diagram.width = 7
+
+        let plain = Message(from: .a, to: .b).style(in: diagram)
+        XCTAssertEqual(plain.width, 7)
+        XCTAssertEqual(plain.dash, [])
+
+        let changed = Message(from: .a, to: .b, restyle: { $0.dash = [5, 5] }).style(in: diagram)
+        XCTAssertEqual(changed.width, 7)
+        XCTAssertEqual(changed.dash, [5, 5])
+
+        let replaced = Message(from: .a, to: .b, style: .standard).style(in: diagram)
+        XCTAssertEqual(replaced.width, LineStyle.standard.width)
+    }
+
+    private func ids(@TimelineBuilder _ timeline: () -> [TimelineRow]) -> [DrawnLineID] {
+        PlacedRow.rows(of: timeline(), among: [.a, .b], in: .standard).map(\.id)
+    }
+
+    func testTheSameMessageInAnotherBranchIsAnother() {
+        func timeline(_ step: Int) -> [DrawnLineID] {
+            ids {
+                Message(from: .a, to: .b, "again")
+                if step == 0 {
+                    Message(from: .a, to: .b, "again")
+                }
+                else if step == 1 {
+                    Message(from: .a, to: .b, "again")
+                }
+            }
+        }
+        XCTAssertEqual(timeline(0), timeline(0))
+        XCTAssertEqual(timeline(0)[0], timeline(1)[0])
+        XCTAssertNotEqual(timeline(0)[1], timeline(1)[1])
+        XCTAssertEqual(timeline(2), [timeline(0)[0]])
+    }
+
+    func testAMessageAddedAheadOfOneThatSaysTheSameIsTheNewOne() {
+        func timeline(_ step: Int) -> [DrawnLineID] {
+            ids {
+                if step > 0 {
+                    Message(from: .a, to: .b, "again")
+                }
+                Message(from: .a, to: .b, "again")
+            }
+        }
+        XCTAssertEqual(timeline(1).last, timeline(0).last)
+    }
+
+    func testAMessageAddedAheadInALoopLeavesTheOthersAsTheyWere() {
+        func timeline(_ labels: [String]) -> [DrawnLineID] {
+            ids {
+                for label in labels {
+                    Message(from: .a, to: .b, label)
+                }
+            }
+        }
+        XCTAssertEqual(Array(timeline(["new", "one", "two"]).dropFirst()), timeline(["one", "two"]))
     }
 
     func testIssues() {
