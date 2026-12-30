@@ -24,11 +24,11 @@ enum SequencePart: Hashable {
 /// Measured from the diagram's top leading corner, with the timeline at its
 /// full height.
 struct SequenceGeometry {
-    /// A row to place: between which two columns it runs, and its words.
+    /// A row to place, but for how big its words are: between which two columns
+    /// it runs, and the room it needs.
     struct Row {
         var from: Int
         var to: Int
-        var label: CGSize
 
         /// How far the words stand off the arrow.
         var labelPadding: CGFloat
@@ -59,10 +59,11 @@ struct SequenceGeometry {
 
     /// - Parameters:
     ///   - participants: How big each participant is.
-    ///   - rows: The rows, from first to last, with how big their words are.
+    ///   - rows: The rows, from first to last.
+    ///   - labelSizes: How big each row's words are.
     ///   - spacing: The least space between two participants.
     ///   - rowSpacing: The space between one row and the next.
-    init(participants: [CGSize], rows: [Row], spacing: CGFloat, rowSpacing: CGFloat) {
+    init(participants: [CGSize], rows: [Row], labelSizes: [CGSize], spacing: CGFloat, rowSpacing: CGFloat) {
         let widths = participants.map(\.width)
         participantHeight = participants.map(\.height).max() ?? 0
 
@@ -73,14 +74,14 @@ struct SequenceGeometry {
             if index > 0 {
                 x = columns[index - 1] + widths[index - 1] / 2 + spacing + widths[index] / 2
             }
-            for row in rows {
+            for (row, size) in zip(rows, labelSizes) {
                 if row.from == row.to {
                     if row.from == index - 1 {
-                        x = Swift.max(x, columns[index - 1] + row.reach + row.clearance)
+                        x = Swift.max(x, columns[index - 1] + row.reach(with: size) + row.clearance)
                     }
                 }
                 else if Swift.max(row.from, row.to) == index {
-                    x = Swift.max(x, columns[Swift.min(row.from, row.to)] + row.label.width + row.clearance * 2)
+                    x = Swift.max(x, columns[Swift.min(row.from, row.to)] + size.width + row.clearance * 2)
                 }
             }
             columns.append(x)
@@ -88,8 +89,7 @@ struct SequenceGeometry {
 
         width = zip(columns, widths).map { $0 + $1 / 2 }.max() ?? 0
         var y = rowSpacing
-        for row in rows {
-            let size = row.label
+        for (row, size) in zip(rows, labelSizes) {
             if row.from == row.to {
                 let height = Swift.max(size.height, row.loop.height)
                 labels.append(
@@ -102,7 +102,7 @@ struct SequenceGeometry {
                 )
                 // Past the last participant, a loop is all that says how far
                 // the diagram goes.
-                width = Swift.max(width, columns[row.from] + row.reach)
+                width = Swift.max(width, columns[row.from] + row.reach(with: size))
                 y += height
             }
             else {
@@ -120,8 +120,9 @@ struct SequenceGeometry {
 }
 
 private extension SequenceGeometry.Row {
-    /// How far a loop and its words go out from the lifeline.
-    var reach: CGFloat {
+    /// How far a loop and its words, as big as `label`, go out from the
+    /// lifeline.
+    func reach(with label: CGSize) -> CGFloat {
         loop.width + labelPadding + label.width
     }
 }
@@ -132,14 +133,8 @@ private extension SequenceGeometry.Row {
 /// goes does not depend on how tall the diagram is. The participants below the
 /// timeline are not placed but only made room for: they follow its end.
 struct SequenceLayout: Layout {
-    /// What a row needs to be placed but for its words' size.
-    struct RowShape {
-        let id: DrawnLineID
-        let row: SequenceGeometry.Row
-    }
-
     let participants: [NodeID]
-    let rows: [RowShape]
+    let rows: [ResolvedRow]
     let spacing: CGFloat
     let rowSpacing: CGFloat
 
@@ -195,11 +190,8 @@ struct SequenceLayout: Layout {
         }
         return SequenceGeometry(
             participants: participants.map { size(.participant($0)) },
-            rows: rows.map { shape in
-                var row = shape.row
-                row.label = size(.row(shape.id))
-                return row
-            },
+            rows: rows.map(\.shape),
+            labelSizes: rows.map { size(.row($0.id)) },
             spacing: spacing,
             rowSpacing: rowSpacing
         )

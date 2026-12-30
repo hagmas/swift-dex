@@ -26,20 +26,26 @@ private struct Talk: SequenceDiagram {
     }
 }
 
-private func row(_ from: Int, _ to: Int, width: CGFloat = 0) -> SequenceGeometry.Row {
-    SequenceGeometry.Row(
+private func row(_ from: Int, _ to: Int, width: CGFloat = 0) -> (shape: SequenceGeometry.Row, label: CGSize) {
+    let shape = SequenceGeometry.Row(
         from: from,
         to: to,
-        label: CGSize(width: width, height: 10),
         labelPadding: 4,
         clearance: 5,
         loop: CGSize(width: 20, height: 30)
     )
+    return (shape, CGSize(width: width, height: 10))
 }
 
-private func geometry(_ rows: [SequenceGeometry.Row], columns: Int = 3) -> SequenceGeometry {
+private func geometry(_ rows: [(shape: SequenceGeometry.Row, label: CGSize)], columns: Int = 3) -> SequenceGeometry {
     let sizes = Array(repeating: CGSize(width: 40, height: 20), count: columns)
-    return SequenceGeometry(participants: sizes, rows: rows, spacing: 10, rowSpacing: 8)
+    return SequenceGeometry(
+        participants: sizes,
+        rows: rows.map(\.shape),
+        labelSizes: rows.map(\.label),
+        spacing: 10,
+        rowSpacing: 8
+    )
 }
 
 final class SequenceGeometryTests: XCTestCase {
@@ -83,12 +89,12 @@ final class SequenceDiagramTests: XCTestCase {
     }
 
     func testARowToSomeoneWhoIsNotThereIsLeftOut() {
-        let rows = PlacedRow.rows(of: Talk(messages: 2).timeline, among: [.a, .c], in: .standard)
+        let rows = ResolvedRow.rows(of: Talk(messages: 2).timeline, among: [.a, .c], in: .standard)
         XCTAssertTrue(rows.isEmpty)
     }
 
     func testRowsThatSayTheSameAreToldApart() {
-        let rows = PlacedRow.rows(of: Talk(messages: 3).timeline, among: [.a, .b], in: .standard)
+        let rows = ResolvedRow.rows(of: Talk(messages: 3).timeline, among: [.a, .b], in: .standard)
         XCTAssertEqual(Set(rows.map(\.id)).count, 3)
     }
 
@@ -114,7 +120,7 @@ final class SequenceDiagramTests: XCTestCase {
     }
 
     private func ids(@TimelineBuilder _ timeline: () -> [TimelineRow]) -> [DrawnLineID] {
-        PlacedRow.rows(of: timeline(), among: [.a, .b], in: .standard).map(\.id)
+        ResolvedRow.rows(of: timeline(), among: [.a, .b], in: .standard).map(\.id)
     }
 
     func testTheSameMessageInAnotherBranchIsAnother() {

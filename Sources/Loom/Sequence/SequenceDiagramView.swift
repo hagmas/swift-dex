@@ -90,12 +90,12 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
 
     private var content: some View {
         let participants = diagram.participants.uniqued()
-        let rows = PlacedRow.rows(of: diagram.timeline, among: participants.map(\.id), in: lineStyle)
+        let rows = ResolvedRow.rows(of: diagram.timeline, among: participants.map(\.id), in: lineStyle)
         let _ = figureAnimation == nil ? () : phaseTracker.note(rows.map(\.id))
 
         return SequenceLayout(
             participants: participants.map(\.id),
-            rows: rows.map(\.shape),
+            rows: rows,
             spacing: spacing,
             rowSpacing: rowSpacing,
             isCut: overflow == .scroll && !figureIsStill && !isInsideFigure
@@ -194,7 +194,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     /// at the top of the view.
     private func timeline(
         _ participants: [NodeID],
-        _ rows: [PlacedRow],
+        _ rows: [ResolvedRow],
         places: [SequencePart: CGRect],
         appeared: [DrawnLineID: CGFloat]
     ) -> some View {
@@ -259,22 +259,22 @@ public enum SequenceOverflow: Hashable, Sendable {
 }
 
 /// A message that is drawn, with what it takes to place and draw it.
-struct PlacedRow: Identifiable {
+struct ResolvedRow: Identifiable {
     let id: DrawnLineID
     let message: Message
     let style: LineStyle
-    let shape: SequenceLayout.RowShape
+    let shape: SequenceGeometry.Row
 
-    /// The rows of `timeline` between two of `participants`.
-    static func rows(of timeline: [TimelineRow], among participants: [NodeID], in lineStyle: LineStyle) -> [PlacedRow] {
-        timeline.compactMap { row in
+    /// The rows of `timeline` between two of `participants`, no two of which
+    /// are the same.
+    static func rows(of timeline: [TimelineRow], among participants: [NodeID], in lineStyle: LineStyle) -> [ResolvedRow] {
+        let columns = Dictionary(uniqueKeysWithValues: zip(participants, participants.indices))
+        return timeline.compactMap { row in
             let message =
                 switch row.content {
                 case .message(let message): message
                 }
-            guard let from = participants.firstIndex(of: message.from),
-                let to = participants.firstIndex(of: message.to)
-            else {
+            guard let from = columns[message.from], let to = columns[message.to] else {
                 return nil
             }
             // Where it is written already tells it from others that say the same.
@@ -283,18 +283,17 @@ struct PlacedRow: Identifiable {
             let shape = SequenceGeometry.Row(
                 from: from,
                 to: to,
-                label: .zero,
                 labelPadding: style.labelPadding,
                 clearance: Swift.max(style.arrowHead.size ?? style.width * 5, style.labelPadding) * 1.5,
                 loop: CGSize(width: style.labelFontSize * 2, height: style.labelFontSize * 1.5)
             )
-            return PlacedRow(id: id, message: message, style: style, shape: .init(id: id, row: shape))
+            return ResolvedRow(id: id, message: message, style: style, shape: shape)
         }
     }
 
     /// The row's arrow, between two lifelines, given where its words go.
     func route(from: CGFloat, to: CGFloat, label: CGRect) -> RoutedLine {
-        let loop = shape.row.loop
+        let loop = shape.loop
         guard message.from != message.to else {
             let out = from + loop.width
             let top = label.midY - loop.height / 2
@@ -328,7 +327,7 @@ struct PlacedRow: Identifiable {
 
 /// A row's words as ``LineView`` sets them, to be measured.
 private struct RowLabel: View {
-    let row: PlacedRow
+    let row: ResolvedRow
 
     var body: some View {
         if let label = row.message.label {
