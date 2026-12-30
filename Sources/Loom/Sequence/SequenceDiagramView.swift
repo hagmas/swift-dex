@@ -267,8 +267,7 @@ struct PlacedRow: Identifiable {
 
     /// The rows of `timeline` between two of `participants`.
     static func rows(of timeline: [TimelineRow], among participants: [NodeID], in lineStyle: LineStyle) -> [PlacedRow] {
-        var seen: [LineKey: Int] = [:]
-        return timeline.compactMap { row in
+        timeline.compactMap { row in
             let message =
                 switch row.content {
                 case .message(let message): message
@@ -278,12 +277,8 @@ struct PlacedRow: Identifiable {
             else {
                 return nil
             }
-            // Those a `for` makes are written in one place and may say the
-            // same, so which time it is tells two alike apart.
-            let key = LineKey(route: [message.from, message.to], name: .label(message.label), place: row.place)
-            let id = DrawnLineID(key: key, occurrence: seen[key, default: 0])
-            seen[key, default: 0] += 1
-
+            // Where it is written already tells it from others that say the same.
+            let id = DrawnLineID(key: row.key, occurrence: 0)
             let style = message.style(in: lineStyle)
             let shape = SequenceGeometry.Row(
                 from: from,

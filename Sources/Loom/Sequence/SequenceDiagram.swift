@@ -134,14 +134,23 @@ public struct TimelineRow: Sendable {
     let content: Content
 
     /// Where the row is written, from the outermost block in: which statement
-    /// of a block it is in, and which branch of an `if`.
+    /// of a block it is in, which branch of an `if`, and which of those that
+    /// say the same in a `for`.
     private(set) var place: [Int] = []
 
     init(_ content: Content) {
         self.content = content
     }
 
-    /// The row, written in the part `index` of a block or an `if`.
+    /// What the row is known by from one drawing to the next.
+    var key: LineKey {
+        switch content {
+        case .message(let message):
+            LineKey(route: [message.from, message.to], name: .label(message.label), place: place)
+        }
+    }
+
+    /// The row, written in the part `index` of what is around it.
     func placed(in index: Int) -> TimelineRow {
         var row = self
         row.place.insert(index, at: 0)
@@ -194,7 +203,9 @@ public enum ParticipantBuilder {
 /// from others that say the same, as SwiftUI tells views apart: a message in
 /// the `else` of an `if` is another than the same one in the `if`, and is
 /// drawn in anew when the one gives way to the other. What a `for` makes is
-/// all written in one place, and told apart by what it says.
+/// all written in one place, and told apart by what it says, then by counting
+/// those that say the same. Not by which time around it is: a row added ahead
+/// would then make every other a new one.
 @resultBuilder
 public enum TimelineBuilder {
     /// Takes a message.
@@ -204,7 +215,7 @@ public enum TimelineBuilder {
 
     /// Takes a ready-made array of rows.
     public static func buildExpression(_ rows: [TimelineRow]) -> [TimelineRow] {
-        rows
+        counted(rows)
     }
 
     /// Gathers everything the block produced.
@@ -229,6 +240,16 @@ public enum TimelineBuilder {
 
     /// Gathers the rows a `for` produced.
     public static func buildArray(_ rows: [[TimelineRow]]) -> [TimelineRow] {
-        rows.flatMap { $0 }
+        counted(rows.flatMap { $0 })
+    }
+
+    /// Marks each row with how many before it are known by the same.
+    private static func counted(_ rows: [TimelineRow]) -> [TimelineRow] {
+        var seen: [LineKey: Int] = [:]
+        return rows.map { row in
+            let count = seen[row.key, default: 0]
+            seen[row.key] = count + 1
+            return row.placed(in: count)
+        }
     }
 }

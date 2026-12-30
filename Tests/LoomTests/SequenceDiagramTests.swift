@@ -147,6 +147,11 @@ final class SequenceDiagramTests: XCTestCase {
         XCTAssertEqual(timeline(1).last, timeline(0).last)
     }
 
+    func testTheSameRowsTwiceInOneArrayAreToldApart() {
+        let ask = Talk(messages: 2).timeline
+        XCTAssertEqual(Set(ids { ask + ask }).count, 4)
+    }
+
     func testAMessageAddedAheadInALoopLeavesTheOthersAsTheyWere() {
         func timeline(_ labels: [String]) -> [DrawnLineID] {
             ids {
