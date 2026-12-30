@@ -15,12 +15,18 @@ import SwiftUI
 final class LinePhaseTracker {
     private var waits: [DrawnLineID: Int] = [:]
     private var latest = 0
+
+    /// The phase the lines there from the start would wait for, once the
+    /// figure has been read.
+    private var opening: Int?
+
     private var unannounced = false
     private var early: (phase: Int, animation: Animation?)?
 
     /// Notes the lines the figure has now, and has any that are new wait for
     /// the next phase to finish.
     func note(_ lines: [DrawnLineID]) {
+        defer { opening = opening ?? latest }
         let new = lines.filter { waits[$0] == nil }
         waits = waits.filter { lines.contains($0.key) }
         guard !new.isEmpty else {
@@ -36,6 +42,14 @@ final class LinePhaseTracker {
     /// The phase `line` waits for.
     func phase(for line: DrawnLineID) -> Int {
         waits[line] ?? 0
+    }
+
+    /// Whether `line` is to be shown, once `finished` phases have finished.
+    ///
+    /// The lines a figure starts with wait for nothing. Were they shown only
+    /// once it has appeared, a picture taken of it at once would be without.
+    func shows(_ line: DrawnLineID, finished: Int) -> Bool {
+        phase(for: line) <= Swift.max(finished, opening ?? 0)
     }
 
     /// The phase the change being made has to announce the finish of, if it

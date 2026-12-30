@@ -43,6 +43,9 @@ struct FigureMarks {
     ///
     /// Where each one is comes with the anchors, under the same ID.
     var clusters: [NodeID: ClusterMark] = [:]
+
+    /// Where the parts of a sequence diagram ended up.
+    var sequence: [SequencePart: Anchor<CGRect>] = [:]
 }
 
 struct FigureMarksPreference: PreferenceKey {
@@ -55,5 +58,6 @@ struct FigureMarksPreference: PreferenceKey {
         value.lines.merge(next.lines) { $1 }
         value.space = next.space ?? value.space
         value.clusters.merge(next.clusters) { $1 }
+        value.sequence.merge(next.sequence) { $1 }
     }
 }

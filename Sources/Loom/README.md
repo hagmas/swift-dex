@@ -250,7 +250,37 @@ struct GrowingView: View {
 
 A line to a node that is not there is not drawn, so `lines` needs no `if`.
 
-With `.figureAnimation(.phased)`, lines wait until the nodes have settled. `.phased(linesFrom: 0.8)` starts them a little earlier.
+With `.figureAnimation(.phased)`, lines wait until the nodes have settled. `.phased(linesFrom: 1)` starts them as soon as the nodes first get there, before a bouncy animation has settled, and `.phased(linesFrom: 0.8)` a little earlier still.
+
+## Sequence diagrams
+
+A `SequenceDiagram` has participants side by side, and the messages between them from the top down.
+
+```swift
+struct Checkout: SequenceDiagram {
+    var participants: [any NodeContent] {
+        TextNode(.user, title: "User")
+        TextNode(.app, title: "App")
+        TextNode(.api, title: "API")
+    }
+
+    var timeline: [TimelineRow] {
+        Message(from: .user, to: .app, "Buy")
+        Message(from: .app, to: .api, "POST /pay")
+        Message(from: .api, to: .api, "Validate")
+        Reply(from: .api, to: .app, "200 OK")
+        Reply(from: .app, to: .user, "Done")
+    }
+}
+
+SequenceDiagramView(Checkout())
+```
+
+- Any `Node` can be a participant. Each is drawn twice, above the timeline and below it, so a view in it that keeps `@State` keeps it separately in each.
+- `nodeStyle` and `lineStyle` style the participants and the messages, as they do a figure's nodes and lines. A `Reply` is dashed.
+- Add a message in an animation, and it is drawn in while the others make room. With `.figureAnimation(.phased)`, room is made first, and the message is drawn once there is.
+- When there is no room for all of the timeline, it scrolls between the participants, and follows a message added at its end. `SequenceDiagramView(Checkout(), overflow: .visible)` draws all of it instead, past the room there is.
+- `FigureRenderer` draws all of it into an image.
 
 ## On a slide
 

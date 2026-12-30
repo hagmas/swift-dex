@@ -27,6 +27,27 @@ final class LinePhaseTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.phase(for: bc), 2)
     }
 
+    /// The lines a figure starts with are shown at once; those a change brings
+    /// in are not, until its nodes' phase has finished.
+    func test_onlyTheLinesThereFromTheStartWaitForNothing() {
+        let tracker = LinePhaseTracker()
+        tracker.note([ab])
+        tracker.note([ab, bc])
+
+        XCTAssertTrue(tracker.shows(ab, finished: 0))
+        XCTAssertFalse(tracker.shows(bc, finished: 0))
+        XCTAssertTrue(tracker.shows(bc, finished: 2))
+    }
+
+    /// A figure that starts with no lines still has its first ones wait.
+    func test_theFirstLinesOfAFigureThatStartsWithNoneWait() {
+        let tracker = LinePhaseTracker()
+        tracker.note([])
+        tracker.note([ab])
+
+        XCTAssertFalse(tracker.shows(ab, finished: 0))
+    }
+
     /// A change that brings in no lines has nothing to announce, however often
     /// the figure is read.
     func test_aChangeWithoutNewLinesAnnouncesNothing() {
