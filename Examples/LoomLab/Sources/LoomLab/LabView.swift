@@ -19,7 +19,7 @@ struct LabView: View {
     /// inspector asks for another.
     @State private var routing: Line.Routing
     @State private var showsInspector = true
-    @State private var appear = AppearMode.phasedEarly
+    @State private var appear = AppearMode.phasedArrived
     @State private var motion = Motion.bouncy
     @State private var meter = FrameMeter()
     @State private var playing = false
@@ -150,7 +150,7 @@ struct LabView: View {
             )
             .onAppear {
                 scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
-                    guard pointer != nil, !unattended else {
+                    guard pointer != nil, !unattended, !Self.scrollsByItself(at: event) else {
                         return event
                     }
                     // A mouse's wheel scrolls by lines, a trackpad by points.
@@ -170,6 +170,16 @@ struct LabView: View {
             } action: {
                 canvasFrame = $0
             }
+    }
+
+    /// Whether what is under the pointer scrolls, as a sequence diagram too
+    /// tall for the canvas does: then it is that which scrolls.
+    private static func scrollsByItself(at event: NSEvent) -> Bool {
+        guard let content = event.window?.contentView else {
+            return false
+        }
+        let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+        return content.hitTest(point)?.enclosingScrollView != nil
     }
 
     /// Pinching zooms the figure.
@@ -420,6 +430,7 @@ struct LabView: View {
 enum AppearMode: String, CaseIterable, Identifiable {
     case allAtOnce = "All at once"
     case phased = "Phased"
+    case phasedArrived = "Phased, lines from 1"
     case phasedEarly = "Phased, lines from 0.8"
 
     var id: Self {
@@ -437,6 +448,8 @@ private struct Appearing: ViewModifier {
             content
         case .phased:
             content.figureAnimation(.phased)
+        case .phasedArrived:
+            content.figureAnimation(.phased(linesFrom: 1))
         case .phasedEarly:
             content.figureAnimation(.phased(linesFrom: 0.8))
         }

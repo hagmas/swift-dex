@@ -106,8 +106,9 @@ Development dependencies (swift-docc-plugin) are only included when `SWIFT_DEX_D
 - `Sources/Loom/` - Loom, the figure library (nodes and the lines between them). It knows nothing about SwiftDex
   - `Figure/` - The `Figure` protocol, `FigureView`, which draws one, and `FigureRenderer`, which draws one into an image just big enough to hold it
   - `Arrangement/` - `Row`, `Column`, `Empty`, `Cluster` (a box around some elements that lines cross) and the closed tree they build
-  - `Node/` - `Connectable` (anything lines connect to), `Node` (content only; the frame is drawn from `NodeStyle`), `NodeID`, and `TextNode`, the stock node
+  - `Node/` - `Connectable` (anything lines connect to), `NodeContent` (an ID and a view, what a sequence diagram's participants are), `Node` (one that can be placed in a figure; content only, the frame is drawn from `NodeStyle`), `NodeID`, and `TextNode`, the stock node
   - `Line/` - `Line`, routing, `LineView`, which draws one, and `Waypoint`, which exists to steer lines
+  - `Sequence/` - `SequenceDiagram` (participants, and the messages between them) and `SequenceDiagramView`, which lays one out itself rather than with a figure's arrangement and router, but draws with the same `NodeFrame`, `LineView` and styles. Its timeline is drawn beneath an empty `ScrollView` that only says how far to move it, since `ImageRenderer` leaves out what is in one
   - `Style/` - `NodeStyle`, `ClusterStyle`, `LineStyle`. Their numbers are points, drawn as they are: Loom has no scale of its own, and a figure shown larger is given styles with larger numbers
   - `Animation/` - How a figure's parts appear: `FigureAnimation` and the stand-ins behind it
 - `Tests/LoomTests/` - Loom's test suite

@@ -51,6 +51,7 @@ extension Scenario {
     StatechartScenario.self,
     HubScenario.self,
     RaggedScenario.self,
+    SequenceScenario.self,
 ]
 
 /// The scenario called `name`, if there is one.

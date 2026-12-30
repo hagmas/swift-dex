@@ -27,16 +27,10 @@ import SwiftUI
 /// Define a type per kind of node — the type is the category, which is why
 /// nodes carry no `role` or `kind` tag. Loom ships ``TextNode`` for the common
 /// case.
-public protocol Node: Connectable {
-    /// The view this node's content renders as.
-    associatedtype Body: View
-
-    /// What the node shows, unframed.
-    ///
-    /// On the main actor, as SwiftUI's own `body` is, so that it can use any
-    /// view modifier.
-    @MainActor @ViewBuilder var body: Body { get }
-}
+///
+/// A node is a ``NodeContent`` that can be placed in a figure, so the same
+/// node can be a participant of a ``SequenceDiagram`` too.
+public protocol Node: NodeContent, Connectable {}
 
 public extension Node {
     /// The content, framed, reporting where it is.

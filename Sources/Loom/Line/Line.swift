@@ -327,6 +327,11 @@ struct LineKey: Hashable {
 
     let route: [NodeID]
     let name: Name
+
+    /// Where a sequence diagram's message is written, which tells it apart too.
+    ///
+    /// Empty for a figure's lines.
+    var place: [Int] = []
 }
 
 /// Collects the lines of a figure written as a block.
