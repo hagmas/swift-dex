@@ -284,6 +284,29 @@ SequenceDiagramView(Checkout())
 - `nodeStyle` and `lineStyle` style the participants and the messages, as they do a figure's nodes and lines. A message can change the diagram's line style for itself, as `reply` does above, or be given a `style` of its own in its place.
 - A message is known by where it is written as well as by what it says, as SwiftUI's views are. The same message in the `if` and in the `else` is two, the second drawn in anew, so write one that stays outside of both.
 - Add a message in an animation, and it is drawn in while the others make room. With `.figureAnimation(.phased)`, room is made first, and the message is drawn once there is.
+- A `Phase` is a titled box around some of the messages, or around other phases, and takes the look of a cluster (`clusterStyle`). With `isCollapsed: true`, only its title shows. It collapses nothing by itself: whoever makes the diagram keeps whether it is.
+
+  ```swift
+  Phase("Payment", isCollapsed: step < 2) {
+      Message(from: .app, to: .api, "POST /pay")
+      reply(from: .api, to: .app, "200 OK")
+  }
+  ```
+
+  Give it a view for a title, such as a button, to open it with a click:
+
+  ```swift
+  Phase(isCollapsed: isPaymentCollapsed) {
+      Message(from: .app, to: .api, "POST /pay")
+  } title: {
+      Button("Payment") {
+          withAnimation { isPaymentCollapsed.toggle() }
+      }
+      .buttonStyle(.plain)
+  }
+  ```
+
+  where `isPaymentCollapsed` is a `@Binding` of the diagram's.
 - When there is no room for all of the timeline, it scrolls between the participants, and follows a message added at its end. `SequenceDiagramView(Checkout(), overflow: .visible)` draws all of it instead, past the room there is.
 - `FigureRenderer` draws all of it into an image.
 

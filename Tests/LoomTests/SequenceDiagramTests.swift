@@ -26,26 +26,50 @@ private struct Talk: SequenceDiagram {
     }
 }
 
-private func row(_ from: Int, _ to: Int, width: CGFloat = 0) -> (shape: SequenceGeometry.Row, label: CGSize) {
-    let shape = SequenceGeometry.Row(
-        from: from,
-        to: to,
-        labelPadding: 4,
-        clearance: 5,
-        loop: CGSize(width: 20, height: 30)
-    )
-    return (shape, CGSize(width: width, height: 10))
+/// A row of a geometry, and how big its words are.
+private enum Sized {
+    case message(Int, Int, width: CGFloat = 0)
+    case phase([Sized], title: CGFloat = 0, isCollapsed: Bool = false)
 }
 
-private func geometry(_ rows: [(shape: SequenceGeometry.Row, label: CGSize)], columns: Int = 3) -> SequenceGeometry {
-    let sizes = Array(repeating: CGSize(width: 40, height: 20), count: columns)
-    return SequenceGeometry(
-        participants: sizes,
-        rows: rows.map(\.shape),
-        labelSizes: rows.map(\.label),
-        spacing: 10,
-        rowSpacing: 8
-    )
+private func id(_ place: Int...) -> DrawnLineID {
+    id(place)
+}
+
+private func id(_ place: [Int]) -> DrawnLineID {
+    DrawnLineID(key: LineKey(route: [], name: .label(nil), place: place.map(LineKey.Step.index)), occurrence: 0)
+}
+
+/// The geometry of rows whose words are 10 high, each known by its index, in
+/// a phase after the phase's.
+private func geometry(_ rows: [Sized], columns: Int = 3) -> SequenceGeometry {
+    var sizes: [DrawnLineID: CGSize] = [:]
+
+    func shapes(_ rows: [Sized], in place: [Int]) -> [SequenceGeometry.Row] {
+        rows.enumerated().map { index, row in
+            let place = place + [index]
+            switch row {
+            case .message(let from, let to, let width):
+                sizes[id(place)] = CGSize(width: width, height: 10)
+                let loop = CGSize(width: 20, height: 30)
+                return .message(id(place), .init(from: from, to: to, labelPadding: 4, clearance: 5, loop: loop))
+            case .phase(let rows, let title, let isCollapsed):
+                sizes[id(place)] = CGSize(width: title, height: 10)
+                let box = SequenceGeometry.Box(
+                    rows: shapes(rows, in: place),
+                    isCollapsed: isCollapsed,
+                    padding: EdgeInsets(top: 1, leading: 2, bottom: 3, trailing: 4),
+                    titleSpacing: 5,
+                    titleAlignment: .leading
+                )
+                return .phase(id(place), box)
+            }
+        }
+    }
+
+    let shapes = shapes(rows, in: [])
+    let participants = Array(repeating: CGSize(width: 40, height: 20), count: columns)
+    return SequenceGeometry(participants: participants, rows: shapes, sizes: sizes, spacing: 10, rowSpacing: 8)
 }
 
 final class SequenceGeometryTests: XCTestCase {
@@ -54,30 +78,73 @@ final class SequenceGeometryTests: XCTestCase {
     }
 
     func testWordsHoldTheirColumnsApartWhicheverWayTheyGo() {
-        XCTAssertEqual(geometry([row(0, 1, width: 90)]).columns, [20, 120, 170])
-        XCTAssertEqual(geometry([row(1, 0, width: 90)]).columns, [20, 120, 170])
+        XCTAssertEqual(geometry([.message(0, 1, width: 90)]).columns, [20, 120, 170])
+        XCTAssertEqual(geometry([.message(1, 0, width: 90)]).columns, [20, 120, 170])
     }
 
     func testWordsAcrossSeveralColumnsUseTheRoomThereIs() {
-        XCTAssertEqual(geometry([row(0, 2, width: 60)]).columns, [20, 70, 120])
-        XCTAssertEqual(geometry([row(0, 2, width: 200)]).columns, [20, 70, 230])
+        XCTAssertEqual(geometry([.message(0, 2, width: 60)]).columns, [20, 70, 120])
+        XCTAssertEqual(geometry([.message(0, 2, width: 200)]).columns, [20, 70, 230])
     }
 
     func testALoopHoldsTheNextColumnOff() {
-        XCTAssertEqual(geometry([row(0, 0, width: 60)]).columns, [20, 109, 159])
+        XCTAssertEqual(geometry([.message(0, 0, width: 60)]).columns, [20, 109, 159])
     }
 
     func testALoopOnTheLastColumnWidensTheDiagram() {
         XCTAssertEqual(geometry([]).width, 140)
-        XCTAssertEqual(geometry([row(2, 2, width: 60)]).width, 120 + 20 + 4 + 60)
+        XCTAssertEqual(geometry([.message(2, 2, width: 60)]).width, 120 + 20 + 4 + 60)
     }
 
     func testRowsFollowOneAnotherDown() {
-        let geometry = geometry([row(0, 1), row(1, 1), row(1, 0)])
+        let geometry = geometry([.message(0, 1), .message(1, 1), .message(1, 0)])
         // A loop is as tall as it comes back down, with its words in its middle.
-        XCTAssertEqual(geometry.labels.map(\.minY), [8, 40, 68])
+        XCTAssertEqual((0..<3).map { geometry.words[id($0)]?.minY }, [8, 40, 68])
         XCTAssertEqual(geometry.timelineHeight, 98)
         XCTAssertEqual(geometry.height, 138)
+    }
+
+    func testAPhaseIsBoxedAroundItsRows() {
+        let geometry = geometry([.phase([.message(0, 1)]), .message(0, 1)])
+        // Its title 1 in from the top, its message 5 below that, and 3 left.
+        XCTAssertEqual(geometry.boxes, [id(0): CGRect(x: 18, y: 8, width: 56, height: 33)])
+        XCTAssertEqual(geometry.words[id(0)]?.origin, CGPoint(x: 20, y: 9))
+        XCTAssertEqual(geometry.words[id(0, 0)]?.minY, 24)
+        XCTAssertEqual(geometry.words[id(1)]?.minY, 49)
+    }
+
+    func testACollapsedPhaseIsItsTitleAndAsWideAsItWas() {
+        func rows(isCollapsed: Bool) -> [Sized] {
+            [.phase([.message(0, 1, width: 90), .phase([.message(1, 1, width: 60)])], isCollapsed: isCollapsed)]
+        }
+        let open = geometry(rows(isCollapsed: false))
+        let collapsed = geometry(rows(isCollapsed: true))
+        XCTAssertEqual(collapsed.columns, open.columns)
+        XCTAssertEqual(collapsed.width, open.width)
+        XCTAssertEqual(collapsed.boxes[id(0)]?.width, open.boxes[id(0)]?.width)
+        XCTAssertEqual(collapsed.boxes[id(0)]?.height, 12)
+        XCTAssertEqual(collapsed.boxes.count, 1)
+        XCTAssertEqual(collapsed.words.count, 1)
+        XCTAssertEqual(open.words.count, 4)
+    }
+
+    func testBoxesInsideOneAnotherStayInsideTheDiagram() throws {
+        var rows: [Sized] = [.message(0, 2)]
+        for _ in 0..<15 {
+            rows = [.phase(rows)]
+        }
+        let geometry = geometry(rows)
+        let outer = try XCTUnwrap(geometry.boxes[id(0)])
+        XCTAssertEqual(outer.minX, 0)
+        XCTAssertEqual(outer.maxX, geometry.width)
+        XCTAssertGreaterThan(geometry.width, 140)
+    }
+
+    func testABoxStaysClearOfWhoHasNoPartInIt() throws {
+        let geometry = geometry([.phase([.message(0, 0, width: 60)], title: 200)])
+        let box = try XCTUnwrap(geometry.boxes[id(0)])
+        XCTAssertEqual(box.width, 206)
+        XCTAssertEqual(geometry.columns[1], box.maxX + 2.5)
     }
 }
 
@@ -120,7 +187,67 @@ final class SequenceDiagramTests: XCTestCase {
     }
 
     private func ids(@TimelineBuilder _ timeline: () -> [TimelineRow]) -> [DrawnLineID] {
-        ResolvedRow.rows(of: timeline(), among: [.a, .b], in: .standard).map(\.id)
+        ResolvedRow.rows(of: timeline(), among: [.a, .b], in: .standard).all.map(\.id)
+    }
+
+    func testAPhaseWithNothingDrawnInItIsLeftOut() {
+        let rows = ids {
+            Phase("Empty") {}
+            Phase("Elsewhere") {
+                Phase("Inside") {
+                    Message(from: .a, to: .c)
+                }
+            }
+        }
+        XCTAssertEqual(rows, [])
+    }
+
+    func testAPhaseStaysTheSameAsItsTitleChangesAndItOpens() {
+        func timeline(_ title: String, isCollapsed: Bool) -> [DrawnLineID] {
+            ids {
+                Phase(title, isCollapsed: isCollapsed) {
+                    Message(from: .a, to: .b)
+                }
+            }
+        }
+        XCTAssertEqual(timeline("Payment", isCollapsed: true), timeline("Paid", isCollapsed: false))
+    }
+
+    func testPhasesThatHoldTheSameAreToldApart() {
+        func timeline(_ titles: [String]) -> [DrawnLineID] {
+            ids {
+                for title in titles {
+                    Phase(title) {
+                        Message(from: .a, to: .b, "again")
+                    }
+                }
+                Phase("last") {
+                    Message(from: .a, to: .b, "again")
+                }
+            }
+        }
+        let rows = timeline(["one", "two", "two"])
+        XCTAssertEqual(Set(rows).count, 8)
+        // One added ahead in a loop leaves the others as they were.
+        XCTAssertEqual(Array(timeline(["new", "one", "two", "two"]).dropFirst(2)), rows)
+    }
+
+    func testWhatIsInACollapsedPhaseIsPutAway() {
+        @TimelineBuilder var timeline: [TimelineRow] {
+            Phase("Open") {
+                Message(from: .a, to: .b, "shown")
+                Phase("Collapsed", isCollapsed: true) {
+                    Phase("Inside") {
+                        Message(from: .a, to: .b, "put away")
+                    }
+                }
+            }
+        }
+        let rows = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard)
+        XCTAssertEqual(rows.messages.map(\.message.label), ["shown"])
+        XCTAssertEqual(rows.phases.map(\.phase.name), ["Open", "Collapsed"])
+        XCTAssertEqual(rows.folded.count, 2)
+        XCTAssertEqual(rows.all.count, 5)
     }
 
     func testTheSameMessageInAnotherBranchIsAnother() {
@@ -257,5 +384,96 @@ final class SequenceScrollingTests: XCTestCase {
         let height = try XCTUnwrap(scroll.documentView).frame.height
         XCTAssertGreaterThan(height, 300)
         XCTAssertEqual(scroll.documentVisibleRect.maxY, height, accuracy: 1)
+    }
+
+    @Observable
+    final class Clicks {
+        var isCollapsed = true
+    }
+
+    private struct Boxed: SequenceDiagram {
+        let isCollapsed: Bool
+        let toggle: @MainActor @Sendable () -> Void
+
+        var participants: [any NodeContent] {
+            TextNode(.a, title: "a")
+            TextNode(.b, title: "b")
+        }
+
+        var timeline: [TimelineRow] {
+            Phase(isCollapsed: isCollapsed) {
+                Message(from: .a, to: .b, "inside")
+            } title: {
+                Button("Open", action: toggle).buttonStyle(.plain)
+            }
+            for _ in 0..<30 {
+                Message(from: .a, to: .b, "again")
+            }
+        }
+    }
+
+    private struct BoxedHost: View {
+        let clicks: Clicks
+
+        var body: some View {
+            SequenceDiagramView(Boxed(isCollapsed: clicks.isCollapsed) { clicks.isCollapsed.toggle() })
+                .frame(width: 300, height: 300)
+        }
+    }
+
+    func testATitleIsClickedInATimelineThatScrollsUntilItIsScrolledAway() async throws {
+        let clicks = Clicks()
+        let host = NSHostingView(rootView: BoxedHost(clicks: clicks))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 300, height: 300),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(300))
+
+        /// Clicks down the whole of the window where the title is, a few
+        /// points at a time, until the phase is opened or closed.
+        func clickDown() async throws -> Bool {
+            let before = clicks.isCollapsed
+            for x in stride(from: 60.0, to: 240, by: 15) {
+                for y in stride(from: 4.0, to: 300, by: 8) {
+                    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                        let event = NSEvent.mouseEvent(
+                            with: type,
+                            location: CGPoint(x: x, y: y),
+                            modifierFlags: [],
+                            timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: window.windowNumber,
+                            context: nil,
+                            eventNumber: 0,
+                            clickCount: 1,
+                            pressure: 1
+                        )
+                        window.sendEvent(try XCTUnwrap(event))
+                    }
+                    await Task.yield()
+                    if clicks.isCollapsed != before {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        let opened = try await clickDown()
+        XCTAssertTrue(opened)
+
+        let scroll = try XCTUnwrap(scrollView(in: host))
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 60))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(scroll.documentVisibleRect.minY, 60, accuracy: 1)
+        let closed = try await clickDown()
+        XCTAssertFalse(closed)
     }
 }
