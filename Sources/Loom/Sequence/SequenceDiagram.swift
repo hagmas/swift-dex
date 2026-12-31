@@ -160,7 +160,7 @@ public struct Message: Sendable {
 /// ```
 ///
 /// Its look is the ``ClusterStyle`` around the diagram, as a figure's
-/// ``Cluster`` has. One with nothing in it that is drawn is not drawn either.
+/// ``Cluster`` has, which it can change for itself with ``style(_:)``. One with nothing in it that is drawn is not drawn either.
 public struct Phase: Sendable {
     /// The words it is titled with, unless its title is a view.
     let name: String?
@@ -168,6 +168,9 @@ public struct Phase: Sendable {
     let title: @MainActor @Sendable () -> AnyView
     let isCollapsed: Bool
     let rows: [TimelineRow]
+
+    /// Makes the diagram's cluster style the phase's own.
+    private(set) var restyle: @Sendable (inout ClusterStyle) -> Void = { _ in }
 
     /// Creates a phase titled with words.
     ///
@@ -201,6 +204,35 @@ public struct Phase: Sendable {
         self.title = { AnyView(title()) }
         self.isCollapsed = isCollapsed
         self.rows = rows()
+    }
+
+    /// The phase, drawn in the diagram's cluster style but for what `restyle`
+    /// changes.
+    ///
+    /// ```swift
+    /// Phase("Paid") {
+    ///     Message(from: .api, to: .app, "200 OK")
+    /// }
+    /// .style { $0.stroke = .green }
+    /// ```
+    ///
+    /// Only this phase changes: the phases in it start from the diagram's
+    /// style too.
+    public func style(_ restyle: @escaping @Sendable (inout ClusterStyle) -> Void) -> Phase {
+        var phase = self
+        phase.restyle = { [earlier = self.restyle] style in
+            earlier(&style)
+            restyle(&style)
+        }
+        return phase
+    }
+
+    /// How the phase is drawn, in a diagram whose clusters are drawn as
+    /// `diagram`.
+    func style(in diagram: ClusterStyle) -> ClusterStyle {
+        var style = diagram
+        restyle(&style)
+        return style
     }
 }
 

@@ -38,6 +38,13 @@ private extension ClusterStyle {
         $0.stroke = IceCandy.Flavor.grape.color
         $0.strokeWidth = 1.5
     }
+
+    /// Colours the style in `flavor`, and leaves the rest of it.
+    mutating func color(in flavor: IceCandy.Flavor) {
+        fill = flavor.lightened(by: 0.88)
+        stroke = flavor.color
+        titleColor = flavor.deep
+    }
 }
 
 private extension NodeID {
@@ -76,6 +83,7 @@ private struct Checkout: SequenceDiagram {
             Message(from: .orders, to: .orders, "Pack")
             Message(from: .orders, to: .customer, "On its way")
         }
+        .style { $0.color(in: .orange) }
         Message(from: .app, to: .customer, "Thank you")
     }
 

@@ -391,7 +391,7 @@ enum ResolvedRow {
                     guard !inside.isEmpty else {
                         return nil
                     }
-                    return .phase(ResolvedPhase(id: id, phase: phase, rows: inside, outer: outer, style: clusterStyle))
+                    return .phase(ResolvedPhase(id: id, phase: phase, rows: inside, outer: outer, style: phase.style(in: clusterStyle)))
                 }
             }
         }
