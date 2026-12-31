@@ -92,8 +92,9 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     private var content: some View {
         let participants = diagram.participants.uniqued()
         let rows = ResolvedRow.rows(of: diagram.timeline, among: participants.map(\.id), in: lineStyle, clusterStyle)
-        let messages = rows.messages
-        let phases = rows.phases
+        let visible = rows.visible
+        let messages = visible.messages
+        let phases = visible.phases
         let all = rows.all
         let _ = figureAnimation == nil ? () : phaseTracker.note(messages.map(\.id))
 
@@ -112,7 +113,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             // The words themselves are drawn with their arrows. These are
             // only for the layout to know their size, and to say where they
             // are while it changes.
-            ForEach(phases.map(ResolvedRow.phase) + messages.map(ResolvedRow.message)) { row in
+            ForEach(visible) { row in
                 RowWords(row: row)
                     .hidden()
                     .sequencePart(.row(row.id))
@@ -121,11 +122,11 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                     .transition(AsymmetricTransition(insertion: ElementAppearTransition(), removal: IdentityTransition()))
             }
             // Measured still, for the participants to stay where they are as
-            // a phase opens.
-            ForEach(rows.folded) { row in
+            // a phase expands.
+            ForEach(rows.hidden) { row in
                 RowWords(row: row)
                     .hidden()
-                    .layoutValue(key: SequencePartKey.self, value: .folded(row.id))
+                    .layoutValue(key: SequencePartKey.self, value: .hidden(row.id))
                     .transition(.identity)
             }
             ForEach(phases) { phase in
@@ -408,33 +409,47 @@ enum ResolvedRow {
 }
 
 extension [ResolvedRow] {
-    /// The messages that show, those in open phases among them, from first to
-    /// last.
-    var messages: [ResolvedMessage] {
-        flatMap { row -> [ResolvedMessage] in
+    /// The rows that show, those in expanded phases among them, from first to
+    /// last, each phase before those in it.
+    var visible: [ResolvedRow] {
+        flatMap { row -> [ResolvedRow] in
             switch row {
-            case .message(let message): [message]
-            case .phase(let phase): phase.isCollapsed ? [] : phase.rows.messages
+            case .message: [row]
+            case .phase(let phase): [row] + (phase.isCollapsed ? [] : phase.rows.visible)
             }
         }
     }
 
-    /// The phases that show, each before those in it.
-    var phases: [ResolvedPhase] {
-        flatMap { row -> [ResolvedPhase] in
-            switch row {
-            case .message: []
-            case .phase(let phase): [phase] + (phase.isCollapsed ? [] : phase.rows.phases)
-            }
-        }
-    }
-
-    /// The rows put away in collapsed phases.
-    var folded: [ResolvedRow] {
+    /// The rows in collapsed phases, which do not show.
+    var hidden: [ResolvedRow] {
         flatMap { row -> [ResolvedRow] in
             switch row {
             case .message: []
-            case .phase(let phase): phase.isCollapsed ? phase.rows.all : phase.rows.folded
+            case .phase(let phase): phase.isCollapsed ? phase.rows.all : phase.rows.hidden
+            }
+        }
+    }
+
+    /// The messages among these rows, leaving what is in a phase to the phase.
+    var messages: [ResolvedMessage] {
+        compactMap { row in
+            if case .message(let message) = row {
+                message
+            }
+            else {
+                nil
+            }
+        }
+    }
+
+    /// The phases among these rows, leaving what is in a phase to the phase.
+    var phases: [ResolvedPhase] {
+        compactMap { row in
+            if case .phase(let phase) = row {
+                phase
+            }
+            else {
+                nil
             }
         }
     }

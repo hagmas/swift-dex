@@ -117,15 +117,15 @@ final class SequenceGeometryTests: XCTestCase {
         func rows(isCollapsed: Bool) -> [Sized] {
             [.phase([.message(0, 1, width: 90), .phase([.message(1, 1, width: 60)])], isCollapsed: isCollapsed)]
         }
-        let open = geometry(rows(isCollapsed: false))
+        let expanded = geometry(rows(isCollapsed: false))
         let collapsed = geometry(rows(isCollapsed: true))
-        XCTAssertEqual(collapsed.columns, open.columns)
-        XCTAssertEqual(collapsed.width, open.width)
-        XCTAssertEqual(collapsed.boxes[id(0)]?.width, open.boxes[id(0)]?.width)
+        XCTAssertEqual(collapsed.columns, expanded.columns)
+        XCTAssertEqual(collapsed.width, expanded.width)
+        XCTAssertEqual(collapsed.boxes[id(0)]?.width, expanded.boxes[id(0)]?.width)
         XCTAssertEqual(collapsed.boxes[id(0)]?.height, 12)
         XCTAssertEqual(collapsed.boxes.count, 1)
         XCTAssertEqual(collapsed.words.count, 1)
-        XCTAssertEqual(open.words.count, 4)
+        XCTAssertEqual(expanded.words.count, 4)
     }
 
     func testBoxesInsideOneAnotherStayInsideTheDiagram() throws {
@@ -202,7 +202,7 @@ final class SequenceDiagramTests: XCTestCase {
         XCTAssertEqual(rows, [])
     }
 
-    func testAPhaseStaysTheSameAsItsTitleChangesAndItOpens() {
+    func testAPhaseStaysTheSameAsItsTitleChangesAndItExpands() {
         func timeline(_ title: String, isCollapsed: Bool) -> [DrawnLineID] {
             ids {
                 Phase(title, isCollapsed: isCollapsed) {
@@ -224,7 +224,7 @@ final class SequenceDiagramTests: XCTestCase {
             .style { $0.dash = [5, 5] }
         }
         let diagram = ClusterStyle.standard.with { $0.cornerRadius = 3 }
-        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).phases
+        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).visible.phases
         XCTAssertEqual(phases.map(\.style.cornerRadius), [3, 3])
         XCTAssertEqual(phases.map(\.style.titleSize), [30, ClusterStyle.standard.titleSize])
         XCTAssertEqual(phases.map(\.style.dash), [[5, 5], []])
@@ -249,21 +249,21 @@ final class SequenceDiagramTests: XCTestCase {
         XCTAssertEqual(Array(timeline(["new", "one", "two", "two"]).dropFirst(2)), rows)
     }
 
-    func testWhatIsInACollapsedPhaseIsPutAway() {
+    func testWhatIsInACollapsedPhaseIsHidden() {
         @TimelineBuilder var timeline: [TimelineRow] {
-            Phase("Open") {
-                Message(from: .a, to: .b, "shown")
+            Phase("Expanded") {
+                Message(from: .a, to: .b, "visible")
                 Phase("Collapsed", isCollapsed: true) {
                     Phase("Inside") {
-                        Message(from: .a, to: .b, "put away")
+                        Message(from: .a, to: .b, "hidden")
                     }
                 }
             }
         }
         let rows = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard)
-        XCTAssertEqual(rows.messages.map(\.message.label), ["shown"])
-        XCTAssertEqual(rows.phases.map(\.phase.name), ["Open", "Collapsed"])
-        XCTAssertEqual(rows.folded.count, 2)
+        XCTAssertEqual(rows.visible.messages.map(\.message.label), ["visible"])
+        XCTAssertEqual(rows.visible.phases.map(\.phase.name), ["Expanded", "Collapsed"])
+        XCTAssertEqual(rows.hidden.count, 2)
         XCTAssertEqual(rows.all.count, 5)
     }
 
@@ -421,7 +421,7 @@ final class SequenceScrollingTests: XCTestCase {
             Phase(isCollapsed: isCollapsed) {
                 Message(from: .a, to: .b, "inside")
             } title: {
-                Button("Open", action: toggle).buttonStyle(.plain)
+                Button("Phase", action: toggle).buttonStyle(.plain)
             }
             for _ in 0..<30 {
                 Message(from: .a, to: .b, "again")
@@ -454,7 +454,7 @@ final class SequenceScrollingTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
 
         /// Clicks down the whole of the window where the title is, a few
-        /// points at a time, until the phase is opened or closed.
+        /// points at a time, until the phase is expanded or collapsed.
         func clickDown() async throws -> Bool {
             let before = clicks.isCollapsed
             for x in stride(from: 60.0, to: 240, by: 15) {
@@ -482,15 +482,15 @@ final class SequenceScrollingTests: XCTestCase {
             return false
         }
 
-        let opened = try await clickDown()
-        XCTAssertTrue(opened)
+        let expanded = try await clickDown()
+        XCTAssertTrue(expanded)
 
         let scroll = try XCTUnwrap(scrollView(in: host))
         scroll.contentView.scroll(to: CGPoint(x: 0, y: 60))
         scroll.reflectScrolledClipView(scroll.contentView)
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(scroll.documentVisibleRect.minY, 60, accuracy: 1)
-        let closed = try await clickDown()
-        XCTAssertFalse(closed)
+        let collapsed = try await clickDown()
+        XCTAssertFalse(collapsed)
     }
 }

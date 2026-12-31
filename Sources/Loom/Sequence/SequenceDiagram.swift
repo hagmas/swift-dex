@@ -121,7 +121,7 @@ public struct Message: Sendable {
 }
 
 /// A box around some of a timeline's rows, to show that they belong together
-/// and to put them away behind their title.
+/// and to hide them behind their title.
 ///
 /// ```swift
 /// Message(from: .user, to: .app, "Buy")
@@ -136,10 +136,10 @@ public struct Message: Sendable {
 /// A phase holds messages and other phases. Collapsed, only its title shows,
 /// in a box as wide as before, and what comes after moves up. The participants
 /// stay as far apart as what is in it needs, so that they do not move as it
-/// opens.
+/// expands.
 ///
 /// It is drawn as the diagram says and collapses nothing by itself: whoever
-/// makes the diagram keeps whether it is. To have a click on the title open
+/// makes the diagram keeps whether it is. To have a click on the title expand
 /// it, give it a title that is a button:
 ///
 /// ```swift

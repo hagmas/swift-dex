@@ -295,7 +295,7 @@ SequenceDiagramView(Checkout())
 
   A phase can change the diagram's cluster style for itself: `Phase(…) { … }.style { $0.stroke = .green }`.
 
-  Give it a view for a title, such as a button, to open it with a click:
+  Give it a view for a title, such as a button, to expand it with a click:
 
   ```swift
   Phase(isCollapsed: isPaymentCollapsed) {

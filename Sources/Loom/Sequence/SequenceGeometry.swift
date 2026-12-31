@@ -8,8 +8,9 @@ enum SequencePart: Hashable {
     /// A row of the timeline: where its words go, a phase's being its title.
     case row(DrawnLineID)
 
-    /// A row put away in a collapsed phase, there only to be measured.
-    case folded(DrawnLineID)
+    /// A row in a collapsed phase, which does not show and is there only to be
+    /// measured.
+    case hidden(DrawnLineID)
 
     /// A phase's box.
     case box(DrawnLineID)
@@ -335,7 +336,7 @@ struct SequenceLayout: Layout {
         var sizes: [DrawnLineID: CGSize] = [:]
         for (part, subview) in parts {
             switch part {
-            case .row(let id), .folded(let id): sizes[id] = subview.sizeThatFits(.unspecified)
+            case .row(let id), .hidden(let id): sizes[id] = subview.sizeThatFits(.unspecified)
             default: break
             }
         }

@@ -3,9 +3,9 @@ import SwiftUI
 
 /// A checkout whose messages are in phases, one of them inside another.
 ///
-/// It opens a phase, then the one inside it, then puts the first away as the
-/// next is opened. A click on a title opens or closes its phase as well: the
-/// diagram only draws what it is told, and the scenario keeps what is open.
+/// It expands a phase, then the one inside it, then collapses the first as the
+/// next expands. A click on a title expands or collapses its phase as well: the
+/// diagram only draws what it is told, and the scenario keeps what is expanded.
 struct PhasesScenario: Scenario {
     static let name = "Phases"
     static let steps = 3
@@ -17,13 +17,13 @@ struct PhasesScenario: Scenario {
     @State private var clicked: Set<Checkout.Part> = []
 
     var body: some View {
-        SequenceDiagramView(Checkout(open: open.symmetricDifference(clicked)) { clicked.formSymmetricDifference([$0]) })
+        SequenceDiagramView(Checkout(expanded: expanded.symmetricDifference(clicked)) { clicked.formSymmetricDifference([$0]) })
             .nodeStyle(.frosty(.soda))
             .clusterStyle(.phase)
             .lineStyle(.iceCandy(cornerRadius: 6))
     }
 
-    private var open: Set<Checkout.Part> {
+    private var expanded: Set<Checkout.Part> {
         switch step {
         case 0: []
         case 1: [.payment]
@@ -59,7 +59,7 @@ private struct Checkout: SequenceDiagram {
         case payment, check, delivery
     }
 
-    var open: Set<Part>
+    var expanded: Set<Part>
     var toggle: @MainActor @Sendable (Part) -> Void
 
     var participants: [any NodeContent] {
@@ -87,11 +87,11 @@ private struct Checkout: SequenceDiagram {
         Message(from: .app, to: .customer, "Thank you")
     }
 
-    /// A phase whose title opens and closes it.
+    /// A phase whose title expands and collapses it.
     private func phase(_ part: Part, _ title: String, @TimelineBuilder rows: () -> [TimelineRow]) -> Phase {
-        let isOpen = open.contains(part)
+        let isExpanded = expanded.contains(part)
         let toggle = toggle
-        return Phase(isCollapsed: !isOpen, rows: rows) {
+        return Phase(isCollapsed: !isExpanded, rows: rows) {
             Button {
                 withAnimation(.bouncy(duration: 0.8)) { toggle(part) }
             } label: {
@@ -99,7 +99,7 @@ private struct Checkout: SequenceDiagram {
                     // Turned rather than exchanged for one that points down,
                     // which SwiftUI holds up every frame to animate.
                     Image(systemName: "chevron.right")
-                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     Text(title)
                 }
             }
