@@ -326,6 +326,33 @@ final class SequenceDiagramTests: XCTestCase {
         XCTAssertGreaterThan(long.height, short.height + 99 * 20)
     }
 
+    func testAParticipantHasAStyleOfItsOwnAboveAndBelow() throws {
+        struct Two: SequenceDiagram {
+            var participants: [any NodeContent] {
+                TextNode(.a, title: "")
+                TextNode(.b, title: "").nodeStyle { $0.fill = .red }
+            }
+
+            var timeline: [TimelineRow] {
+                Message(from: .a, to: .b)
+            }
+        }
+
+        let view = SequenceDiagramView(Two(), spacing: 0)
+            .nodeStyle(NodeStyle(fill: .blue, minWidth: 100))
+            .fixedSize()
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+        XCTAssertEqual(bitmap.pixelsWide, 200)
+        for y in [10, bitmap.pixelsHigh - 10] {
+            let a = try XCTUnwrap(bitmap.colorAt(x: 50, y: y))
+            let b = try XCTUnwrap(bitmap.colorAt(x: 150, y: y))
+            XCTAssertGreaterThan(a.blueComponent, a.redComponent, "\(y)")
+            XCTAssertGreaterThan(b.redComponent, b.blueComponent, "\(y)")
+        }
+    }
+
     func testMessagesThereFromTheStartWaitForNothing() throws {
         let plain = SequenceDiagramView(Talk(messages: 3))
         let one = try XCTUnwrap(FigureRenderer(content: plain).pngData())

@@ -37,7 +37,8 @@ private struct Order: SequenceDiagram {
         TextNode(.app, title: "App")
         TextNode(.orders, title: "Orders")
         if step >= 2 {
-            TextNode(.bank, title: "Bank")
+            // Someone else's, unlike the rest.
+            TextNode(.bank, title: "Bank").nodeStyle(.frosty(.orange))
         }
     }
 

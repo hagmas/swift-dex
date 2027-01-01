@@ -77,4 +77,60 @@ final class NodeStyleTests: XCTestCase {
         XCTAssertLessThan(try redness(38), -0.3)
         XCTAssertGreaterThan(try redness(262), 0.3)
     }
+
+    /// A closure changes the style around a node, and leaves the rest of it.
+    ///
+    /// Where several do, the one nearest the node has the last word.
+    func test_aClosureChangesTheStyleAroundIt() {
+        func style(of content: some NodeContent) -> NodeStyle {
+            var style = NodeStyle(strokeWidth: 7, minWidth: 50)
+            (content as? any StyledContent)?.restyle(&style)
+            return style
+        }
+
+        let node = TextNode(.first, title: "")
+        XCTAssertEqual(style(of: node).minWidth, 50)
+
+        let changed = style(of: node.nodeStyle { $0.minWidth = 90 })
+        XCTAssertEqual(changed.minWidth, 90)
+        XCTAssertEqual(changed.strokeWidth, 7)
+
+        let replaced = style(of: node.nodeStyle(NodeStyle(minWidth: 90)))
+        XCTAssertEqual(replaced.minWidth, 90)
+        XCTAssertEqual(replaced.strokeWidth, NodeStyle.standard.strokeWidth)
+
+        let twice = style(
+            of: node.nodeStyle { $0.minWidth = 90 }.nodeStyle {
+                $0.minWidth = 10
+                $0.strokeWidth = 1
+            }
+        )
+        XCTAssertEqual(twice.minWidth, 90)
+        XCTAssertEqual(twice.strokeWidth, 1)
+    }
+
+    /// The same in a figure, where a closure on a row covers all of it.
+    @MainActor
+    func test_aClosureChangesARow() throws {
+        struct Pair: Figure {
+            var arrangement: some FigureElement {
+                Row(spacing: 0) {
+                    TextNode(.first, title: "").nodeStyle { $0.fill = .blue }
+                    TextNode(.second, title: "")
+                }
+                .nodeStyle { $0.fill = .red }
+            }
+        }
+
+        let figure = FigureView(Pair())
+            .nodeStyle(NodeStyle(fill: .green, minWidth: 100))
+            .frame(width: 200, height: 100)
+        let renderer = ImageRenderer(content: figure)
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+        let first = try XCTUnwrap(bitmap.colorAt(x: 50, y: 50))
+        let second = try XCTUnwrap(bitmap.colorAt(x: 150, y: 50))
+        XCTAssertGreaterThan(first.blueComponent, first.redComponent)
+        XCTAssertGreaterThan(second.redComponent, second.blueComponent)
+    }
 }

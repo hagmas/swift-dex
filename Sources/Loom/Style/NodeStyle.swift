@@ -25,7 +25,8 @@ import SwiftUI
 ///
 /// Applied to a ``FigureView`` a style is the figure's own; applied to a
 /// ``Row`` or ``Column`` it covers everything inside; applied to a node it
-/// covers that node alone.
+/// covers that node alone. Given a closure rather than a style, it changes the
+/// style around it instead: `.nodeStyle { $0.fill = .orange }`.
 ///
 /// Every number is in points, and drawn as it is. A figure shown larger — on
 /// a slide, say — is given a style with larger numbers, made for where it is
@@ -143,31 +144,71 @@ public extension FigureElement {
     /// Sets the style of every node in this element that does not have a style
     /// of its own.
     func nodeStyle(_ style: NodeStyle) -> NodeStyled<Self> {
-        NodeStyled(self, style: style)
+        NodeStyled(self) { $0 = style }
+    }
+
+    /// Changes the style around this element for every node in it that does not
+    /// have a style of its own, and leaves the rest of it.
+    ///
+    /// ```swift
+    /// TextNode(.bank, title: "Bank").nodeStyle { $0.fill = .orange }
+    /// ```
+    func nodeStyle(_ restyle: @escaping @Sendable (inout NodeStyle) -> Void) -> NodeStyled<Self> {
+        NodeStyled(self, restyle: restyle)
     }
 }
 
 /// An element whose nodes have been given a style.
 ///
 /// It adds nothing to the arrangement's shape: a styled row is still the same
-/// row, in the same place.
+/// row, in the same place. A styled node is still a node's content too, so it
+/// can be a participant of a ``SequenceDiagram``.
 public struct NodeStyled<Wrapped: FigureElement>: FigureElement {
     private let wrapped: Wrapped
-    private let style: NodeStyle
 
-    init(_ wrapped: Wrapped, style: NodeStyle) {
+    /// Makes the style around the element the element's own.
+    private let change: @Sendable (inout NodeStyle) -> Void
+
+    init(_ wrapped: Wrapped, restyle: @escaping @Sendable (inout NodeStyle) -> Void) {
         self.wrapped = wrapped
-        self.style = style
+        self.change = restyle
     }
 
     /// The element, with the style in its environment.
     public var elementBody: some View {
         wrapped.elementBody
-            .environment(\.nodeStyle, style)
+            .transformEnvironment(\.nodeStyle, transform: change)
     }
 
     /// The element's placements, unchanged.
     public var placements: [Placement] {
         wrapped.placements
+    }
+}
+
+extension NodeStyled: NodeContent where Wrapped: NodeContent {
+    /// The node's identity.
+    public var id: NodeID {
+        wrapped.id
+    }
+
+    /// The node's content, which its style is not in: the frame drawn around it
+    /// is what takes the style.
+    public var body: some View {
+        wrapped.body
+    }
+}
+
+/// Content with a style of its own, for whoever draws a frame around it.
+protocol StyledContent {
+    /// Makes the style around the content the content's own.
+    func restyle(_ style: inout NodeStyle)
+}
+
+extension NodeStyled: StyledContent {
+    func restyle(_ style: inout NodeStyle) {
+        change(&style)
+        // The nearest the node has the last word.
+        (wrapped as? any StyledContent)?.restyle(&style)
     }
 }

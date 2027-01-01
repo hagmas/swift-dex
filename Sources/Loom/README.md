@@ -205,6 +205,7 @@ struct StyledFetching: View {
 ![The first figure in blue, with dots flowing along its lines](https://github.com/user-attachments/assets/a6b5c10a-7a72-48fc-ac30-1a685fbf092e)
 
 - A node's `shape` is `.roundedRectangle(cornerRadius:)`, `.capsule`, `.circle`, `.ellipse`, `.diamond` or `.none`.
+- To change only some of the style around a node, give `nodeStyle` a closure: `TextNode(.cache, title: "Cache").nodeStyle { $0.fill = .orange }`.
 - The `fill` of a node or a cluster is a color, or any other `ShapeStyle`: a gradient, or one of your own.
 - A line with a `flow` has `.dots` or `.dashes` moving along it.
 - To style one line, give it a style of its own: `Line(from: .model, to: .cache, style: .conforms)`.
@@ -282,7 +283,7 @@ SequenceDiagramView(Checkout())
 ```
 
 - Any `Node` can be a participant. Each is drawn twice, above the timeline and below it, so a view in it that keeps `@State` keeps it separately in each.
-- `nodeStyle` and `lineStyle` style the participants and the messages, as they do a figure's nodes and lines. A message can change the diagram's line style for itself, as `reply` does above, or be given a `style` of its own in its place.
+- `nodeStyle` and `lineStyle` style the participants and the messages, as they do a figure's nodes and lines. A participant can have a style of its own, as a node can: `TextNode(.bank, title: "Bank").nodeStyle { $0.fill = .orange }`. A message can change the diagram's line style for itself, as `reply` does above, or be given a `style` of its own in its place.
 - A message is known by where it is written as well as by what it says, as SwiftUI's views are. The same message in the `if` and in the `else` is two, the second drawn in anew, so write one that stays outside of both.
 - Add a message in an animation, and it is drawn in while the others make room. With `.figureAnimation(.phased)`, room is made first, and the message is drawn once there is.
 - A `Phase` is a titled box around some of the messages, or around other phases, and takes the look of a cluster (`clusterStyle`). With `isCollapsed: true`, only its title shows. It collapses nothing by itself: whoever makes the diagram keeps whether it is.
