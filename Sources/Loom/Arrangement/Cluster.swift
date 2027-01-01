@@ -156,7 +156,7 @@ struct ClusterBox: View {
 
     var body: some View {
         let box = RoundedRectangle(cornerRadius: style.cornerRadius)
-        box.fill(style.fill)
+        box.fill(AnyShapeStyle(style.fill))
             .overlay {
                 box.strokeBorder(
                     style.stroke,

@@ -21,8 +21,9 @@ import SwiftUI
 /// As with ``NodeStyle``, styles do not combine, the numbers are points drawn
 /// as they are, and the colours are fixed.
 public struct ClusterStyle: Sendable {
-    /// The colour inside the box.
-    public var fill: Color
+    /// What the box is filled with: a colour, or any other shape style, such as
+    /// a gradient or one of your own.
+    public var fill: any ShapeStyle & Sendable
 
     /// The colour of the box's outline.
     public var stroke: Color
@@ -56,7 +57,7 @@ public struct ClusterStyle: Sendable {
 
     /// Creates a cluster style.
     public init(
-        fill: Color = Color(white: 0.97),
+        fill: some ShapeStyle & Sendable = Color(white: 0.97),
         stroke: Color = Color(white: 0.6),
         strokeWidth: CGFloat = 1.5,
         dash: [CGFloat] = [],

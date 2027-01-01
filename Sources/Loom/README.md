@@ -205,6 +205,7 @@ struct StyledFetching: View {
 ![The first figure in blue, with dots flowing along its lines](https://github.com/user-attachments/assets/a6b5c10a-7a72-48fc-ac30-1a685fbf092e)
 
 - A node's `shape` is `.roundedRectangle(cornerRadius:)`, `.capsule`, `.circle`, `.ellipse`, `.diamond` or `.none`.
+- The `fill` of a node or a cluster is a color, or any other `ShapeStyle`: a gradient, or one of your own.
 - A line with a `flow` has `.dots` or `.dashes` moving along it.
 - To style one line, give it a style of its own: `Line(from: .model, to: .cache, style: .conforms)`.
 - A label is drawn on `labelBackground`, white unless you change it. Set it to the color the figure is on.

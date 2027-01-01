@@ -35,13 +35,13 @@ struct PhasesScenario: Scenario {
 
 private extension ClusterStyle {
     static let phase = ClusterStyle.frosty(.grape).with {
-        $0.stroke = IceCandy.Flavor.grape.color
         $0.strokeWidth = 1.5
+        $0.color(in: .grape)
     }
 
-    /// Colours the style in `flavor`, and leaves the rest of it.
+    /// Colours the style in `flavor`, dotted lightly, and leaves the rest of it.
     mutating func color(in flavor: IceCandy.Flavor) {
-        fill = flavor.lightened(by: 0.88)
+        fill = Dots(color: flavor.lightened(by: 0.78), ground: flavor.lightened(by: 0.96))
         stroke = flavor.color
         titleColor = flavor.deep
     }
