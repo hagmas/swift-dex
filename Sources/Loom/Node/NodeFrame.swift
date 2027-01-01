@@ -38,7 +38,7 @@ struct NodeFrame<Content: View>: View {
             .modifier(ClipToOutline(outline: style.shape == .none ? nil : outline))
             .background {
                 if style.shape != .none {
-                    outline.fill(style.fill)
+                    outline.fill(AnyShapeStyle(style.fill))
                 }
             }
             .overlay {

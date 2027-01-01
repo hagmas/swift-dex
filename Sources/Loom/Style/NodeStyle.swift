@@ -37,8 +37,9 @@ public struct NodeStyle: Sendable {
     /// The outline the node is framed in.
     public var shape: NodeShape
 
-    /// The colour inside the node.
-    public var fill: Color
+    /// What the node is filled with: a colour, or any other shape style, such
+    /// as a gradient or one of your own.
+    public var fill: any ShapeStyle & Sendable
 
     /// The colour of the node's outline.
     public var stroke: Color
@@ -81,7 +82,7 @@ public struct NodeStyle: Sendable {
     /// Creates a style.
     public init(
         shape: NodeShape = .roundedRectangle(cornerRadius: 12),
-        fill: Color = .white,
+        fill: some ShapeStyle & Sendable = Color.white,
         stroke: Color = .black,
         strokeWidth: CGFloat = 1.5,
         textColor: Color = .black,
