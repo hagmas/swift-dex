@@ -160,7 +160,9 @@ public struct Message: Sendable {
 /// ```
 ///
 /// Its look is the ``ClusterStyle`` around the diagram, as a figure's
-/// ``Cluster`` has, which it can change for itself with ``style(_:)``. One with nothing in it that is drawn is not drawn either.
+/// ``Cluster`` has. It can have one of its own, or change some of the
+/// diagram's, with `clusterStyle`. One with nothing in it that is drawn is not
+/// drawn either.
 public struct Phase: Sendable {
     /// The words it is titled with, unless its title is a view.
     let name: String?
@@ -212,6 +214,13 @@ public struct Phase: Sendable {
         self.rows = rows()
     }
 
+    /// The phase, drawn in `style` in place of the diagram's cluster style.
+    ///
+    /// Only this phase is: the phases in it are still drawn in the diagram's.
+    public func clusterStyle(_ style: ClusterStyle) -> Phase {
+        clusterStyle { $0 = style }
+    }
+
     /// The phase, drawn in the diagram's cluster style but for what `restyle`
     /// changes.
     ///
@@ -219,16 +228,17 @@ public struct Phase: Sendable {
     /// Phase("Paid") {
     ///     Message(from: .api, to: .app, "200 OK")
     /// }
-    /// .style { $0.stroke = .green }
+    /// .clusterStyle { $0.stroke = .green }
     /// ```
     ///
     /// Only this phase changes: the phases in it start from the diagram's
-    /// style too.
-    public func style(_ restyle: @escaping @Sendable (inout ClusterStyle) -> Void) -> Phase {
+    /// style too. Where several are given, the first has the last word, as the
+    /// one nearest a ``Cluster`` has.
+    public func clusterStyle(_ restyle: @escaping @Sendable (inout ClusterStyle) -> Void) -> Phase {
         var phase = self
         phase.restyle = { [earlier = self.restyle] style in
-            earlier(&style)
             restyle(&style)
+            earlier(&style)
         }
         return phase
     }

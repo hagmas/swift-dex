@@ -205,10 +205,10 @@ struct StyledFetching: View {
 ![The first figure in blue, with dots flowing along its lines](https://github.com/user-attachments/assets/a6b5c10a-7a72-48fc-ac30-1a685fbf092e)
 
 - A node's `shape` is `.roundedRectangle(cornerRadius:)`, `.capsule`, `.circle`, `.ellipse`, `.diamond` or `.none`.
-- To change only some of the style around a node, give `nodeStyle` a closure: `TextNode(.cache, title: "Cache").nodeStyle { $0.fill = .orange }`.
+- To change only some of the style around a node or a cluster, give `nodeStyle` or `clusterStyle` a closure: `TextNode(.cache, title: "Cache").nodeStyle { $0.fill = .orange }`.
 - The `fill` of a node or a cluster is a color, or any other `ShapeStyle`: a gradient, or one of your own.
 - A line with a `flow` has `.dots` or `.dashes` moving along it.
-- To style one line, give it a style of its own: `Line(from: .model, to: .cache, style: .conforms)`.
+- To style one line, give it a style of its own: `Line(from: .model, to: .cache, style: .conforms)`. To change only some of the figure's, give it a closure: `Line(from: .model, to: .cache) { $0.dash = [6, 4] }`.
 - A label is drawn on `labelBackground`, white unless you change it. Set it to the color the figure is on.
 
 ## Changing a figure
@@ -295,7 +295,7 @@ SequenceDiagramView(Checkout())
   }
   ```
 
-  A phase can change the diagram's cluster style for itself: `Phase(…) { … }.style { $0.stroke = .green }`.
+  A phase can have a style of its own, as a cluster can: `Phase(…) { … }.clusterStyle { $0.stroke = .green }`. The phases in it keep the diagram's.
 
   Give it a view for a title, such as a button, to expand it with a click:
 

@@ -18,6 +18,9 @@ import SwiftUI
 ///     .clusterStyle(.vpc)
 /// ```
 ///
+/// Given a closure rather than a style, `clusterStyle` changes the style around
+/// the cluster instead: `.clusterStyle { $0.stroke = .orange }`.
+///
 /// As with ``NodeStyle``, styles do not combine, the numbers are points drawn
 /// as they are, and the colours are fixed.
 public struct ClusterStyle: Sendable {
@@ -109,7 +112,18 @@ public extension FigureElement {
     /// Sets the style of every cluster in this element that does not have a
     /// style of its own — this one, if it is a cluster.
     func clusterStyle(_ style: ClusterStyle) -> ClusterStyled<Self> {
-        ClusterStyled(self, style: style)
+        ClusterStyled(self) { $0 = style }
+    }
+
+    /// Changes the style around this element for every cluster in it that does
+    /// not have a style of its own, and leaves the rest of it.
+    ///
+    /// ```swift
+    /// Cluster(.vpc, title: "VPC") { … }
+    ///     .clusterStyle { $0.stroke = .orange }
+    /// ```
+    func clusterStyle(_ restyle: @escaping @Sendable (inout ClusterStyle) -> Void) -> ClusterStyled<Self> {
+        ClusterStyled(self, restyle: restyle)
     }
 }
 
@@ -118,17 +132,19 @@ public extension FigureElement {
 /// It adds nothing to the arrangement's shape, as ``NodeStyled`` adds nothing.
 public struct ClusterStyled<Wrapped: FigureElement>: FigureElement {
     private let wrapped: Wrapped
-    private let style: ClusterStyle
 
-    init(_ wrapped: Wrapped, style: ClusterStyle) {
+    /// Makes the style around the element the element's own.
+    private let change: @Sendable (inout ClusterStyle) -> Void
+
+    init(_ wrapped: Wrapped, restyle: @escaping @Sendable (inout ClusterStyle) -> Void) {
         self.wrapped = wrapped
-        self.style = style
+        self.change = restyle
     }
 
     /// The element, with the style in its environment.
     public var elementBody: some View {
         wrapped.elementBody
-            .environment(\.clusterStyle, style)
+            .transformEnvironment(\.clusterStyle, transform: change)
     }
 
     /// The element's placements, unchanged.

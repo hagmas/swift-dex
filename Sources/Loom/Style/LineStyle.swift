@@ -14,6 +14,9 @@ import SwiftUI
 /// Line(from: .user, to: .identifiable, style: .conformance)
 /// ```
 ///
+/// To change only some of the figure's for one line, give the line a closure:
+/// `Line(from: .app, to: .cache) { $0.dash = [5, 5] }`.
+///
 /// Applied to a ``FigureView`` a style is the figure's own. Lines are not part
 /// of the arrangement, so a style on a ``Row`` or ``Column`` does not reach
 /// them; a line that should look different says so itself.

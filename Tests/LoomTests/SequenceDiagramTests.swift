@@ -220,14 +220,32 @@ final class SequenceDiagramTests: XCTestCase {
                     Message(from: .a, to: .b)
                 }
             }
-            .style { $0.titleSize = 30 }
-            .style { $0.dash = [5, 5] }
+            .clusterStyle { $0.titleSize = 30 }
+            .clusterStyle {
+                $0.titleSize = 10
+                $0.dash = [5, 5]
+            }
         }
         let diagram = ClusterStyle.standard.with { $0.cornerRadius = 3 }
         let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).visible.phases
         XCTAssertEqual(phases.map(\.style.cornerRadius), [3, 3])
         XCTAssertEqual(phases.map(\.style.titleSize), [30, ClusterStyle.standard.titleSize])
         XCTAssertEqual(phases.map(\.style.dash), [[5, 5], []])
+    }
+
+    func testAPhaseReplacesTheDiagramsStyleForItselfAlone() {
+        @TimelineBuilder var timeline: [TimelineRow] {
+            Phase("Outer") {
+                Phase("Inner") {
+                    Message(from: .a, to: .b)
+                }
+            }
+            .clusterStyle(ClusterStyle(titleSize: 30))
+        }
+        let diagram = ClusterStyle.standard.with { $0.cornerRadius = 3 }
+        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).visible.phases
+        XCTAssertEqual(phases.map(\.style.cornerRadius), [ClusterStyle.standard.cornerRadius, 3])
+        XCTAssertEqual(phases.map(\.style.titleSize), [30, ClusterStyle.standard.titleSize])
     }
 
     func testPhasesThatHoldTheSameAreToldApart() {

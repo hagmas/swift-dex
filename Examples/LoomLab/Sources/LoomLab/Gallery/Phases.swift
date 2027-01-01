@@ -83,7 +83,7 @@ private struct Checkout: SequenceDiagram {
             Message(from: .orders, to: .orders, "Pack")
             Message(from: .orders, to: .customer, "On its way")
         }
-        .style { $0.color(in: .orange) }
+        .clusterStyle { $0.color(in: .orange) }
         Message(from: .app, to: .customer, "Thank you")
     }
 
