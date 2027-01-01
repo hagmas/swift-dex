@@ -40,6 +40,9 @@ struct SequenceScrolling: ViewModifier {
     let last: DrawnLineID?
     let count: Int
 
+    /// The boxes of the expanded phases, in the timeline.
+    let expanded: [DrawnLineID: CGRect]
+
     /// How far down the timeline is scrolled.
     @State private var scrolled: CGFloat = 0
     @State private var position = ScrollPosition(edge: .top)
@@ -47,6 +50,17 @@ struct SequenceScrolling: ViewModifier {
     /// Whether to keep to the end of the timeline as it grows: from when a row
     /// is added there until someone scrolls.
     @State private var isFollowing = false
+
+    /// The phases that have just expanded, which the timeline moves to show,
+    /// until someone scrolls.
+    @State private var revealed: Set<DrawnLineID> = []
+
+    /// How far down the timeline was scrolled as they expanded.
+    @State private var start: CGFloat = 0
+
+    /// How many times the timeline has moved to show a phase, which is animated
+    /// for it to move there rather than jump.
+    @State private var reveals = 0
 
     func body(content: Content) -> some View {
         // Whatever is left of the last pixel is not worth a scroll view.
@@ -78,6 +92,7 @@ struct SequenceScrolling: ViewModifier {
                 .onScrollPhaseChange { _, phase in
                     if phase == .interacting || phase == .tracking {
                         isFollowing = false
+                        revealed = []
                     }
                 }
                 .onScrollGeometryChange(for: CGFloat.self) {
@@ -86,9 +101,26 @@ struct SequenceScrolling: ViewModifier {
                     scrolled = offset
                 }
                 .allowsHitTesting(isCut)
+                // Every frame, both on the way there and while the phase grows.
+                .modifier(
+                    Revealing(offset: revealingOffset, progress: CGFloat(reveals), end: CGFloat(reveals), start: start) {
+                        position.scrollTo(y: $0)
+                    }
+                )
             }
-            .onChange(of: Rows(last: last, count: count)) { old, new in
-                isFollowing = new.count > old.count && new.last != old.last
+            .onChange(of: Rows(last: last, count: count, expanded: Set(expanded.keys))) { old, new in
+                let isAddedTo = new.count > old.count && new.last != old.last
+                revealed = isAddedTo ? [] : new.expanded.subtracting(old.expanded)
+                if !revealed.isEmpty {
+                    isFollowing = false
+                    start = scrolled
+                    withAnimation(.smooth(duration: 0.6)) {
+                        reveals += 1
+                    }
+                }
+                else if isAddedTo || new.count != old.count || new.last != old.last {
+                    isFollowing = isAddedTo
+                }
                 follow(to: height)
             }
             // Every frame, while the timeline grows in an animation.
@@ -97,9 +129,25 @@ struct SequenceScrolling: ViewModifier {
             }
     }
 
+    /// How far down to scroll for the phases that have just expanded to show,
+    /// clear of where the timeline fades out: no further than it takes, and to
+    /// the start of what there is no room for all of.
+    private var revealingOffset: CGFloat? {
+        let boxes = revealed.compactMap { expanded[$0] }
+        guard let first = boxes.first else {
+            return nil
+        }
+        let box = boxes.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: 0, dy: -reach)
+        let offset = Swift.min(Swift.max(start, box.maxY - viewport.height), box.minY)
+        let held = Swift.min(Swift.max(offset, 0), Swift.max(height - viewport.height, 0))
+        // Where it is already, scrolling is not to be meddled with.
+        return abs(held - start) < 0.5 ? nil : held
+    }
+
     private struct Rows: Equatable {
         let last: DrawnLineID?
         let count: Int
+        let expanded: Set<DrawnLineID>
     }
 
     private func follow(to height: CGFloat) {
@@ -108,10 +156,13 @@ struct SequenceScrolling: ViewModifier {
         }
     }
 
+    /// How far in from an edge the fading reaches.
+    private var reach: CGFloat {
+        Swift.min(fade, viewport.height / 3)
+    }
+
     /// Clear at an edge there is more past, the clearer the more there is.
     private func mask(above: CGFloat, below: CGFloat) -> some View {
-        let reach = Swift.min(fade, viewport.height / 3)
-
         func edge(_ more: CGFloat, from start: UnitPoint, to end: UnitPoint) -> some View {
             let hidden = reach > 0 ? Swift.min(Swift.max(more / reach, 0), 1) : 0
             return LinearGradient(colors: [.black.opacity(1 - hidden), .black], startPoint: start, endPoint: end)
@@ -124,5 +175,32 @@ struct SequenceScrolling: ViewModifier {
             edge(below, from: .bottom, to: .top)
         }
         .padding(.horizontal, -reach)
+    }
+}
+
+/// Scrolls from `start` to `offset`, which may move on the way there, as
+/// `progress` is animated to `end`.
+private struct Revealing: ViewModifier, Animatable {
+    /// Where to scroll to, or `nil` to leave the scrolling as it is.
+    let offset: CGFloat?
+
+    /// One short of `end` at the start.
+    var progress: CGFloat
+    let end: CGFloat
+    let start: CGFloat
+    let scroll: (CGFloat) -> Void
+
+    nonisolated var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let done = Swift.min(Swift.max(1 - (end - progress), 0), 1)
+        content.onChange(of: offset.map { start + ($0 - start) * done }) { _, offset in
+            if let offset {
+                scroll(offset)
+            }
+        }
     }
 }

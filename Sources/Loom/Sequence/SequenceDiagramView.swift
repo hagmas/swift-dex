@@ -14,8 +14,9 @@ import SwiftUI
 ///
 /// The participants always show, above the timeline and below it. A timeline
 /// there is no room for scrolls between them, fading out where there is more
-/// of it, and follows a message added at its end. To have the whole of it
-/// drawn regardless, past the room there is, say ``SequenceOverflow/visible``.
+/// of it. It follows a message added at its end, and moves to show a phase that
+/// expands. To have the whole of it drawn regardless, past the room there is,
+/// say ``SequenceOverflow/visible``.
 ///
 /// Asked to appear in phases with ``SwiftUICore/View/figureAnimation(_:)``, it
 /// makes room for a new message first, and draws the message in once there is.
@@ -185,7 +186,12 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                                 viewport: viewport.size,
                                 fade: lineStyle.labelFontSize * 3,
                                 last: all.last?.id,
-                                count: all.count
+                                count: all.count,
+                                expanded: phases.reduce(into: [:]) { boxes, phase in
+                                    if !phase.isCollapsed {
+                                        boxes[phase.id] = places[.box(phase.id)]?.offsetBy(dx: -whole.minX, dy: -whole.minY)
+                                    }
+                                }
                             )
                         )
                         .position(x: viewport.midX, y: viewport.midY)
@@ -227,11 +233,11 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             places[part]?.offsetBy(dx: -whole.minX, dy: -whole.minY)
         }
 
-        /// The boxes `phase` is in, which it is drawn inside and never past, as
-        /// a cluster's elements are: it is where it ends up at once, while the
-        /// boxes grow towards it.
-        func around(_ phase: ResolvedPhase) -> Within {
-            let boxes = phase.outer.compactMap { place(.box($0)) }
+        /// The boxes of the phases a row is in, which it is drawn inside and
+        /// never past, as a cluster's elements are: it is where it ends up at
+        /// once, while the boxes grow towards it.
+        func inside(_ outer: [DrawnLineID]) -> Within {
+            let boxes = outer.compactMap { place(.box($0)) }
             return Within(bounds: boxes.dropFirst().reduce(boxes.first) { $0?.intersection($1) })
         }
 
@@ -242,7 +248,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                         .frame(width: box.width, height: box.height)
                         .opacity(appeared[phase.id] ?? 1)
                         .position(x: box.midX, y: box.midY)
-                        .clipShape(around(phase))
+                        .clipShape(inside(phase.outer))
                         .transition(.identity)
                 }
             }
@@ -259,7 +265,8 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                     }
                 },
                 places: places,
-                appeared: appeared
+                appeared: appeared,
+                inside: inside
             )
             .allowsHitTesting(false)
 
@@ -272,7 +279,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                         .opacity(appeared[phase.id] ?? 1)
                         .modifier(HitWhereShown(y: title.midY))
                         .position(x: title.midX, y: title.midY)
-                        .clipShape(around(phase))
+                        .clipShape(inside(phase.outer))
                         .transition(.identity)
                 }
             }
@@ -286,7 +293,8 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         _ messages: [ResolvedMessage],
         except titles: [CGRect],
         places: [SequencePart: CGRect],
-        appeared: [DrawnLineID: CGFloat]
+        appeared: [DrawnLineID: CGFloat],
+        inside: @escaping ([DrawnLineID]) -> Within
     ) -> some View {
         let whole = places[.timeline] ?? .zero
         let middles = participants.reduce(into: [NodeID: CGFloat]()) { middles, id in
@@ -331,6 +339,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                             appeared: appeared[row.id] ?? 1,
                             time: time
                         )
+                        .clipShape(inside(row.outer))
                         // Drawn in, which fading would only blur.
                         .transition(.identity)
                     }

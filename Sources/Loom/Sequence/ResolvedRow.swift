@@ -33,7 +33,7 @@ enum ResolvedRow {
                         return nil
                     }
                     let style = message.style(in: lineStyle)
-                    return .message(ResolvedMessage(id: id, message: message, from: from, to: to, style: style))
+                    return .message(ResolvedMessage(id: id, message: message, from: from, to: to, outer: outer, style: style))
                 case .phase(let phase):
                     let inside = resolve(phase.rows, in: key.place, inside: outer + [id])
                     guard !inside.isEmpty else {
@@ -156,6 +156,9 @@ struct ResolvedMessage: Identifiable {
     /// The columns it is between.
     let from: Int
     let to: Int
+
+    /// The phases it is in, from the outermost in.
+    let outer: [DrawnLineID]
 
     let style: LineStyle
 

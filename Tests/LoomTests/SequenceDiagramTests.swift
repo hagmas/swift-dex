@@ -493,4 +493,140 @@ final class SequenceScrollingTests: XCTestCase {
         let collapsed = try await clickDown()
         XCTAssertFalse(collapsed)
     }
+
+    @Observable
+    final class Expanding {
+        var isCollapsed = true
+    }
+
+    /// A phase with messages before it and after it.
+    private struct Between: SequenceDiagram {
+        let isCollapsed: Bool
+        let before: Int
+        let after: Int
+
+        var participants: [any NodeContent] {
+            TextNode(.a, title: "a")
+            TextNode(.b, title: "b")
+        }
+
+        var timeline: [TimelineRow] {
+            for _ in 0..<before {
+                Message(from: .a, to: .b, "before")
+            }
+            Phase("Phase", isCollapsed: isCollapsed) {
+                Message(from: .a, to: .b, "inside")
+            }
+            for _ in 0..<after {
+                Message(from: .a, to: .b, "after")
+            }
+        }
+    }
+
+    private struct BetweenHost: View {
+        let model: Expanding
+        let before: Int
+        let after: Int
+
+        var body: some View {
+            SequenceDiagramView(Between(isCollapsed: model.isCollapsed, before: before, after: after))
+                .frame(width: 300, height: 300)
+        }
+    }
+
+    /// What shows of the timeline once the phase has expanded, and how tall the
+    /// whole of it is.
+    private func shown(before: Int, after: Int) async throws -> (CGRect, height: CGFloat) {
+        let model = Expanding()
+        let host = NSHostingView(rootView: BetweenHost(model: model, before: before, after: after))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 300, height: 300),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.close() }
+
+        try await Task.sleep(for: .milliseconds(300))
+        let scroll = try XCTUnwrap(scrollView(in: host))
+        XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+        withAnimation(.smooth(duration: 0.3)) {
+            model.isCollapsed = false
+        }
+        try await Task.sleep(for: .milliseconds(1200))
+        return (scroll.documentVisibleRect, try XCTUnwrap(scroll.documentView).frame.height)
+    }
+
+    func testItMovesToShowAPhaseThatExpands() async throws {
+        let (last, whole) = try await shown(before: 20, after: 0)
+        XCTAssertGreaterThan(whole, 600)
+        XCTAssertEqual(last.maxY, whole, accuracy: 1)
+
+        // No further than it takes.
+        let (middle, height) = try await shown(before: 20, after: 20)
+        XCTAssertGreaterThan(middle.minY, 300)
+        XCTAssertEqual(middle.maxY, last.maxY, accuracy: 60)
+        XCTAssertLessThan(middle.maxY, height - 300)
+    }
+
+    func testItStaysWhereItIsForAPhaseInView() async throws {
+        let (shown, _) = try await shown(before: 0, after: 30)
+        XCTAssertEqual(shown.minY, 0, accuracy: 1)
+    }
+
+    private struct Titled: SequenceDiagram {
+        var participants: [any NodeContent] {
+            TextNode(.a, title: "a")
+            TextNode(.b, title: "b")
+        }
+
+        var timeline: [TimelineRow] {
+            Message(from: .a, to: .b, "first")
+            Phase("A title that reaches most of the way across") {
+                for _ in 0..<30 {
+                    Message(from: .a, to: .b, "again")
+                }
+            }
+        }
+    }
+
+    func testTheTimelineScrollsFromOverATitle() async throws {
+        let host = NSHostingView(rootView: SequenceDiagramView(Titled(), spacing: 200).frame(width: 400, height: 300))
+        // At the screen's origin: a scroll event is somewhere on the screen and
+        // in no window, which this makes the same place.
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(300))
+        let scroll = try XCTUnwrap(scrollView(in: host))
+        let bottom = try XCTUnwrap(NSScreen.screens.first).frame.height
+
+        // Down the timeline, across where the title is, too little each time
+        // to take it from under the pointer.
+        for y in stride(from: 80.0, through: 220, by: 7) {
+            scroll.contentView.scroll(to: .zero)
+            scroll.reflectScrolledClipView(scroll.contentView)
+            for phase: Int64 in [1, 2, 2, 4] {
+                let event = try XCTUnwrap(
+                    CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: phase == 4 ? 0 : -2, wheel2: 0, wheel3: 0)
+                )
+                event.location = CGPoint(x: 130, y: bottom - y)
+                event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+                window.sendEvent(try XCTUnwrap(NSEvent(cgEvent: event)))
+                try await Task.sleep(for: .milliseconds(16))
+            }
+            XCTAssertEqual(scroll.documentVisibleRect.minY, 6, accuracy: 1, "\(y) points up")
+        }
+    }
 }

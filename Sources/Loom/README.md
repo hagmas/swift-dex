@@ -309,7 +309,7 @@ SequenceDiagramView(Checkout())
   ```
 
   where `isPaymentCollapsed` is a `@Binding` of the diagram's.
-- When there is no room for all of the timeline, it scrolls between the participants, and follows a message added at its end. `SequenceDiagramView(Checkout(), overflow: .visible)` draws all of it instead, past the room there is.
+- When there is no room for all of the timeline, it scrolls between the participants, follows a message added at its end, and moves to show a phase that expands. `SequenceDiagramView(Checkout(), overflow: .visible)` draws all of it instead, past the room there is.
 - `FigureRenderer` draws all of it into an image.
 
 ## On a slide
