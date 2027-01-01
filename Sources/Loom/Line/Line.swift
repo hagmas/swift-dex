@@ -26,6 +26,13 @@ import Foundation
 /// Line(from: .dog, .cat, to: .animal, style: .inheritance)
 /// ```
 ///
+/// A line is drawn in the figure's line style, in a `style` of its own, or in
+/// the figure's with some of it changed:
+///
+/// ```swift
+/// Line(from: .app, to: .cache) { $0.dash = [5, 5] }
+/// ```
+///
 /// Lines written separately are separate relationships, and are held apart
 /// where they meet the same side of a node even when they go to different
 /// places. Saying which lines belong together is the author's call, not
@@ -59,6 +66,9 @@ public struct Line: Sendable {
     /// How the line looks, or `nil` to follow the figure.
     public var style: LineStyle?
 
+    /// Changes ``style``, or the figure's without one, for this line.
+    private let restyle: @Sendable (inout LineStyle) -> Void
+
     /// A name that tells this line apart from another taking the same route,
     /// or `nil` to tell them apart by their labels.
     ///
@@ -84,6 +94,8 @@ public struct Line: Sendable {
     ///   - style: How the line looks. Defaults to the figure's line style.
     ///   - id: A name telling this line apart from another taking the same
     ///     route with the same words. Rarely needed.
+    ///   - restyle: Changes some of the style the line is drawn in, and leaves
+    ///     the rest of it.
     public init(
         from: NodeID,
         to: NodeID,
@@ -92,7 +104,8 @@ public struct Line: Sendable {
         routing: Routing? = nil,
         arrow: Arrow = .end,
         style: LineStyle? = nil,
-        id: String? = nil
+        id: String? = nil,
+        restyle: @escaping @Sendable (inout LineStyle) -> Void = { _ in }
     ) {
         self.init(
             from: [from],
@@ -102,7 +115,8 @@ public struct Line: Sendable {
             routing: routing,
             arrow: arrow,
             style: style,
-            id: id
+            id: id,
+            restyle: restyle
         )
     }
 
@@ -112,7 +126,7 @@ public struct Line: Sendable {
     /// Line(from: .model, to: .user, .settings)
     /// ```
     ///
-    /// The parameters are those of ``init(from:to:through:label:routing:arrow:style:id:)``.
+    /// The parameters are those of ``init(from:to:through:label:routing:arrow:style:id:restyle:)``.
     /// Waypoints are passed through by the trunk, before it branches; the label
     /// sits on the trunk.
     public init(
@@ -125,7 +139,8 @@ public struct Line: Sendable {
         routing: Routing? = nil,
         arrow: Arrow = .end,
         style: LineStyle? = nil,
-        id: String? = nil
+        id: String? = nil,
+        restyle: @escaping @Sendable (inout LineStyle) -> Void = { _ in }
     ) {
         self.init(
             from: [from],
@@ -135,7 +150,8 @@ public struct Line: Sendable {
             routing: routing,
             arrow: arrow,
             style: style,
-            id: id
+            id: id,
+            restyle: restyle
         )
     }
 
@@ -145,7 +161,7 @@ public struct Line: Sendable {
     /// Line(from: .dog, .cat, to: .animal, style: .inheritance)
     /// ```
     ///
-    /// The parameters are those of ``init(from:to:through:label:routing:arrow:style:id:)``.
+    /// The parameters are those of ``init(from:to:through:label:routing:arrow:style:id:restyle:)``.
     /// Waypoints are passed through by the trunk, after it has gathered; the
     /// label sits on the trunk.
     public init(
@@ -158,7 +174,8 @@ public struct Line: Sendable {
         routing: Routing? = nil,
         arrow: Arrow = .end,
         style: LineStyle? = nil,
-        id: String? = nil
+        id: String? = nil,
+        restyle: @escaping @Sendable (inout LineStyle) -> Void = { _ in }
     ) {
         self.init(
             from: [first, second] + rest,
@@ -168,7 +185,8 @@ public struct Line: Sendable {
             routing: routing,
             arrow: arrow,
             style: style,
-            id: id
+            id: id,
+            restyle: restyle
         )
     }
 
@@ -180,7 +198,8 @@ public struct Line: Sendable {
         routing: Routing?,
         arrow: Arrow,
         style: LineStyle?,
-        id: String?
+        id: String?,
+        restyle: @escaping @Sendable (inout LineStyle) -> Void
     ) {
         self.from = from
         self.to = to
@@ -190,6 +209,7 @@ public struct Line: Sendable {
         self.arrow = arrow
         self.style = style
         self.id = id
+        self.restyle = restyle
     }
 
     /// Creates a line from a node back to itself.
@@ -212,14 +232,24 @@ public struct Line: Sendable {
     ///   - style: How the loop looks. Defaults to the figure's line style.
     ///   - id: A name telling this loop apart from another on the same side
     ///     with the same words. Rarely needed.
+    ///   - restyle: Changes some of the style the loop is drawn in, and leaves
+    ///     the rest of it.
     public init(
         looping end: NodeID,
         label: String? = nil,
         arrow: Arrow = .end,
         style: LineStyle? = nil,
-        id: String? = nil
+        id: String? = nil,
+        restyle: @escaping @Sendable (inout LineStyle) -> Void = { _ in }
     ) {
-        self.init(from: end, to: end, label: label, arrow: arrow, style: style, id: id)
+        self.init(from: end, to: end, label: label, arrow: arrow, style: style, id: id, restyle: restyle)
+    }
+
+    /// How the line is drawn, in a figure whose lines are drawn as `figure`.
+    func style(in figure: LineStyle) -> LineStyle {
+        var style = style ?? figure
+        restyle(&style)
+        return style
     }
 
     /// Whether the line comes back to the node it left.

@@ -133,4 +133,59 @@ final class NodeStyleTests: XCTestCase {
         XCTAssertGreaterThan(first.blueComponent, first.redComponent)
         XCTAssertGreaterThan(second.redComponent, second.blueComponent)
     }
+
+    func test_aLineChangesTheFiguresStyleOrReplacesIt() {
+        let figure = LineStyle(width: 7)
+
+        let plain = Line(from: .first, to: .second).style(in: figure)
+        XCTAssertEqual(plain.width, 7)
+        XCTAssertEqual(plain.dash, [])
+
+        let changed = [
+            Line(from: .first, to: .second) { $0.dash = [5, 5] },
+            Line(from: .first, to: .second, .third) { $0.dash = [5, 5] },
+            Line(from: .first, .second, to: .third) { $0.dash = [5, 5] },
+            Line(looping: .first.trailing) { $0.dash = [5, 5] },
+        ]
+        for style in changed.map({ $0.style(in: figure) }) {
+            XCTAssertEqual(style.width, 7)
+            XCTAssertEqual(style.dash, [5, 5])
+        }
+
+        let replaced = Line(from: .first, to: .second, style: .standard).style(in: figure)
+        XCTAssertEqual(replaced.width, LineStyle.standard.width)
+
+        let both = Line(from: .first, to: .second, style: LineStyle(width: 3)) { $0.dash = [5, 5] }.style(in: figure)
+        XCTAssertEqual(both.width, 3)
+        XCTAssertEqual(both.dash, [5, 5])
+    }
+
+    /// A closure on a cluster, over the style around it, drawn.
+    @MainActor
+    func test_aClosureChangesAClustersStyle() throws {
+        struct Boxed: Figure {
+            var arrangement: some FigureElement {
+                Cluster(.second) {
+                    TextNode(.first, title: "")
+                }
+                .clusterStyle { $0.fill = .red }
+            }
+        }
+
+        let style = ClusterStyle(
+            fill: .blue,
+            strokeWidth: 0,
+            cornerRadius: 0,
+            padding: EdgeInsets(top: 40, leading: 40, bottom: 40, trailing: 40)
+        )
+        let renderer = ImageRenderer(
+            content: FigureView(Boxed()).nodeStyle(NodeStyle(minWidth: 100)).clusterStyle(style).frame(width: 300, height: 200)
+        )
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+        // Left of the node, in the padding: still the 40 of the style around it.
+        let color = try XCTUnwrap(bitmap.colorAt(x: 80, y: 100))
+        XCTAssertGreaterThan(color.alphaComponent, 0.9)
+        XCTAssertGreaterThan(color.redComponent, color.blueComponent)
+    }
 }

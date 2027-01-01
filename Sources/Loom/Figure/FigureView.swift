@@ -178,7 +178,7 @@ public struct FigureView<Content: Figure>: View {
                     }
                     // Lines with something flowing along them are drawn again
                     // every frame; a figure with none never is.
-                    let flowing = routes.contains { (lines[$0.line].style ?? lineStyle).flow != nil }
+                    let flowing = routes.contains { lines[$0.line].style(in: lineStyle).flow != nil }
                     TimelineView(.animation(paused: !flowing || figureIsStill)) { timeline in
                         // Time since a fixed moment rather than since the figure
                         // appeared, so that the same figure in two windows flows
@@ -188,7 +188,7 @@ public struct FigureView<Content: Figure>: View {
                             ForEach(routes) { route in
                                 LineView(
                                     route: route,
-                                    style: lines[route.line].style ?? lineStyle,
+                                    style: lines[route.line].style(in: lineStyle),
                                     appeared: marks.lines[route.id] ?? 1,
                                     time: time
                                 )
@@ -338,7 +338,7 @@ private extension FigureView {
             extent = extent.union(rect)
         }
         for route in routes {
-            let style = figure.lines[route.line].style ?? lineStyle
+            let style = figure.lines[route.line].style(in: lineStyle)
             // An arrowhead is wider than the line it tips, and reaches as far
             // to either side of it as it is long at most.
             let reach = Swift.max(style.arrowHead.size ?? style.width * 5, style.width)
