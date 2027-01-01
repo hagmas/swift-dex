@@ -29,8 +29,8 @@ import SwiftUI
 public protocol SequenceDiagram {
     /// Who takes part, from the leading side to the trailing one.
     ///
-    /// Any ``Node`` can be one. Each is drawn twice, above the timeline and
-    /// below it.
+    /// Any ``Node`` can be one, with a style of its own or without. Each is
+    /// drawn twice, above the timeline and below it.
     @ParticipantBuilder var participants: [any NodeContent] { get }
 
     /// What passes between them, from first to last.

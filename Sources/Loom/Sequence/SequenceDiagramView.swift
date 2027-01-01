@@ -8,7 +8,8 @@ import SwiftUI
 ///     .lineStyle(.request)
 /// ```
 ///
-/// Its participants are drawn in the ``NodeStyle`` around it, and its messages
+/// Its participants are drawn in the ``NodeStyle`` around it, but for those
+/// with a style of their own, and its messages
 /// in the ``LineStyle``, as a figure's nodes and lines are. The lifelines take
 /// after the messages, only fainter.
 ///
@@ -214,7 +215,10 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
 
     private func head(_ participant: any NodeContent) -> AnyView {
         func framed(_ participant: some NodeContent) -> AnyView {
-            AnyView(NodeFrame(id: participant.id, content: participant.body))
+            AnyView(
+                NodeFrame(id: participant.id, content: participant.body)
+                    .transformEnvironment(\.nodeStyle) { (participant as? any StyledContent)?.restyle(&$0) }
+            )
         }
         return framed(participant)
     }
