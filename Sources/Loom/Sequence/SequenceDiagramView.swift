@@ -31,6 +31,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     private let overflow: SequenceOverflow
 
     @Environment(\.lineStyle) private var lineStyle
+    @Environment(\.clusterStyle) private var clusterStyle
     @Environment(\.figureAnimation) private var figureAnimation
     @Environment(\.isInsideFigure) private var isInsideFigure
     @Environment(\.figureIsStill) private var figureIsStill
@@ -90,12 +91,16 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
 
     private var content: some View {
         let participants = diagram.participants.uniqued()
-        let rows = ResolvedRow.rows(of: diagram.timeline, among: participants.map(\.id), in: lineStyle)
-        let _ = figureAnimation == nil ? () : phaseTracker.note(rows.map(\.id))
+        let rows = ResolvedRow.rows(of: diagram.timeline, among: participants.map(\.id), in: lineStyle, clusterStyle)
+        let visible = rows.visible
+        let messages = visible.messages
+        let phases = visible.phases
+        let all = rows.all
+        let _ = figureAnimation == nil ? () : phaseTracker.note(messages.map(\.id))
 
         return SequenceLayout(
             participants: participants.map(\.id),
-            rows: rows,
+            rows: rows.map(\.shape),
             spacing: spacing,
             rowSpacing: rowSpacing,
             isCut: overflow == .scroll && !figureIsStill && !isInsideFigure
@@ -108,13 +113,26 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             // The words themselves are drawn with their arrows. These are
             // only for the layout to know their size, and to say where they
             // are while it changes.
-            ForEach(rows) { row in
-                RowLabel(row: row)
+            ForEach(visible) { row in
+                RowWords(row: row)
                     .hidden()
                     .sequencePart(.row(row.id))
                     // Unseen, but it says how far making room has come, for
                     // the messages that wait for it.
                     .transition(AsymmetricTransition(insertion: ElementAppearTransition(), removal: IdentityTransition()))
+            }
+            // Measured still, for the participants to stay where they are as
+            // a phase expands.
+            ForEach(rows.hidden) { row in
+                RowWords(row: row)
+                    .hidden()
+                    .layoutValue(key: SequencePartKey.self, value: .hidden(row.id))
+                    .transition(.identity)
+            }
+            ForEach(phases) { phase in
+                Color.clear
+                    .sequencePart(.box(phase.id))
+                    .transition(.identity)
             }
             Color.clear.sequencePart(.viewport)
             Color.clear.sequencePart(.timeline)
@@ -141,7 +159,12 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                     LineStandIn(id: id, shown: nil)
                         .transition(LineAppearTransition(id: id, drawsIn: true))
                 }
-                ForEach(rows) { row in
+                // So does a phase, which says how much of its box shows.
+                ForEach(phases) { phase in
+                    LineStandIn(id: phase.id, shown: nil)
+                        .transition(LineAppearTransition(id: phase.id, drawsIn: true))
+                }
+                ForEach(messages) { row in
                     LineStandIn(
                         id: row.id,
                         shown: figureAnimation == nil ? nil : phaseTracker.shows(row.id, finished: finished)
@@ -154,15 +177,15 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             GeometryReader { proxy in
                 let places = marks.sequence.mapValues { proxy[$0] }
                 if let viewport = places[.viewport], let whole = places[.timeline] {
-                    timeline(participants.map(\.id), rows, places: places, appeared: marks.lines)
+                    timeline(participants.map(\.id), messages, phases, places: places, appeared: marks.lines)
                         .frame(width: whole.width, height: whole.height)
                         .modifier(
-                            Scrolling(
+                            SequenceScrolling(
                                 height: whole.height,
                                 viewport: viewport.size,
                                 fade: lineStyle.labelFontSize * 3,
-                                last: rows.last?.id,
-                                count: rows.count
+                                last: all.last?.id,
+                                count: all.count
                             )
                         )
                         .position(x: viewport.midX, y: viewport.midY)
@@ -190,11 +213,78 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         return framed(participant)
     }
 
-    /// The lifelines and the messages over them, with the top of the timeline
-    /// at the top of the view.
+    /// The phases' boxes, the lifelines and the messages over them, and the
+    /// phases' titles, with the top of the timeline at the top of the view.
     private func timeline(
         _ participants: [NodeID],
-        _ rows: [ResolvedRow],
+        _ messages: [ResolvedMessage],
+        _ phases: [ResolvedPhase],
+        places: [SequencePart: CGRect],
+        appeared: [DrawnLineID: CGFloat]
+    ) -> some View {
+        let whole = places[.timeline] ?? .zero
+        func place(_ part: SequencePart) -> CGRect? {
+            places[part]?.offsetBy(dx: -whole.minX, dy: -whole.minY)
+        }
+
+        /// The boxes `phase` is in, which it is drawn inside and never past, as
+        /// a cluster's elements are: it is where it ends up at once, while the
+        /// boxes grow towards it.
+        func around(_ phase: ResolvedPhase) -> Within {
+            let boxes = phase.outer.compactMap { place(.box($0)) }
+            return Within(bounds: boxes.dropFirst().reduce(boxes.first) { $0?.intersection($1) })
+        }
+
+        return ZStack {
+            ForEach(phases) { phase in
+                if let box = place(.box(phase.id)) {
+                    ClusterBox(style: phase.style)
+                        .frame(width: box.width, height: box.height)
+                        .opacity(appeared[phase.id] ?? 1)
+                        .position(x: box.midX, y: box.midY)
+                        .clipShape(around(phase))
+                        .transition(.identity)
+                }
+            }
+            .allowsHitTesting(false)
+
+            lines(
+                participants,
+                messages,
+                except: phases.compactMap { phase in
+                    place(.row(phase.id)).map { title in
+                        // Opening as the title appears.
+                        let height = (title.height + 8) * Swift.min(Swift.max(appeared[phase.id] ?? 1, 0), 1)
+                        return CGRect(x: title.minX - 6, y: title.midY - height / 2, width: title.width + 12, height: height)
+                    }
+                },
+                places: places,
+                appeared: appeared
+            )
+            .allowsHitTesting(false)
+
+            ForEach(phases) { phase in
+                if let title = place(.row(phase.id)) {
+                    PhaseTitle(phase: phase)
+                        // Moved as one: a part of it on its way out would
+                        // otherwise stay behind where the title was.
+                        .geometryGroup()
+                        .opacity(appeared[phase.id] ?? 1)
+                        .modifier(HitWhereShown(y: title.midY))
+                        .position(x: title.midX, y: title.midY)
+                        .clipShape(around(phase))
+                        .transition(.identity)
+                }
+            }
+        }
+    }
+
+    /// The lifelines, which break off at the phases' `titles`, and the messages
+    /// over them.
+    private func lines(
+        _ participants: [NodeID],
+        _ messages: [ResolvedMessage],
+        except titles: [CGRect],
         places: [SequencePart: CGRect],
         appeared: [DrawnLineID: CGFloat]
     ) -> some View {
@@ -203,28 +293,33 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             middles[id] = places[.participant(id)].map { $0.midX - whole.minX }
         }
         // Drawn again every frame only while something flows, as a figure is.
-        let flowing = rows.contains { $0.style.flow != nil }
+        let flowing = messages.contains { $0.style.flow != nil }
 
         return TimelineView(.animation(paused: !flowing || figureIsStill)) { clock in
             let time = flowing && !figureIsStill ? clock.date.timeIntervalSinceReferenceDate : 0
             ZStack {
-                ForEach(participants, id: \.self) { id in
-                    if let x = middles[id] {
-                        let line = Self.lifelineID(id)
-                        LineView(
-                            route: RoutedLine(
-                                id: line,
-                                line: 0,
-                                points: [CGPoint(x: x, y: 0), CGPoint(x: x, y: whole.height)],
-                                arrow: .none
-                            ),
-                            style: lineStyle.lifeline,
-                            appeared: appeared[line] ?? 1
-                        )
-                        .transition(.identity)
+                ZStack {
+                    ForEach(participants, id: \.self) { id in
+                        if let x = middles[id] {
+                            let line = Self.lifelineID(id)
+                            LineView(
+                                route: RoutedLine(
+                                    id: line,
+                                    line: 0,
+                                    points: [CGPoint(x: x, y: 0), CGPoint(x: x, y: whole.height)],
+                                    arrow: .none
+                                ),
+                                style: lineStyle.lifeline,
+                                appeared: appeared[line] ?? 1
+                            )
+                            .transition(.identity)
+                        }
                     }
                 }
-                ForEach(rows) { row in
+                .mask {
+                    Except(titles: titles).fill(style: FillStyle(eoFill: true))
+                }
+                ForEach(messages) { row in
                     if let label = places[.row(row.id)], let from = middles[row.message.from], let to = middles[row.message.to] {
                         LineView(
                             route: row.route(
@@ -258,76 +353,33 @@ public enum SequenceOverflow: Hashable, Sendable {
     case visible
 }
 
-/// A message that is drawn, with what it takes to place and draw it.
-struct ResolvedRow: Identifiable {
-    let id: DrawnLineID
-    let message: Message
-    let style: LineStyle
-    let shape: SequenceGeometry.Row
+/// A row's words, to be measured: a phase's title, or a message's as
+/// ``LineView`` sets them.
+private struct RowWords: View {
+    let row: ResolvedRow
 
-    /// The rows of `timeline` between two of `participants`, no two of which
-    /// are the same.
-    static func rows(of timeline: [TimelineRow], among participants: [NodeID], in lineStyle: LineStyle) -> [ResolvedRow] {
-        let columns = Dictionary(uniqueKeysWithValues: zip(participants, participants.indices))
-        return timeline.compactMap { row in
-            let message =
-                switch row.content {
-                case .message(let message): message
-                }
-            guard let from = columns[message.from], let to = columns[message.to] else {
-                return nil
-            }
-            // Where it is written already tells it from others that say the same.
-            let id = DrawnLineID(key: row.key, occurrence: 0)
-            let style = message.style(in: lineStyle)
-            let shape = SequenceGeometry.Row(
-                from: from,
-                to: to,
-                labelPadding: style.labelPadding,
-                clearance: Swift.max(style.arrowHead.size ?? style.width * 5, style.labelPadding) * 1.5,
-                loop: CGSize(width: style.labelFontSize * 2, height: style.labelFontSize * 1.5)
-            )
-            return ResolvedRow(id: id, message: message, style: style, shape: shape)
+    var body: some View {
+        switch row {
+        case .message(let message): MessageLabel(row: message)
+        case .phase(let phase): PhaseTitle(phase: phase)
         }
-    }
-
-    /// The row's arrow, between two lifelines, given where its words go.
-    func route(from: CGFloat, to: CGFloat, label: CGRect) -> RoutedLine {
-        let loop = shape.loop
-        guard message.from != message.to else {
-            let out = from + loop.width
-            let top = label.midY - loop.height / 2
-            return RoutedLine(
-                id: id,
-                line: 0,
-                points: [
-                    CGPoint(x: from, y: top),
-                    CGPoint(x: out, y: top),
-                    CGPoint(x: out, y: top + loop.height),
-                    CGPoint(x: from, y: top + loop.height),
-                ],
-                arrow: .end,
-                label: message.label,
-                labelPoint: CGPoint(x: out, y: label.midY),
-                labelSide: CGVector(dx: 1, dy: 0)
-            )
-        }
-        let y = label.maxY + style.labelPadding
-        return RoutedLine(
-            id: id,
-            line: 0,
-            points: [CGPoint(x: from, y: y), CGPoint(x: to, y: y)],
-            arrow: .end,
-            label: message.label,
-            labelPoint: CGPoint(x: (from + to) / 2, y: y),
-            labelSide: CGVector(dx: 0, dy: -1)
-        )
     }
 }
 
-/// A row's words as ``LineView`` sets them, to be measured.
-private struct RowLabel: View {
-    let row: ResolvedRow
+/// A phase's title, as its style sets it.
+private struct PhaseTitle: View {
+    let phase: ResolvedPhase
+
+    var body: some View {
+        phase.phase.title()
+            .font(.system(size: phase.style.titleSize, weight: phase.style.titleWeight))
+            .foregroundStyle(phase.style.titleColor)
+            .fixedSize()
+    }
+}
+
+private struct MessageLabel: View {
+    let row: ResolvedMessage
 
     var body: some View {
         if let label = row.message.label {
@@ -341,108 +393,28 @@ private struct RowLabel: View {
     }
 }
 
-/// Shows as much of a timeline as fits, scrolled, and fading out at an edge
-/// there is more past.
-///
-/// The timeline is not in the scroll view, but drawn beneath an empty one that
-/// says how far to move it: `ImageRenderer`, which draws a deck's thumbnails
-/// and PDFs, leaves out whatever is in a scroll view.
-private struct Scrolling: ViewModifier {
-    /// How tall the whole timeline is.
-    let height: CGFloat
+/// What is in `bounds`, or everything there is if it is in none.
+private struct Within: Shape {
+    let bounds: CGRect?
 
-    let viewport: CGSize
-
-    /// How far in from an edge the fading reaches, at most.
-    let fade: CGFloat
-
-    /// The last row, and how many there are.
-    let last: DrawnLineID?
-    let count: Int
-
-    /// How far down the timeline is scrolled.
-    @State private var scrolled: CGFloat = 0
-    @State private var position = ScrollPosition(edge: .top)
-
-    /// Whether to keep to the end of the timeline as it grows: from when a row
-    /// is added there until someone scrolls.
-    @State private var isFollowing = false
-
-    func body(content: Content) -> some View {
-        // Whatever is left of the last pixel is not worth a scroll view.
-        let isCut = height > viewport.height + 0.5
-        let below = Swift.max(height - viewport.height - scrolled, 0)
-
-        content
-            .offset(y: isCut ? -scrolled : 0)
-            .frame(width: viewport.width, height: viewport.height, alignment: .top)
-            .mask {
-                if isCut {
-                    mask(above: scrolled, below: below)
-                }
-                else {
-                    // Nothing to hide, and an arrowhead may reach past.
-                    Rectangle().padding(-fade)
-                }
-            }
-            .overlay {
-                // There before it is needed, so that a timeline outgrowing
-                // its room is followed from the first message that does.
-                ScrollView(.vertical) {
-                    Color.clear.frame(height: height)
-                }
-                .scrollIndicators(.never)
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollPosition($position)
-                .onScrollPhaseChange { _, phase in
-                    if phase == .interacting || phase == .tracking {
-                        isFollowing = false
-                    }
-                }
-                .onScrollGeometryChange(for: CGFloat.self) {
-                    $0.contentOffset.y + $0.contentInsets.top
-                } action: { _, offset in
-                    scrolled = offset
-                }
-                .allowsHitTesting(isCut)
-            }
-            .onChange(of: Rows(last: last, count: count)) { old, new in
-                isFollowing = new.count > old.count && new.last != old.last
-                follow(to: height)
-            }
-            // Every frame, while the timeline grows in an animation.
-            .onChange(of: height) { _, height in
-                follow(to: height)
-            }
+    func path(in rect: CGRect) -> Path {
+        // Well past the edges, for a box at one to have all of its outline.
+        Path(bounds ?? rect.insetBy(dx: -100, dy: -100))
     }
+}
 
-    private struct Rows: Equatable {
-        let last: DrawnLineID?
-        let count: Int
-    }
+/// Everywhere but where the titles of phases are.
+private struct Except: Shape {
+    let titles: [CGRect]
 
-    private func follow(to height: CGFloat) {
-        if isFollowing, height > viewport.height {
-            position.scrollTo(y: height - viewport.height)
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            // Well past the edges, which lifelines are drawn up to.
+            path.addRect(rect.insetBy(dx: -100, dy: -100))
+            for title in titles {
+                path.addRect(title)
+            }
         }
-    }
-
-    /// Clear at an edge there is more past, the clearer the more there is.
-    private func mask(above: CGFloat, below: CGFloat) -> some View {
-        let reach = Swift.min(fade, viewport.height / 3)
-
-        func edge(_ more: CGFloat, from start: UnitPoint, to end: UnitPoint) -> some View {
-            let hidden = reach > 0 ? Swift.min(Swift.max(more / reach, 0), 1) : 0
-            return LinearGradient(colors: [.black.opacity(1 - hidden), .black], startPoint: start, endPoint: end)
-                .frame(height: reach)
-        }
-
-        return VStack(spacing: 0) {
-            edge(above, from: .top, to: .bottom)
-            Rectangle()
-            edge(below, from: .bottom, to: .top)
-        }
-        .padding(.horizontal, -reach)
     }
 }
 

@@ -328,10 +328,20 @@ struct LineKey: Hashable {
     let route: [NodeID]
     let name: Name
 
-    /// Where a sequence diagram's message is written, which tells it apart too.
+    /// Where a sequence diagram's row is written, which tells it apart too.
     ///
     /// Empty for a figure's lines.
-    var place: [Int] = []
+    var place: [Step] = []
+
+    /// A step on the way in to where a row is written.
+    enum Step: Hashable {
+        /// The statement of a block, the branch of an `if`, or which of the
+        /// messages that say the same.
+        case index(Int)
+
+        /// A phase a `for` made, by its title, and which of those titled so.
+        case phase(String?, Int)
+    }
 }
 
 /// Collects the lines of a figure written as a block.

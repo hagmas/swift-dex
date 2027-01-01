@@ -5,8 +5,15 @@ enum SequencePart: Hashable {
     /// A participant, above the timeline.
     case participant(NodeID)
 
-    /// A row of the timeline: where its words go.
+    /// A row of the timeline: where its words go, a phase's being its title.
     case row(DrawnLineID)
+
+    /// A row in a collapsed phase, which does not show and is there only to be
+    /// measured.
+    case hidden(DrawnLineID)
+
+    /// A phase's box.
+    case box(DrawnLineID)
 
     /// As much of the timeline as there is room for.
     case viewport
@@ -24,9 +31,15 @@ enum SequencePart: Hashable {
 /// Measured from the diagram's top leading corner, with the timeline at its
 /// full height.
 struct SequenceGeometry {
-    /// A row to place, but for how big its words are: between which two columns
-    /// it runs, and the room it needs.
-    struct Row {
+    /// A row to place, but for how big its words are.
+    enum Row {
+        case message(DrawnLineID, Arrow)
+        case phase(DrawnLineID, Box)
+    }
+
+    /// A message's arrow: between which two columns it runs, and the room it
+    /// needs.
+    struct Arrow {
         var from: Int
         var to: Int
 
@@ -41,11 +54,25 @@ struct SequenceGeometry {
         var loop: CGSize
     }
 
+    /// A phase's box: what is in it, and the room around that.
+    struct Box {
+        /// At least one, or there would be nowhere to put the box.
+        var rows: [Row]
+        var isCollapsed: Bool
+        var padding: EdgeInsets
+        var titleSpacing: CGFloat
+        var titleAlignment: HorizontalAlignment
+    }
+
     /// The middle of each participant, across.
     private(set) var columns: [CGFloat] = []
 
-    /// Where each row's words go, measured from the top of the timeline.
-    private(set) var labels: [CGRect] = []
+    /// Where the words of each row that shows go, a phase's being its title,
+    /// measured from the top of the timeline.
+    private(set) var words: [DrawnLineID: CGRect] = [:]
+
+    /// Where the box of each phase that shows goes, measured likewise.
+    private(set) var boxes: [DrawnLineID: CGRect] = [:]
 
     private(set) var width: CGFloat = 0
     private(set) var timelineHeight: CGFloat = 0
@@ -57,73 +84,191 @@ struct SequenceGeometry {
         timelineHeight + participantHeight * 2
     }
 
+    private let sizes: [DrawnLineID: CGSize]
+    private let rowSpacing: CGFloat
+
     /// - Parameters:
     ///   - participants: How big each participant is.
     ///   - rows: The rows, from first to last.
-    ///   - labelSizes: How big each row's words are.
+    ///   - sizes: How big each row's words are, those in a collapsed phase
+    ///     too: they hold the participants apart all the same.
     ///   - spacing: The least space between two participants.
     ///   - rowSpacing: The space between one row and the next.
-    init(participants: [CGSize], rows: [Row], labelSizes: [CGSize], spacing: CGFloat, rowSpacing: CGFloat) {
-        let widths = participants.map(\.width)
+    init(
+        participants: [CGSize],
+        rows: [Row],
+        sizes: [DrawnLineID: CGSize],
+        spacing: CGFloat,
+        rowSpacing: CGFloat
+    ) {
+        self.sizes = sizes
+        self.rowSpacing = rowSpacing
         participantHeight = participants.map(\.height).max() ?? 0
+        let widths = participants.map(\.width)
+        placeColumns(widths, holding: rows, spacing: spacing)
 
-        // Each column as near the last as it can be, once clear of it and of
-        // the words between it and any column before.
+        width = zip(columns, widths).map { $0 + $1 / 2 }.max() ?? 0
+        // Past the last participant, a loop or a box is all that says how far
+        // the diagram goes.
+        width = Swift.max(width, rows.map { reach(of: $0).upperBound }.max() ?? 0)
+
+        let end = place(rows, from: rowSpacing)
+        // Between two arrows are the words of the second as well as the space.
+        // After the last there are no words, and the space alone would leave
+        // it crowded against the participants below.
+        timelineHeight = rows.isEmpty ? end : end + rowSpacing * 2
+    }
+
+    /// Puts each column as near the last as it can be, once clear of it and of
+    /// what is between it and any column before.
+    private mutating func placeColumns(_ widths: [CGFloat], holding rows: [Row], spacing: CGFloat) {
+        let all = rows.flatMap(\.flattened)
+        // Between a box and the lifeline of someone who has no part in it.
+        let gap = spacing / 4
+
         for index in widths.indices {
             var x = widths[index] / 2
             if index > 0 {
                 x = columns[index - 1] + widths[index - 1] / 2 + spacing + widths[index] / 2
             }
-            for (row, size) in zip(rows, labelSizes) {
-                if row.from == row.to {
-                    if row.from == index - 1 {
-                        x = Swift.max(x, columns[index - 1] + row.reach(with: size) + row.clearance)
+            for row in all {
+                switch row {
+                case .message(let id, let arrow):
+                    if arrow.from == arrow.to {
+                        if arrow.from == index - 1 {
+                            x = Swift.max(x, reach(of: row).upperBound + arrow.clearance)
+                        }
                     }
-                }
-                else if Swift.max(row.from, row.to) == index {
-                    x = Swift.max(x, columns[Swift.min(row.from, row.to)] + size.width + row.clearance * 2)
+                    else if Swift.max(arrow.from, arrow.to) == index {
+                        let other = columns[Swift.min(arrow.from, arrow.to)]
+                        x = Swift.max(x, other + size(id).width + arrow.clearance * 2)
+                    }
+                case .phase:
+                    if row.span.lowerBound == index {
+                        x = Swift.max(x, (index > 0 ? columns[index - 1] + gap : 0) + row.leading)
+                    }
+                    if row.span.upperBound == index - 1 {
+                        x = Swift.max(x, reach(of: row).upperBound + gap)
+                    }
                 }
             }
             columns.append(x)
         }
+    }
 
-        width = zip(columns, widths).map { $0 + $1 / 2 }.max() ?? 0
-        var y = rowSpacing
-        for (row, size) in zip(rows, labelSizes) {
-            if row.from == row.to {
-                let height = Swift.max(size.height, row.loop.height)
-                labels.append(
-                    CGRect(
-                        x: columns[row.from] + row.loop.width + row.labelPadding,
-                        y: y + (height - size.height) / 2,
-                        width: size.width,
-                        height: size.height
-                    )
-                )
-                // Past the last participant, a loop is all that says how far
-                // the diagram goes.
-                width = Swift.max(width, columns[row.from] + row.reach(with: size))
-                y += height
+    /// How far a row reaches across, once the columns it is between are placed.
+    ///
+    /// The same for a phase whether it is collapsed or not.
+    private func reach(of row: Row) -> ClosedRange<CGFloat> {
+        switch row {
+        case .message(let id, let arrow):
+            let from = columns[arrow.from]
+            let to = columns[arrow.to]
+            if arrow.from == arrow.to {
+                return from...(from + arrow.loop.width + arrow.labelPadding + size(id).width)
             }
-            else {
-                let middle = (columns[row.from] + columns[row.to]) / 2
-                labels.append(CGRect(x: middle - size.width / 2, y: y, width: size.width, height: size.height))
-                y += size.height + row.labelPadding
-            }
-            y += rowSpacing
+            return Swift.min(from, to)...Swift.max(from, to)
+        case .phase(let id, let box):
+            let inside = box.rows.map { reach(of: $0) }
+            let start = inside.map(\.lowerBound).min() ?? 0
+            let end = Swift.max(inside.map(\.upperBound).max() ?? 0, start + size(id).width)
+            return (start - box.padding.leading)...(end + box.padding.trailing)
         }
-        // Between two arrows are the words of the second as well as the space.
-        // After the last there are no words, and the space alone would leave
-        // it crowded against the participants below.
-        timelineHeight = rows.isEmpty ? y : y + rowSpacing
+    }
+
+    /// Places rows one below another, and returns where the last ends.
+    private mutating func place(_ rows: [Row], from top: CGFloat) -> CGFloat {
+        var y = top
+        for (index, row) in rows.enumerated() {
+            if index > 0 {
+                y += rowSpacing
+            }
+            switch row {
+            case .message(let id, let arrow):
+                y = place(id, arrow, from: y)
+            case .phase(let id, let box):
+                y = place(id, box, across: reach(of: row), from: y)
+            }
+        }
+        return y
+    }
+
+    private mutating func place(_ id: DrawnLineID, _ arrow: Arrow, from y: CGFloat) -> CGFloat {
+        let size = size(id)
+        if arrow.from == arrow.to {
+            let height = Swift.max(size.height, arrow.loop.height)
+            let x = columns[arrow.from] + arrow.loop.width + arrow.labelPadding
+            words[id] = CGRect(origin: CGPoint(x: x, y: y + (height - size.height) / 2), size: size)
+            return y + height
+        }
+        let middle = (columns[arrow.from] + columns[arrow.to]) / 2
+        words[id] = CGRect(origin: CGPoint(x: middle - size.width / 2, y: y), size: size)
+        return y + size.height + arrow.labelPadding
+    }
+
+    private mutating func place(
+        _ id: DrawnLineID,
+        _ box: Box,
+        across reach: ClosedRange<CGFloat>,
+        from top: CGFloat
+    ) -> CGFloat {
+        let size = size(id)
+        let start = reach.lowerBound + box.padding.leading
+        let end = reach.upperBound - box.padding.trailing
+        let x: CGFloat =
+            switch box.titleAlignment {
+            case .leading: start
+            case .trailing: end - size.width
+            default: (start + end - size.width) / 2
+            }
+        words[id] = CGRect(origin: CGPoint(x: x, y: top + box.padding.top), size: size)
+
+        var y = top + box.padding.top + size.height
+        if box.isCollapsed {
+            // The title alone, in the middle of the box.
+            y += box.padding.top
+        }
+        else {
+            y = place(box.rows, from: y + box.titleSpacing) + box.padding.bottom
+        }
+        boxes[id] = CGRect(x: reach.lowerBound, y: top, width: reach.upperBound - reach.lowerBound, height: y - top)
+        return y
+    }
+
+    private func size(_ id: DrawnLineID) -> CGSize {
+        sizes[id] ?? .zero
     }
 }
 
 private extension SequenceGeometry.Row {
-    /// How far a loop and its words, as big as `label`, go out from the
-    /// lifeline.
-    func reach(with label: CGSize) -> CGFloat {
-        loop.width + labelPadding + label.width
+    /// The row and every row in it, whether they show or not.
+    var flattened: [SequenceGeometry.Row] {
+        switch self {
+        case .message: [self]
+        case .phase(_, let box): [self] + box.rows.flatMap(\.flattened)
+        }
+    }
+
+    /// The first and the last column the row has to do with.
+    var span: ClosedRange<Int> {
+        switch self {
+        case .message(_, let arrow):
+            return Swift.min(arrow.from, arrow.to)...Swift.max(arrow.from, arrow.to)
+        case .phase(_, let box):
+            let spans = box.rows.map(\.span)
+            return (spans.map(\.lowerBound).min() ?? 0)...(spans.map(\.upperBound).max() ?? 0)
+        }
+    }
+
+    /// How far the row goes out before its first column: the boxes around what
+    /// is there, one inside another.
+    var leading: CGFloat {
+        guard case .phase(_, let box) = self else {
+            return 0
+        }
+        let first = span.lowerBound
+        let inside = box.rows.filter { $0.span.lowerBound == first }.map(\.leading).max() ?? 0
+        return inside + box.padding.leading
     }
 }
 
@@ -134,7 +279,7 @@ private extension SequenceGeometry.Row {
 /// timeline are not placed but only made room for: they follow its end.
 struct SequenceLayout: Layout {
     let participants: [NodeID]
-    let rows: [ResolvedRow]
+    let rows: [SequenceGeometry.Row]
     let spacing: CGFloat
     let rowSpacing: CGFloat
 
@@ -166,8 +311,11 @@ struct SequenceLayout: Layout {
             parts[.participant(id)]?
                 .place(at: CGPoint(x: bounds.minX + column, y: top), anchor: .bottom, proposal: .unspecified)
         }
-        for (row, label) in zip(rows, geometry.labels) {
-            place(.row(row.id), in: label.offsetBy(dx: bounds.minX, dy: top))
+        for (id, words) in geometry.words {
+            place(.row(id), in: words.offsetBy(dx: bounds.minX, dy: top))
+        }
+        for (id, box) in geometry.boxes {
+            place(.box(id), in: box.offsetBy(dx: bounds.minX, dy: top))
         }
         place(.viewport, in: CGRect(x: bounds.minX, y: top, width: geometry.width, height: shown))
         place(.timeline, in: CGRect(x: bounds.minX, y: top, width: geometry.width, height: geometry.timelineHeight))
@@ -185,20 +333,24 @@ struct SequenceLayout: Layout {
     }
 
     private func geometry(of parts: [SequencePart: LayoutSubview]) -> SequenceGeometry {
-        func size(_ part: SequencePart) -> CGSize {
-            parts[part]?.sizeThatFits(.unspecified) ?? .zero
+        var sizes: [DrawnLineID: CGSize] = [:]
+        for (part, subview) in parts {
+            switch part {
+            case .row(let id), .hidden(let id): sizes[id] = subview.sizeThatFits(.unspecified)
+            default: break
+            }
         }
         return SequenceGeometry(
-            participants: participants.map { size(.participant($0)) },
-            rows: rows.map(\.shape),
-            labelSizes: rows.map { size(.row($0.id)) },
+            participants: participants.map { parts[.participant($0)]?.sizeThatFits(.unspecified) ?? .zero },
+            rows: rows,
+            sizes: sizes,
             spacing: spacing,
             rowSpacing: rowSpacing
         )
     }
 }
 
-private struct SequencePartKey: LayoutValueKey {
+struct SequencePartKey: LayoutValueKey {
     static let defaultValue: SequencePart? = nil
 }
 

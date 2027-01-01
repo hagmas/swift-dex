@@ -120,6 +120,122 @@ public struct Message: Sendable {
     }
 }
 
+/// A box around some of a timeline's rows, to show that they belong together
+/// and to hide them behind their title.
+///
+/// ```swift
+/// Message(from: .user, to: .app, "Buy")
+/// Phase("Payment", isCollapsed: step < 2) {
+///     Message(from: .app, to: .api, "POST /pay")
+///     Phase("Retry") {
+///         Message(from: .app, to: .api, "POST /pay")
+///     }
+/// }
+/// ```
+///
+/// A phase holds messages and other phases. Collapsed, only its title shows,
+/// in a box as wide as before, and what comes after moves up. The participants
+/// stay as far apart as what is in it needs, so that they do not move as it
+/// expands.
+///
+/// It is drawn as the diagram says and collapses nothing by itself: whoever
+/// makes the diagram keeps whether it is. To have a click on the title expand
+/// it, give it a title that is a button:
+///
+/// ```swift
+/// struct Checkout: SequenceDiagram {
+///     @Binding var isPaymentCollapsed: Bool
+///
+///     var timeline: [TimelineRow] {
+///         Phase(isCollapsed: isPaymentCollapsed) {
+///             Message(from: .app, to: .api, "POST /pay")
+///         } title: {
+///             Button("Payment") {
+///                 withAnimation { isPaymentCollapsed.toggle() }
+///             }
+///             .buttonStyle(.plain)
+///         }
+///     }
+/// }
+/// ```
+///
+/// Its look is the ``ClusterStyle`` around the diagram, as a figure's
+/// ``Cluster`` has, which it can change for itself with ``style(_:)``. One with nothing in it that is drawn is not drawn either.
+public struct Phase: Sendable {
+    /// The words it is titled with, unless its title is a view.
+    let name: String?
+
+    let title: @MainActor @Sendable () -> AnyView
+    let isCollapsed: Bool
+    let rows: [TimelineRow]
+
+    /// Makes the diagram's cluster style the phase's own.
+    private(set) var restyle: @Sendable (inout ClusterStyle) -> Void = { _ in }
+
+    /// Creates a phase titled with words.
+    ///
+    /// - Parameters:
+    ///   - title: Words across the top of the box.
+    ///   - isCollapsed: Whether only the title shows.
+    ///   - rows: The messages and phases in it, from first to last.
+    public init(_ title: String, isCollapsed: Bool = false, @TimelineBuilder rows: () -> [TimelineRow]) {
+        self.name = title
+        self.title = { AnyView(Text(title)) }
+        self.isCollapsed = isCollapsed
+        self.rows = rows()
+    }
+
+    /// Creates a phase titled with a view.
+    ///
+    /// The title is made a second time, unseen, to measure it. State it keeps
+    /// to itself is not shared between the two, so what changes its size has
+    /// to come from the diagram.
+    ///
+    /// - Parameters:
+    ///   - isCollapsed: Whether only the title shows.
+    ///   - rows: The messages and phases in it, from first to last.
+    ///   - title: What is across the top of the box.
+    public init(
+        isCollapsed: Bool = false,
+        @TimelineBuilder rows: () -> [TimelineRow],
+        @ViewBuilder title: @escaping @MainActor @Sendable () -> some View
+    ) {
+        self.name = nil
+        self.title = { AnyView(title()) }
+        self.isCollapsed = isCollapsed
+        self.rows = rows()
+    }
+
+    /// The phase, drawn in the diagram's cluster style but for what `restyle`
+    /// changes.
+    ///
+    /// ```swift
+    /// Phase("Paid") {
+    ///     Message(from: .api, to: .app, "200 OK")
+    /// }
+    /// .style { $0.stroke = .green }
+    /// ```
+    ///
+    /// Only this phase changes: the phases in it start from the diagram's
+    /// style too.
+    public func style(_ restyle: @escaping @Sendable (inout ClusterStyle) -> Void) -> Phase {
+        var phase = self
+        phase.restyle = { [earlier = self.restyle] style in
+            earlier(&style)
+            restyle(&style)
+        }
+        return phase
+    }
+
+    /// How the phase is drawn, in a diagram whose clusters are drawn as
+    /// `diagram`.
+    func style(in diagram: ClusterStyle) -> ClusterStyle {
+        var style = diagram
+        restyle(&style)
+        return style
+    }
+}
+
 /// One row of a diagram's timeline: what it is, and where in the timeline it
 /// is written. ``TimelineBuilder`` makes them.
 public struct TimelineRow: Sendable {
@@ -129,31 +245,40 @@ public struct TimelineRow: Sendable {
     /// way of its own.
     enum Content: Sendable {
         case message(Message)
+        case phase(Phase)
     }
 
     let content: Content
 
-    /// Where the row is written, from the outermost block in: which statement
-    /// of a block it is in, which branch of an `if`, and which of those that
-    /// say the same in a `for`.
-    private(set) var place: [Int] = []
+    /// Where the row is written, from the outermost block of its phase in, or
+    /// of the timeline if it is in none.
+    ///
+    /// Which statement of a block it is in, which branch of an `if`, and which
+    /// of those that say the same in a `for`.
+    private(set) var place: [LineKey.Step] = []
 
     init(_ content: Content) {
         self.content = content
     }
 
-    /// What the row is known by from one drawing to the next.
-    var key: LineKey {
+    /// What the row is known by from one drawing to the next, in a phase
+    /// written at `phase`.
+    ///
+    /// A phase is known by where it is written alone, so that it can change
+    /// its title and stay the same one.
+    func key(in phase: [LineKey.Step] = []) -> LineKey {
         switch content {
         case .message(let message):
-            LineKey(route: [message.from, message.to], name: .label(message.label), place: place)
+            LineKey(route: [message.from, message.to], name: .label(message.label), place: phase + place)
+        case .phase:
+            LineKey(route: [], name: .label(nil), place: phase + place)
         }
     }
 
-    /// The row, written in the part `index` of what is around it.
-    func placed(in index: Int) -> TimelineRow {
+    /// The row, written in the part `step` of what is around it.
+    func placed(in step: LineKey.Step) -> TimelineRow {
         var row = self
-        row.place.insert(index, at: 0)
+        row.place.insert(step, at: 0)
         return row
     }
 }
@@ -203,14 +328,19 @@ public enum ParticipantBuilder {
 /// from others that say the same, as SwiftUI tells views apart: a message in
 /// the `else` of an `if` is another than the same one in the `if`, and is
 /// drawn in anew when the one gives way to the other. What a `for` makes is
-/// all written in one place, and told apart by what it says, then by counting
-/// those that say the same. Not by which time around it is: a row added ahead
+/// all written in one place, and told apart by what it says, a phase by the
+/// words of its title, then by counting those that say the same. Not by which time around it is: a row added ahead
 /// would then make every other a new one.
 @resultBuilder
 public enum TimelineBuilder {
     /// Takes a message.
     public static func buildExpression(_ message: Message) -> [TimelineRow] {
         [TimelineRow(.message(message))]
+    }
+
+    /// Takes a phase.
+    public static func buildExpression(_ phase: Phase) -> [TimelineRow] {
+        [TimelineRow(.phase(phase))]
     }
 
     /// Takes a ready-made array of rows.
@@ -220,7 +350,7 @@ public enum TimelineBuilder {
 
     /// Gathers everything the block produced.
     public static func buildBlock(_ rows: [TimelineRow]...) -> [TimelineRow] {
-        rows.enumerated().flatMap { index, rows in rows.map { $0.placed(in: index) } }
+        rows.enumerated().flatMap { index, rows in rows.map { $0.placed(in: .index(index)) } }
     }
 
     /// Keeps the rows an `if` may or may not have reached.
@@ -230,12 +360,12 @@ public enum TimelineBuilder {
 
     /// Takes the `if` branch of an `if`/`else`.
     public static func buildEither(first rows: [TimelineRow]) -> [TimelineRow] {
-        rows.map { $0.placed(in: 0) }
+        rows.map { $0.placed(in: .index(0)) }
     }
 
     /// Takes the `else` branch of an `if`/`else`.
     public static func buildEither(second rows: [TimelineRow]) -> [TimelineRow] {
-        rows.map { $0.placed(in: 1) }
+        rows.map { $0.placed(in: .index(1)) }
     }
 
     /// Gathers the rows a `for` produced.
@@ -245,11 +375,25 @@ public enum TimelineBuilder {
 
     /// Marks each row with how many before it are known by the same.
     private static func counted(_ rows: [TimelineRow]) -> [TimelineRow] {
-        var seen: [LineKey: Int] = [:]
+        struct Said: Hashable {
+            let key: LineKey
+            let title: String?
+        }
+        var seen: [Said: Int] = [:]
         return rows.map { row in
-            let count = seen[row.key, default: 0]
-            seen[row.key] = count + 1
-            return row.placed(in: count)
+            let title: String? =
+                switch row.content {
+                case .message: nil
+                case .phase(let phase): phase.name
+                }
+            let count = seen[Said(key: row.key(), title: title), default: 0]
+            seen[Said(key: row.key(), title: title)] = count + 1
+            return switch row.content {
+            case .message: row.placed(in: .index(count))
+            // What is in a phase is known by the phase's place, which has to
+            // tell it from the others.
+            case .phase: row.placed(in: .phase(title, count))
+            }
         }
     }
 }
