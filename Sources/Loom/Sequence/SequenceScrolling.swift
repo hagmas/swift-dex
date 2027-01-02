@@ -58,9 +58,12 @@ struct SequenceScrolling: ViewModifier {
     /// How far down the timeline was scrolled as they expanded.
     @State private var start: CGFloat = 0
 
-    /// How many times the timeline has moved to show a phase, which is animated
-    /// for it to move there rather than jump.
+    /// How many times the timeline has set off to show a phase.
     @State private var reveals = 0
+
+    /// How many times it has got there, which is animated to ``reveals`` for it
+    /// to move there rather than jump.
+    @State private var arrivals = 0
 
     func body(content: Content) -> some View {
         // Whatever is left of the last pixel is not worth a scroll view.
@@ -103,7 +106,7 @@ struct SequenceScrolling: ViewModifier {
                 .allowsHitTesting(isCut)
                 // Every frame, both on the way there and while the phase grows.
                 .modifier(
-                    Revealing(offset: revealingOffset, progress: CGFloat(reveals), end: CGFloat(reveals), start: start) {
+                    Revealing(offset: revealingOffset, progress: CGFloat(arrivals), end: CGFloat(reveals), start: start) {
                         position.scrollTo(y: $0)
                     }
                 )
@@ -114,8 +117,11 @@ struct SequenceScrolling: ViewModifier {
                 if !revealed.isEmpty {
                     isFollowing = false
                     start = scrolled
+                    // Not in the animation: what is in one comes an update
+                    // later, and until then it would be there already.
+                    reveals += 1
                     withAnimation(.smooth(duration: 0.6)) {
-                        reveals += 1
+                        arrivals = reveals
                     }
                 }
                 else if isAddedTo || new.count != old.count || new.last != old.last {
