@@ -312,7 +312,7 @@ SequenceDiagramView(Checkout())
 
   where `isPaymentCollapsed` is a `@Binding` of the diagram's.
 - When there is no room for all of the timeline, it scrolls while the participants stay, follows a message added at its end, and moves to show a phase that expands. `SequenceDiagramView(Checkout(), overflow: .visible)` draws all of it instead, past the room there is.
-- To point a phase out in a timeline that scrolls, focus on it, and the timeline scrolls for it to be in the middle. Focusing fades nothing by itself: give the other phases an `opacity`.
+- To point a phase out in a timeline that scrolls, focus on it, and the timeline scrolls for it to be in the middle. It moves in the animation the focus is changed in. Focusing fades nothing by itself: give the other phases an `opacity`.
 
   ```swift
   Phase("Payment", isFocused: step == 2) {

@@ -6,12 +6,8 @@ import SwiftUI
 /// Said in what is to show, which ``SequenceLayout`` turns into a distance, so
 /// that moving there is animated as anything else that is laid out is.
 enum TimelinePosition: Equatable {
-    /// From what is focused on, or else from the top.
-    case start
-
-    /// From where a hand has left it, which can be past the end if it was there
-    /// when it was taken hold of.
-    case at(CGFloat, isPastEnd: Bool)
+    /// From where a hand has left it.
+    case at(CGFloat)
 
     /// To the end, however far the timeline grows.
     case end
@@ -27,20 +23,15 @@ enum TimelinePosition: Equatable {
 extension SequenceGeometry {
     /// How far down the timeline is shown from, through a `viewport` as tall,
     /// where nothing meant to be seen is put within `fade` of its edges.
-    func offset(at position: TimelinePosition, focused: Set<DrawnLineID>, viewport: CGFloat, fade: CGFloat) -> CGFloat {
-        let end = timelineHeight - viewport
-        guard end > 0.5 else {
-            return 0
-        }
+    func offset(at position: TimelinePosition, viewport: CGFloat, fade: CGFloat) -> CGFloat {
+        let end = Swift.max(timelineHeight - viewport, 0)
         func box(_ phases: Set<DrawnLineID>) -> CGRect? {
             let boxes = phases.compactMap { self.boxes[$0] }
             return boxes.dropFirst().reduce(boxes.first) { $0?.union($1) }?.insetBy(dx: 0, dy: -fade)
         }
         switch position {
-        case .start:
-            return focused.isEmpty ? 0 : offset(at: .centering(focused, from: 0), focused: focused, viewport: viewport, fade: fade)
-        case .at(let offset, let isPastEnd):
-            return isPastEnd ? offset : Swift.min(offset, end)
+        case .at(let offset):
+            return Swift.min(offset, furthest(viewport: viewport, fade: fade))
         case .end:
             return end
         case .centering(let phases, let start):
@@ -48,7 +39,7 @@ extension SequenceGeometry {
                 return Swift.min(start, end)
             }
             // Past the end if need be, for the last to get there too.
-            return Swift.max(Swift.min(box.midY - viewport / 2, box.minY), 0)
+            return end > 0.5 ? Swift.max(Swift.min(box.midY - viewport / 2, box.minY), 0) : 0
         case .revealing(let phases, let start):
             guard let box = box(phases) else {
                 return Swift.min(start, end)
@@ -56,13 +47,66 @@ extension SequenceGeometry {
             return Swift.min(Swift.max(Swift.min(Swift.max(start, box.maxY - viewport), box.minY), 0), end)
         }
     }
+
+    /// The furthest down the timeline can be shown from: its end, or past it
+    /// for the last phase to be in the middle.
+    func furthest(viewport: CGFloat, fade: CGFloat) -> CGFloat {
+        boxes.keys.reduce(Swift.max(timelineHeight - viewport, 0)) {
+            Swift.max($0, offset(at: .centering([$1], from: 0), viewport: viewport, fade: fade))
+        }
+    }
+}
+
+/// Keeps track of where a timeline is shown from: what the diagram last had it
+/// move to, or where a hand has moved it since.
+///
+/// A reference, as ``LinePhaseTracker`` is, for a change to the diagram to move
+/// the timeline as it is made, and so in the animation it is made in.
+@MainActor
+final class TimelineTracker {
+    /// What has the timeline move as it changes.
+    struct Rows {
+        let last: DrawnLineID?
+        let count: Int
+        let expanded: Set<DrawnLineID>
+        let focused: Set<DrawnLineID>
+    }
+
+    private(set) var position = TimelinePosition.at(0)
+
+    /// How far down it is shown from, this frame.
+    var offset: CGFloat = 0
+
+    private var rows: Rows?
+
+    /// Notes the rows the diagram has now, and moves for what has changed.
+    func note(_ new: Rows) {
+        defer { rows = new }
+        if !new.focused.isEmpty, new.focused != rows?.focused {
+            position = .centering(new.focused, from: offset)
+            return
+        }
+        guard let old = rows else {
+            return
+        }
+        let opened = new.expanded.subtracting(old.expanded)
+        if new.count > old.count, new.last != old.last {
+            position = .end
+        }
+        else if !opened.isEmpty {
+            position = .revealing(opened, from: offset)
+        }
+    }
+
+    /// Moves by a hand's `distance`, as far down as `furthest`.
+    func scroll(by distance: CGFloat, upTo furthest: CGFloat) {
+        position = .at(Swift.min(Swift.max(offset + distance, 0), furthest))
+    }
 }
 
 /// Shows a timeline through its viewport, fading out at an edge there is more
-/// past, and moves it: as the diagram changes, and by hand.
+/// past, and takes the scrolling done over it.
 struct SequenceScrolling: ViewModifier {
-    @Binding var position: TimelinePosition
-
     /// How far down it is shown from, this frame.
     let offset: CGFloat
 
@@ -72,17 +116,11 @@ struct SequenceScrolling: ViewModifier {
 
     /// How far in from an edge the fading reaches.
     let reach: CGFloat
-    let rows: Rows
+
+    /// Scrolls by so many points, down if more than none.
+    let scroll: (CGFloat) -> Void
 
     @Environment(\.timelineProbe) private var probe
-
-    /// What has the timeline move as it changes.
-    struct Rows: Equatable {
-        let last: DrawnLineID?
-        let count: Int
-        let expanded: Set<DrawnLineID>
-        let focused: Set<DrawnLineID>
-    }
 
     func body(content: Content) -> some View {
         content
@@ -92,19 +130,6 @@ struct SequenceScrolling: ViewModifier {
             // What a mask hides could still be clicked.
             .contentShape(Rectangle())
             .modifier(HandScrolling(isEnabled: height > viewport.height + 0.5, height: viewport.height, scroll: scroll))
-            .onChange(of: rows) { old, new in
-                if let next = next(from: old, to: new) {
-                    withAnimation(.smooth(duration: 0.6)) {
-                        position = next
-                    }
-                }
-            }
-            .onAppear {
-                // There already. It is to stay once the focus is taken away.
-                if position == .start, !rows.focused.isEmpty {
-                    position = .centering(rows.focused, from: offset)
-                }
-            }
             .onChange(of: [offset, height, viewport.height], initial: true) {
                 probe?.offset = offset
                 probe?.offsets.append(offset)
@@ -112,33 +137,6 @@ struct SequenceScrolling: ViewModifier {
                 probe?.viewport = viewport.height
                 probe?.scroll = scroll
             }
-    }
-
-    /// Where to move to as the rows change, or `nil` to stay.
-    private func next(from old: Rows, to new: Rows) -> TimelinePosition? {
-        let isAddedTo = new.count > old.count && new.last != old.last
-        let opened = new.expanded.subtracting(old.expanded)
-        if new.focused != old.focused, !new.focused.isEmpty {
-            return .centering(new.focused, from: offset)
-        }
-        if isAddedTo {
-            return .end
-        }
-        if !opened.isEmpty {
-            return .revealing(opened, from: offset)
-        }
-        // Past the end, there may be nothing left to see of a shorter one.
-        if case .at(_, isPastEnd: true) = position, new.count < old.count || new.expanded != old.expanded {
-            return .end
-        }
-        return nil
-    }
-
-    private func scroll(by distance: CGFloat) {
-        // Not past the end, unless it is there already.
-        let end = height - viewport.height
-        let next = Swift.min(Swift.max(offset + distance, 0), Swift.max(end, offset))
-        position = .at(next, isPastEnd: next > end + 0.5)
     }
 
     /// Clear at an edge there is more past, the clearer the more there is.
