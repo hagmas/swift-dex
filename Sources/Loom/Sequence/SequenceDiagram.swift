@@ -39,9 +39,21 @@ public protocol SequenceDiagram {
     /// A message to or from someone who is not among the participants is not
     /// drawn, and takes up no room.
     @TimelineBuilder var timeline: [TimelineRow] { get }
+
+    /// Which row to show when there is no room for all of the timeline.
+    /// Defaults to none.
+    ///
+    /// The timeline moves there as this changes, in the animation the diagram
+    /// is changed in, and keeps the row there as what is around it changes,
+    /// until it is scrolled by hand. It goes to no other row by itself: not to
+    /// one that is added, nor to a phase that expands. With none, or one that
+    /// does not show, it stays where it is.
+    var scrollTarget: TimelineTarget? { get }
 }
 
 public extension SequenceDiagram {
+    var scrollTarget: TimelineTarget? { nil }
+
     /// What is wrong with the diagram's participants, if anything: two with
     /// the same identity, of which only the first is drawn, or one named with
     /// a side.
@@ -75,6 +87,9 @@ public struct Message: Sendable {
     let from: NodeID
     let to: NodeID
     let label: String?
+
+    /// What it is scrolled to by, if it is to be.
+    private(set) var id: RowID?
 
     /// Makes the diagram's line style the message's own.
     let restyle: @Sendable (inout LineStyle) -> Void
@@ -110,6 +125,16 @@ public struct Message: Sendable {
         self.to = to.node
         self.label = label
         self.restyle = restyle
+    }
+
+    /// The message, for a ``TimelineTarget`` to name it by `id`.
+    ///
+    /// Only what is scrolled to needs one. Of two with the same, the first is
+    /// scrolled to.
+    public func id(_ id: some Hashable & Sendable) -> Message {
+        var message = self
+        message.id = RowID(value: id)
+        return message
     }
 
     /// How the message is drawn, in a diagram whose lines are drawn as
@@ -160,15 +185,9 @@ public struct Message: Sendable {
 /// }
 /// ```
 ///
-/// To point one out in a timeline there is no room for all of, focus on it,
-/// which scrolls it to the middle, and fade the others with ``opacity(_:)``:
-///
-/// ```swift
-/// Phase("Payment", isFocused: step == 2) {
-///     Message(from: .app, to: .api, "POST /pay")
-/// }
-/// .opacity(step == 2 ? 1 : 0.25)
-/// ```
+/// To point one out in a timeline there is no room for all of, scroll to it
+/// with the diagram's ``SequenceDiagram/scrollTarget``, and fade the others
+/// with ``opacity(_:)``.
 ///
 /// Its look is the ``ClusterStyle`` around the diagram, as a figure's
 /// ``Cluster`` has. It can have one of its own, or change some of the
@@ -180,8 +199,10 @@ public struct Phase: Sendable {
 
     let title: @MainActor @Sendable () -> AnyView
     let isCollapsed: Bool
-    let isFocused: Bool
     let rows: [TimelineRow]
+
+    /// What it is scrolled to by, if it is to be.
+    private(set) var id: RowID?
 
     /// How much of the phase, and of everything in it, shows through.
     private(set) var opacity: Double = 1
@@ -194,20 +215,15 @@ public struct Phase: Sendable {
     /// - Parameters:
     ///   - title: Words across the top of the box.
     ///   - isCollapsed: Whether only the title shows.
-    ///   - isFocused: Whether the timeline scrolls for the phase to be in the
-    ///     middle, as it becomes so. Of several, all are, as one: if there is
-    ///     no room for them all, from the start of the first.
     ///   - rows: The messages and phases in it, from first to last.
     public init(
         _ title: String,
         isCollapsed: Bool = false,
-        isFocused: Bool = false,
         @TimelineBuilder rows: () -> [TimelineRow]
     ) {
         self.name = title
         self.title = { AnyView(Text(title)) }
         self.isCollapsed = isCollapsed
-        self.isFocused = isFocused
         self.rows = rows()
     }
 
@@ -221,22 +237,27 @@ public struct Phase: Sendable {
     ///
     /// - Parameters:
     ///   - isCollapsed: Whether only the title shows.
-    ///   - isFocused: Whether the timeline scrolls for the phase to be in the
-    ///     middle, as it becomes so. Of several, all are, as one: if there is
-    ///     no room for them all, from the start of the first.
     ///   - rows: The messages and phases in it, from first to last.
     ///   - title: What is across the top of the box.
     public init(
         isCollapsed: Bool = false,
-        isFocused: Bool = false,
         @TimelineBuilder rows: () -> [TimelineRow],
         @ViewBuilder title: @escaping @MainActor @Sendable () -> some View
     ) {
         self.name = nil
         self.title = { AnyView(title()) }
         self.isCollapsed = isCollapsed
-        self.isFocused = isFocused
         self.rows = rows()
+    }
+
+    /// The phase, for a ``TimelineTarget`` to name it by `id`.
+    ///
+    /// Only what is scrolled to needs one. Of two with the same, the first is
+    /// scrolled to.
+    public func id(_ id: some Hashable & Sendable) -> Phase {
+        var phase = self
+        phase.id = RowID(value: id)
+        return phase
     }
 
     /// The phase, and everything in it, drawn with some of what is behind it

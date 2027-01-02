@@ -17,10 +17,20 @@ struct PhasesScenario: Scenario {
     @State private var clicked: Set<Checkout.Part> = []
 
     var body: some View {
-        SequenceDiagramView(Checkout(expanded: expanded.symmetricDifference(clicked)) { clicked.formSymmetricDifference([$0]) })
+        SequenceDiagramView(Checkout(shown: shown, expanded: expanded.symmetricDifference(clicked)) { clicked.formSymmetricDifference([$0]) })
             .nodeStyle(.frosty(.soda))
             .clusterStyle(.phase)
             .lineStyle(.iceCandy(cornerRadius: 6))
+    }
+
+    /// The phase the step expands.
+    private var shown: Checkout.Part? {
+        switch step {
+        case 0: nil
+        case 1: .payment
+        case 2: .check
+        default: .delivery
+        }
     }
 
     private var expanded: Set<Checkout.Part> {
@@ -59,6 +69,8 @@ private struct Checkout: SequenceDiagram {
         case payment, check, delivery
     }
 
+    /// The phase to scroll to, if there is no room for all of them.
+    var shown: Part?
     var expanded: Set<Part>
     var toggle: @MainActor @Sendable (Part) -> Void
 
@@ -87,6 +99,10 @@ private struct Checkout: SequenceDiagram {
         Message(from: .app, to: .customer, "Thank you")
     }
 
+    var scrollTarget: TimelineTarget? {
+        shown.map { TimelineTarget($0) }
+    }
+
     /// A phase whose title expands and collapses it.
     private func phase(_ part: Part, _ title: String, @TimelineBuilder rows: () -> [TimelineRow]) -> Phase {
         let isExpanded = expanded.contains(part)
@@ -105,5 +121,6 @@ private struct Checkout: SequenceDiagram {
             }
             .buttonStyle(.plain)
         }
+        .id(part)
     }
 }
