@@ -182,9 +182,7 @@ public struct Phase: Sendable {
     ///   - rows: The messages and phases in it, from first to last.
     public init(_ title: String, isCollapsed: Bool = false, @TimelineBuilder rows: () -> [TimelineRow]) {
         self.name = title
-        // Nothing to click, and it would keep the timeline from being scrolled
-        // from over it.
-        self.title = { AnyView(Text(title).allowsHitTesting(false)) }
+        self.title = { AnyView(Text(title)) }
         self.isCollapsed = isCollapsed
         self.rows = rows()
     }
@@ -195,9 +193,7 @@ public struct Phase: Sendable {
     /// to itself is not shared between the two, so what changes its size has
     /// to come from the diagram.
     ///
-    /// A title takes clicks, for a button to be one. Words in it that are not
-    /// part of a button keep the timeline from being scrolled from over them,
-    /// unless they are given `allowsHitTesting(false)`.
+    /// A title takes clicks, for a button to be one.
     ///
     /// - Parameters:
     ///   - isCollapsed: Whether only the title shows.

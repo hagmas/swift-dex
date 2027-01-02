@@ -55,7 +55,12 @@ public struct FigureRenderer<Content: View> {
         )
         let room = CGSize(width: reach.width * 2, height: reach.height * 2)
 
-        let renderer = ImageRenderer(content: content.environment(\.figureIsStill, true))
+        let renderer = ImageRenderer(
+            content:
+                content
+                .environment(\.isStaticRendering, true)
+                .environment(\.figureIsWhole, true)
+        )
         renderer.proposedSize = ProposedViewSize(room)
         renderer.scale = scale
         guard let image = renderer.cgImage else {
@@ -108,7 +113,8 @@ public struct FigureRenderer<Content: View> {
         let renderer = ImageRenderer(
             content:
                 content
-                .environment(\.figureIsStill, true)
+                .environment(\.isStaticRendering, true)
+                .environment(\.figureIsWhole, true)
                 .environment(
                     \.figureExtentAction,
                     FigureExtentAction { measured.extent = $0 }

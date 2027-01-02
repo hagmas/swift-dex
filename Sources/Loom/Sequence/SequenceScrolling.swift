@@ -1,33 +1,14 @@
 import SwiftUI
 
-extension EnvironmentValues {
-    /// How much of the timeline shows, from the top of it, or `nil` if all of
-    /// it does.
-    @Entry fileprivate var shownTimeline: ClosedRange<CGFloat>?
-}
-
-/// Has a view in the timeline take clicks only while the part of it at `y`
-/// shows: a mask hides what is scrolled away, but leaves it to be clicked,
-/// behind the participants.
-struct HitWhereShown: ViewModifier {
-    let y: CGFloat
-
-    @Environment(\.shownTimeline) private var shown
-
-    func body(content: Content) -> some View {
-        content.allowsHitTesting(shown?.contains(y) ?? true)
-    }
-}
-
 /// Shows as much of a timeline as fits, scrolled, and fading out at an edge
 /// there is more past.
 ///
-/// The timeline is not in the scroll view, but drawn over an empty one that
-/// says how far to move it: `ImageRenderer`, which draws a deck's thumbnails
-/// and PDFs, leaves out whatever is in a scroll view. Over it rather than
-/// beneath, or no click would reach the title of a phase; the rest of the
-/// timeline takes none, and leaves the scroll view what is over it.
+/// `ImageRenderer` leaves out whatever is in a scroll view, so a timeline that
+/// is not on screen is drawn without one, from the top.
 struct SequenceScrolling: ViewModifier {
+    /// Whether it is in a scroll view.
+    let scrolls: Bool
+
     /// How tall the whole timeline is.
     let height: CGFloat
 
@@ -65,74 +46,71 @@ struct SequenceScrolling: ViewModifier {
     /// to move there rather than jump.
     @State private var arrivals = 0
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        // Whatever is left of the last pixel is not worth a scroll view.
-        let isCut = height > viewport.height + 0.5
-        let below = Swift.max(height - viewport.height - scrolled, 0)
+        if scrolls {
+            scrolling(content)
+        }
+        else {
+            content
+                .frame(width: viewport.width, height: viewport.height, alignment: .top)
+                .mask { mask }
+        }
+    }
 
-        content
-            .environment(\.shownTimeline, isCut ? scrolled...(scrolled + viewport.height) : nil)
-            .offset(y: isCut ? -scrolled : 0)
-            .frame(width: viewport.width, height: viewport.height, alignment: .top)
-            .mask {
-                if isCut {
-                    mask(above: scrolled, below: below)
-                }
-                else {
-                    // Nothing to hide, and an arrowhead may reach past.
-                    Rectangle().padding(-fade)
+    private func scrolling(_ content: Content) -> some View {
+        // There before it is needed, so that a timeline outgrowing its room is
+        // followed from the first message that does.
+        ScrollView(.vertical) {
+            content
+        }
+        .scrollIndicators(.never)
+        .scrollBounceBehavior(.basedOnSize)
+        // An arrowhead or an outline may reach past the sides.
+        .scrollClipDisabled()
+        .scrollDisabled(!isCut)
+        .scrollPosition($position)
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting || phase == .tracking {
+                isFollowing = false
+                revealed = []
+            }
+        }
+        .onScrollGeometryChange(for: CGFloat.self) {
+            $0.contentOffset.y + $0.contentInsets.top
+        } action: { _, offset in
+            scrolled = offset
+        }
+        .frame(width: viewport.width, height: viewport.height)
+        .mask { mask }
+        // Every frame, both on the way there and while the phase grows.
+        .modifier(
+            Revealing(offset: revealingOffset, progress: CGFloat(arrivals), end: CGFloat(reveals), start: start) {
+                position.scrollTo(y: $0)
+            }
+        )
+        .onChange(of: Rows(last: last, count: count, expanded: Set(expanded.keys))) { old, new in
+            let isAddedTo = new.count > old.count && new.last != old.last
+            revealed = isAddedTo ? [] : new.expanded.subtracting(old.expanded)
+            if !revealed.isEmpty {
+                isFollowing = false
+                start = scrolled
+                // Not in the animation: what is in one comes an update
+                // later, and until then it would be there already.
+                reveals += 1
+                withAnimation(.smooth(duration: 0.6)) {
+                    arrivals = reveals
                 }
             }
-            .background {
-                // There before it is needed, so that a timeline outgrowing
-                // its room is followed from the first message that does.
-                ScrollView(.vertical) {
-                    Color.clear.frame(height: height)
-                }
-                .scrollIndicators(.never)
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollPosition($position)
-                .onScrollPhaseChange { _, phase in
-                    if phase == .interacting || phase == .tracking {
-                        isFollowing = false
-                        revealed = []
-                    }
-                }
-                .onScrollGeometryChange(for: CGFloat.self) {
-                    $0.contentOffset.y + $0.contentInsets.top
-                } action: { _, offset in
-                    scrolled = offset
-                }
-                .allowsHitTesting(isCut)
-                // Every frame, both on the way there and while the phase grows.
-                .modifier(
-                    Revealing(offset: revealingOffset, progress: CGFloat(arrivals), end: CGFloat(reveals), start: start) {
-                        position.scrollTo(y: $0)
-                    }
-                )
+            else if isAddedTo || new.count != old.count || new.last != old.last {
+                isFollowing = isAddedTo
             }
-            .onChange(of: Rows(last: last, count: count, expanded: Set(expanded.keys))) { old, new in
-                let isAddedTo = new.count > old.count && new.last != old.last
-                revealed = isAddedTo ? [] : new.expanded.subtracting(old.expanded)
-                if !revealed.isEmpty {
-                    isFollowing = false
-                    start = scrolled
-                    // Not in the animation: what is in one comes an update
-                    // later, and until then it would be there already.
-                    reveals += 1
-                    withAnimation(.smooth(duration: 0.6)) {
-                        arrivals = reveals
-                    }
-                }
-                else if isAddedTo || new.count != old.count || new.last != old.last {
-                    isFollowing = isAddedTo
-                }
-                follow(to: height)
-            }
-            // Every frame, while the timeline grows in an animation.
-            .onChange(of: height) { _, height in
-                follow(to: height)
-            }
+            follow(to: height)
+        }
+        // Every frame, while the timeline grows in an animation.
+        .onChange(of: height) { _, height in
+            follow(to: height)
+        }
     }
 
     /// How far down to scroll for the phases that have just expanded to show,
@@ -165,6 +143,23 @@ struct SequenceScrolling: ViewModifier {
     /// How far in from an edge the fading reaches.
     private var reach: CGFloat {
         Swift.min(fade, viewport.height / 3)
+    }
+
+    /// Whether there is less room than the timeline takes.
+    ///
+    /// Whatever is left of the last pixel is not worth scrolling.
+    private var isCut: Bool {
+        height > viewport.height + 0.5
+    }
+
+    @ViewBuilder private var mask: some View {
+        if isCut {
+            mask(above: scrolled, below: Swift.max(height - viewport.height - scrolled, 0))
+        }
+        else {
+            // Nothing to hide, and an arrowhead may reach past.
+            Rectangle().padding(-fade)
+        }
     }
 
     /// Clear at an edge there is more past, the clearer the more there is.
