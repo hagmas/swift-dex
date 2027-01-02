@@ -25,7 +25,9 @@ import SwiftUI
 /// Like a ``FigureView``, it takes all the room it is given and draws the
 /// diagram at its own size in the middle. Read how big the whole of it is with
 /// ``SwiftUICore/View/onFigureSizeChange(_:)``, and draw it into an image with
-/// ``FigureRenderer``, which never cuts the timeline.
+/// ``FigureRenderer``, which never cuts the timeline. To draw it with
+/// `ImageRenderer`, as a slide's thumbnail is, say so with
+/// ``SwiftUICore/View/isStaticRendering(_:)``, or its timeline is left out.
 public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     private let diagram: Content
     private let spacing: CGFloat
@@ -36,7 +38,8 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     @Environment(\.clusterStyle) private var clusterStyle
     @Environment(\.figureAnimation) private var figureAnimation
     @Environment(\.isInsideFigure) private var isInsideFigure
-    @Environment(\.figureIsStill) private var figureIsStill
+    @Environment(\.isStaticRendering) private var isStaticRendering
+    @Environment(\.figureIsWhole) private var figureIsWhole
     @Environment(\.figureSizeAction) private var figureSizeAction
     @Environment(\.figureExtentAction) private var figureExtentAction
 
@@ -100,12 +103,15 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         let all = rows.all
         let _ = figureAnimation == nil ? () : phaseTracker.note(messages.map(\.id))
 
+        // Cut down to the room there is, if that is less than it takes.
+        let isCut = overflow == .scroll && !figureIsWhole && !isInsideFigure
+
         return SequenceLayout(
             participants: participants.map(\.id),
             rows: rows.map(\.shape),
             spacing: spacing,
             rowSpacing: rowSpacing,
-            isCut: overflow == .scroll && !figureIsStill && !isInsideFigure
+            isCut: isCut
         ) {
             ForEach(participants, id: \.id) { participant in
                 head(participant)
@@ -183,6 +189,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                         .frame(width: whole.width, height: whole.height)
                         .modifier(
                             SequenceScrolling(
+                                scrolls: isCut && !isStaticRendering,
                                 height: whole.height,
                                 viewport: viewport.size,
                                 fade: lineStyle.labelFontSize * 3,
@@ -256,7 +263,6 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                         .transition(.identity)
                 }
             }
-            .allowsHitTesting(false)
 
             lines(
                 participants,
@@ -272,7 +278,6 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                 appeared: appeared,
                 inside: inside
             )
-            .allowsHitTesting(false)
 
             ForEach(phases) { phase in
                 if let title = place(.row(phase.id)) {
@@ -281,7 +286,6 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                         // otherwise stay behind where the title was.
                         .geometryGroup()
                         .opacity(appeared[phase.id] ?? 1)
-                        .modifier(HitWhereShown(y: title.midY))
                         .position(x: title.midX, y: title.midY)
                         .clipShape(inside(phase.outer))
                         .transition(.identity)
@@ -307,8 +311,8 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         // Drawn again every frame only while something flows, as a figure is.
         let flowing = messages.contains { $0.style.flow != nil }
 
-        return TimelineView(.animation(paused: !flowing || figureIsStill)) { clock in
-            let time = flowing && !figureIsStill ? clock.date.timeIntervalSinceReferenceDate : 0
+        return TimelineView(.animation(paused: !flowing || isStaticRendering)) { clock in
+            let time = flowing && !isStaticRendering ? clock.date.timeIntervalSinceReferenceDate : 0
             ZStack {
                 ZStack {
                     ForEach(participants, id: \.self) { id in

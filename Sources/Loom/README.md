@@ -318,6 +318,19 @@ SequenceDiagramView(Checkout())
 
 To change a figure with the clicks of a SwiftDex slide, draw it in an [`ActionReader`](../SwiftDex/README.md#actions-of-your-own), and make the figure from how far the action has come. [`AboutFigure.swift`](../../Examples/SwiftDexExample/Sources/Slides/Figures/AboutFigure.swift) in the example deck does this.
 
+A `SequenceDiagramView` has to be told when it is drawn off screen, or its timeline is missing from the slide's thumbnail and from a PDF, where nothing in a scroll view is drawn. Hand it SwiftDex's `isStaticRendering`:
+
+```swift
+struct CheckoutView: View {
+    @Environment(\.isStaticRendering) private var isStaticRendering
+
+    var body: some View {
+        SequenceDiagramView(Checkout())
+            .isStaticRendering(isStaticRendering)
+    }
+}
+```
+
 Loom's sizes are in points, picked for text at 18 points. A slide is 1920 points wide, so give a figure on one a style with larger numbers.
 
 ## Figures as images

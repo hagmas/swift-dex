@@ -386,6 +386,7 @@ final class SequenceDiagramTests: XCTestCase {
             content: SequenceDiagramView(Talk(messages: 40), overflow: overflow)
                 .frame(width: 300, height: 300)
                 .padding(100)
+                .isStaticRendering(true)
         )
         let image = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
         return (0..<image.pixelsWide).contains { (image.colorAt(x: $0, y: y)?.alphaComponent ?? 0) > 0 }

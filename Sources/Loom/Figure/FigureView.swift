@@ -64,7 +64,7 @@ public struct FigureView<Content: Figure>: View {
     @Environment(\.figureSpace) private var figureSpace
     @Environment(\.figureSizeAction) private var figureSizeAction
     @Environment(\.figureExtentAction) private var figureExtentAction
-    @Environment(\.figureIsStill) private var figureIsStill
+    @Environment(\.isStaticRendering) private var isStaticRendering
 
     /// How many nodes' phases have finished, which is what lines appearing in
     /// phases wait for — see ``LinePhaseTracker``.
@@ -179,11 +179,11 @@ public struct FigureView<Content: Figure>: View {
                     // Lines with something flowing along them are drawn again
                     // every frame; a figure with none never is.
                     let flowing = routes.contains { lines[$0.line].style(in: lineStyle).flow != nil }
-                    TimelineView(.animation(paused: !flowing || figureIsStill)) { timeline in
+                    TimelineView(.animation(paused: !flowing || isStaticRendering)) { timeline in
                         // Time since a fixed moment rather than since the figure
                         // appeared, so that the same figure in two windows flows
                         // in step.
-                        let time = flowing && !figureIsStill ? timeline.date.timeIntervalSinceReferenceDate : 0
+                        let time = flowing && !isStaticRendering ? timeline.date.timeIntervalSinceReferenceDate : 0
                         ZStack {
                             ForEach(routes) { route in
                                 LineView(
@@ -239,6 +239,31 @@ struct FigureSpace {
 }
 
 public extension View {
+    /// Sets whether the figures in this view are drawn once, off screen, rather
+    /// than shown.
+    ///
+    /// Say so when drawing them with `ImageRenderer`, which leaves out whatever
+    /// is in a scroll view: a ``SequenceDiagramView`` then draws as much of its
+    /// timeline as there is room for, from the top, without one. What flows
+    /// along a figure's lines is drawn where it starts out.
+    ///
+    /// SwiftDex draws its thumbnails and PDFs that way, and says when in its own
+    /// `isStaticRendering`, to be handed on:
+    ///
+    /// ```swift
+    /// @Environment(\.isStaticRendering) private var isStaticRendering
+    ///
+    /// var body: some View {
+    ///     SequenceDiagramView(Checkout())
+    ///         .isStaticRendering(isStaticRendering)
+    /// }
+    /// ```
+    ///
+    /// ``FigureRenderer`` says so by itself.
+    func isStaticRendering(_ isStaticRendering: Bool) -> some View {
+        environment(\.isStaticRendering, isStaticRendering)
+    }
+
     /// Adds an action to perform when the size of a figure in this view
     /// changes — the size of the figure itself, not of the room it was given.
     ///
@@ -299,9 +324,12 @@ extension EnvironmentValues {
     /// nodes, and from the middle of the view the figure is drawn in.
     @Entry var figureExtentAction: FigureExtentAction? = nil
 
-    /// Whether the figure is drawn as a still picture, with whatever flows
-    /// along its lines where it starts out.
-    @Entry var figureIsStill = false
+    /// Whether the figure is drawn once, off screen — see
+    /// ``SwiftUICore/View/isStaticRendering(_:)``.
+    @Entry var isStaticRendering = false
+
+    /// Whether all of the figure is drawn, however little room there is for it.
+    @Entry var figureIsWhole = false
 
     /// The space the outermost figure was given, or `nil` outside any figure.
     @Entry var figureSpace: FigureSpace? = nil
