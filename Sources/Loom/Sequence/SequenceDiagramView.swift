@@ -38,7 +38,6 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     @Environment(\.clusterStyle) private var clusterStyle
     @Environment(\.figureAnimation) private var figureAnimation
     @Environment(\.isInsideFigure) private var isInsideFigure
-    @Environment(\.isStaticRendering) private var isStaticRendering
     @Environment(\.figureIsWhole) private var figureIsWhole
     @Environment(\.figureSizeAction) private var figureSizeAction
     @Environment(\.figureExtentAction) private var figureExtentAction
@@ -175,7 +174,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         .background {
             ZStack {
                 // A lifeline comes with its participant, before any message.
-                ForEach(participants.map { Self.lifelineID($0.id) }, id: \.self) { id in
+                ForEach(participants.map { SequenceTimeline.lifelineID($0.id) }, id: \.self) { id in
                     LineStandIn(id: id, shown: nil)
                         .transition(LineAppearTransition(id: id, drawsIn: true))
                 }
@@ -197,24 +196,34 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             GeometryReader { proxy in
                 let places = marks.sequence.mapValues { proxy[$0] }
                 if let viewport = places[.viewport], let whole = places[.timeline] {
-                    timeline(participants.map(\.id), messages, phases, places: places, appeared: marks.lines)
-                        .frame(width: whole.width, height: whole.height)
-                        .modifier(
-                            SequenceScrolling(
-                                position: $position,
-                                offset: offset(in: places),
-                                height: whole.height,
-                                viewport: viewport.size,
-                                reach: Swift.min(fade, viewport.height / 3),
-                                rows: SequenceScrolling.Rows(
-                                    last: all.last?.id,
-                                    count: all.count,
-                                    expanded: Set(phases.filter { !$0.isCollapsed }.map(\.id)),
-                                    focused: focused
-                                )
+                    let offset = offset(in: places)
+                    SequenceTimeline(
+                        participants: participants.map(\.id),
+                        messages: messages,
+                        phases: phases,
+                        places: places,
+                        appeared: marks.lines,
+                        // On to where the timeline stops showing, if it is
+                        // moved past its end.
+                        end: Swift.max(whole.height, offset + viewport.height)
+                    )
+                    .frame(width: whole.width, height: whole.height)
+                    .modifier(
+                        SequenceScrolling(
+                            position: $position,
+                            offset: offset,
+                            height: whole.height,
+                            viewport: viewport.size,
+                            reach: Swift.min(fade, viewport.height / 3),
+                            rows: SequenceScrolling.Rows(
+                                last: all.last?.id,
+                                count: all.count,
+                                expanded: Set(phases.filter { !$0.isCollapsed }.map(\.id)),
+                                focused: focused
                             )
                         )
-                        .position(x: viewport.midX, y: viewport.midY)
+                    )
+                    .position(x: viewport.midX, y: viewport.midY)
 
                     // Hung from the end of the timeline, wherever it is on
                     // its way to.
@@ -252,148 +261,6 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         }
         return framed(participant)
     }
-
-    /// The phases' boxes, the lifelines and the messages over them, and the
-    /// phases' titles, with the top of the timeline at the top of the view.
-    private func timeline(
-        _ participants: [NodeID],
-        _ messages: [ResolvedMessage],
-        _ phases: [ResolvedPhase],
-        places: [SequencePart: CGRect],
-        appeared: [DrawnLineID: CGFloat]
-    ) -> some View {
-        let whole = places[.timeline] ?? .zero
-        func place(_ part: SequencePart) -> CGRect? {
-            places[part]?.offsetBy(dx: -whole.minX, dy: -whole.minY)
-        }
-
-        /// The boxes of the phases a row is in, which it is drawn inside and
-        /// never past, as a cluster's elements are: it is where it ends up at
-        /// once, while the boxes grow towards it.
-        func inside(_ outer: [DrawnLineID]) -> Within {
-            let boxes = outer.compactMap { place(.box($0)) }
-            return Within(bounds: boxes.dropFirst().reduce(boxes.first) { $0?.intersection($1) })
-        }
-
-        let opacities = phases.reduce(into: [:]) { $0[$1.id] = $1.phase.opacity }
-        /// How much of a row shows through, in the phases it is in.
-        func opacity(_ outer: [DrawnLineID]) -> Double {
-            outer.reduce(1) { $0 * (opacities[$1] ?? 1) }
-        }
-
-        return ZStack {
-            ForEach(phases) { phase in
-                if let box = place(.box(phase.id)) {
-                    ClusterBox(style: phase.style)
-                        .frame(width: box.width, height: box.height)
-                        .opacity((appeared[phase.id] ?? 1) * opacity(phase.outer + [phase.id]))
-                        .position(x: box.midX, y: box.midY)
-                        .clipShape(inside(phase.outer))
-                        .transition(.identity)
-                }
-            }
-
-            lines(
-                participants,
-                messages,
-                except: phases.compactMap { phase in
-                    place(.row(phase.id)).map { title in
-                        // Opening as the title appears.
-                        let height = (title.height + 8) * Swift.min(Swift.max(appeared[phase.id] ?? 1, 0), 1)
-                        return CGRect(x: title.minX - 6, y: title.midY - height / 2, width: title.width + 12, height: height)
-                    }
-                },
-                places: places,
-                appeared: appeared,
-                inside: inside,
-                opacity: opacity
-            )
-
-            ForEach(phases) { phase in
-                if let title = place(.row(phase.id)) {
-                    PhaseTitle(phase: phase)
-                        // Moved as one: a part of it on its way out would
-                        // otherwise stay behind where the title was.
-                        .geometryGroup()
-                        .opacity((appeared[phase.id] ?? 1) * opacity(phase.outer + [phase.id]))
-                        .position(x: title.midX, y: title.midY)
-                        .clipShape(inside(phase.outer))
-                        .transition(.identity)
-                }
-            }
-        }
-    }
-
-    /// The lifelines, which break off at the phases' `titles`, and the messages
-    /// over them.
-    private func lines(
-        _ participants: [NodeID],
-        _ messages: [ResolvedMessage],
-        except titles: [CGRect],
-        places: [SequencePart: CGRect],
-        appeared: [DrawnLineID: CGFloat],
-        inside: @escaping ([DrawnLineID]) -> Within,
-        opacity: @escaping ([DrawnLineID]) -> Double
-    ) -> some View {
-        let whole = places[.timeline] ?? .zero
-        // On to where the timeline stops showing, if it is moved past its end.
-        let past = offset(in: places) + (places[.viewport]?.height ?? 0)
-        let end = Swift.max(whole.height, past)
-        let middles = participants.reduce(into: [NodeID: CGFloat]()) { middles, id in
-            middles[id] = places[.participant(id)].map { $0.midX - whole.minX }
-        }
-        // Drawn again every frame only while something flows, as a figure is.
-        let flowing = messages.contains { $0.style.flow != nil }
-
-        return TimelineView(.animation(paused: !flowing || isStaticRendering)) { clock in
-            let time = flowing && !isStaticRendering ? clock.date.timeIntervalSinceReferenceDate : 0
-            ZStack {
-                ZStack {
-                    ForEach(participants, id: \.self) { id in
-                        if let x = middles[id] {
-                            let line = Self.lifelineID(id)
-                            LineView(
-                                route: RoutedLine(
-                                    id: line,
-                                    line: 0,
-                                    points: [CGPoint(x: x, y: 0), CGPoint(x: x, y: end)],
-                                    arrow: .none
-                                ),
-                                style: lineStyle.lifeline,
-                                appeared: appeared[line] ?? 1
-                            )
-                            .transition(.identity)
-                        }
-                    }
-                }
-                .mask {
-                    Except(titles: titles).fill(style: FillStyle(eoFill: true))
-                }
-                ForEach(messages) { row in
-                    if let label = places[.row(row.id)], let from = middles[row.message.from], let to = middles[row.message.to] {
-                        LineView(
-                            route: row.route(
-                                from: from,
-                                to: to,
-                                label: label.offsetBy(dx: -whole.minX, dy: -whole.minY)
-                            ),
-                            style: row.style,
-                            appeared: appeared[row.id] ?? 1,
-                            time: time
-                        )
-                        .opacity(opacity(row.outer))
-                        .clipShape(inside(row.outer))
-                        // Drawn in, which fading would only blur.
-                        .transition(.identity)
-                    }
-                }
-            }
-        }
-    }
-
-    private static func lifelineID(_ id: NodeID) -> DrawnLineID {
-        DrawnLineID(key: LineKey(route: [id], name: .id("lifeline")), occurrence: 0)
-    }
 }
 
 /// Where a sequence diagram's participants show.
@@ -428,18 +295,6 @@ private struct RowWords: View {
     }
 }
 
-/// A phase's title, as its style sets it.
-private struct PhaseTitle: View {
-    let phase: ResolvedPhase
-
-    var body: some View {
-        phase.phase.title()
-            .font(.system(size: phase.style.titleSize, weight: phase.style.titleWeight))
-            .foregroundStyle(phase.style.titleColor)
-            .fixedSize()
-    }
-}
-
 private struct MessageLabel: View {
     let row: ResolvedMessage
 
@@ -452,38 +307,6 @@ private struct MessageLabel: View {
         else {
             Color.clear.frame(width: 0, height: 0)
         }
-    }
-}
-
-/// What is in `bounds`, or everything there is if it is in none.
-private struct Within: Shape {
-    let bounds: CGRect?
-
-    func path(in rect: CGRect) -> Path {
-        // Well past the edges, for a box at one to have all of its outline.
-        Path(bounds ?? rect.insetBy(dx: -100, dy: -100))
-    }
-}
-
-/// Everywhere but where the titles of phases are.
-private struct Except: Shape {
-    let titles: [CGRect]
-
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            // Well past the edges, which lifelines are drawn up to.
-            path.addRect(rect.insetBy(dx: -100, dy: -100))
-            for title in titles {
-                path.addRect(title)
-            }
-        }
-    }
-}
-
-private extension LineStyle {
-    /// The lifelines of a diagram whose messages are drawn in this style.
-    var lifeline: LineStyle {
-        LineStyle(color: color.opacity(0.35), width: width * 0.75, lineCap: lineCap)
     }
 }
 
