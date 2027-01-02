@@ -21,9 +21,11 @@ enum SequencePart: Hashable {
     /// The whole timeline, were there room for it.
     case timeline
 
-    /// What of the timeline can still be moved through: from where the top of
-    /// the viewport is, to the furthest down it goes.
-    case ahead
+    /// Where the top of the viewport is on the timeline.
+    case offset
+
+    /// Everywhere the top of the viewport can go.
+    case reach
 
     /// The whole diagram, were there room for it.
     case diagram
@@ -334,8 +336,12 @@ struct SequenceLayout: Layout {
         // are changed in while this moves in its own.
         let fade = Swift.min(fade, viewport / 3)
         let offset = geometry.offset(at: position, viewport: viewport, fade: fade)
-        let furthest = geometry.furthest(viewport: viewport, fade: fade)
-        place(.ahead, in: CGRect(x: bounds.minX, y: top + offset, width: 0, height: furthest - offset))
+        let reach = geometry.reach(viewport: viewport, fade: fade)
+        place(.offset, in: CGRect(x: bounds.minX, y: top + offset, width: 0, height: 0))
+        place(
+            .reach,
+            in: CGRect(x: bounds.minX, y: top + reach.lowerBound, width: 0, height: reach.upperBound - reach.lowerBound)
+        )
         place(.timeline, in: CGRect(x: bounds.minX, y: top, width: geometry.width, height: geometry.timelineHeight))
         place(.diagram, in: CGRect(x: bounds.minX, y: bounds.minY, width: geometry.width, height: geometry.timelineHeight + heads))
     }

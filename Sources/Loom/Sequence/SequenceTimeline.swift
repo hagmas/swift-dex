@@ -14,8 +14,8 @@ struct SequenceTimeline: View {
     /// How much of each line and phase has appeared.
     let appeared: [DrawnLineID: CGFloat]
 
-    /// How far down the lifelines go.
-    let end: CGFloat
+    /// From where to where the lifelines go.
+    let span: ClosedRange<CGFloat>
 
     @Environment(\.lineStyle) private var lineStyle
     @Environment(\.isStaticRendering) private var isStaticRendering
@@ -59,7 +59,7 @@ struct SequenceTimeline: View {
                         route: RoutedLine(
                             id: line,
                             line: 0,
-                            points: [CGPoint(x: x, y: 0), CGPoint(x: x, y: end)],
+                            points: [CGPoint(x: x, y: span.lowerBound), CGPoint(x: x, y: span.upperBound)],
                             arrow: .none
                         ),
                         style: lineStyle.lifeline,
@@ -70,7 +70,7 @@ struct SequenceTimeline: View {
             }
         }
         .mask {
-            Except(titles: phases.compactMap(gap)).fill(style: FillStyle(eoFill: true))
+            Except(span: span, titles: phases.compactMap(gap)).fill(style: FillStyle(eoFill: true))
         }
     }
 
@@ -169,12 +169,17 @@ private struct Within: Shape {
 
 /// Everywhere but where the titles of phases are.
 private struct Except: Shape {
+    /// From where to where there are lifelines.
+    let span: ClosedRange<CGFloat>
     let titles: [CGRect]
 
     func path(in rect: CGRect) -> Path {
         Path { path in
             // Well past the edges, which lifelines are drawn up to.
-            path.addRect(rect.insetBy(dx: -100, dy: -100))
+            path.addRect(
+                CGRect(x: rect.minX, y: span.lowerBound, width: rect.width, height: span.upperBound - span.lowerBound)
+                    .insetBy(dx: -100, dy: -100)
+            )
             for title in titles {
                 path.addRect(title)
             }

@@ -165,7 +165,8 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             }
             Color.clear.sequencePart(.viewport)
             Color.clear.sequencePart(.timeline)
-            Color.clear.sequencePart(.ahead)
+            Color.clear.sequencePart(.offset)
+            Color.clear.sequencePart(.reach)
             Color.clear
                 .onGeometryChange(for: CGSize.self) {
                     $0.size
@@ -207,8 +208,8 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             GeometryReader { proxy in
                 let places = marks.sequence.mapValues { proxy[$0] }
                 if let viewport = places[.viewport], let whole = places[.timeline] {
-                    let ahead = (places[.ahead] ?? whole).offsetBy(dx: 0, dy: -whole.minY)
-                    let offset = offset(ahead)
+                    let reach = reach(in: places)
+                    let offset = offset(in: places)
                     let _ = timelineTracker.offset = offset
                     SequenceTimeline(
                         participants: participants.map(\.id),
@@ -216,9 +217,8 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                         phases: phases,
                         places: places,
                         appeared: marks.lines,
-                        // On to where the timeline stops showing, if it is
-                        // moved past its end.
-                        end: Swift.max(whole.height, offset + viewport.height)
+                        // Over all that shows, if it is moved past an end.
+                        span: Swift.min(offset, 0)...Swift.max(whole.height, offset + viewport.height)
                     )
                     .frame(width: whole.width, height: whole.height)
                     .modifier(
@@ -228,7 +228,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                             viewport: viewport.size,
                             reach: Swift.min(fade, viewport.height / 3),
                             scroll: {
-                                timelineTracker.scroll(by: $0, upTo: ahead.maxY)
+                                timelineTracker.scroll(by: $0, within: reach)
                                 scrolls += 1
                             }
                         )
@@ -251,15 +251,21 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         }
     }
 
-    /// How far down the timeline is shown from, this frame, given what is
-    /// `ahead` of there.
-    private func offset(_ ahead: CGRect) -> CGFloat {
+    /// How far down the timeline is shown from, this frame.
+    private func offset(in places: [SequencePart: CGRect]) -> CGFloat {
         // Under someone's hand it is where they have it: what is left of a move
         // they took hold of it in would still be added to where it is laid out.
         if case .at(let offset) = timelineTracker.position {
-            return Swift.min(offset, ahead.maxY)
+            return offset.clamped(to: reach(in: places))
         }
-        return ahead.minY
+        return (places[.offset]?.minY ?? 0) - (places[.timeline]?.minY ?? 0)
+    }
+
+    /// Everywhere the timeline can be shown from.
+    private func reach(in places: [SequencePart: CGRect]) -> ClosedRange<CGFloat> {
+        let top = places[.timeline]?.minY ?? 0
+        let reach = places[.reach] ?? .zero
+        return (reach.minY - top)...(reach.maxY - top)
     }
 
     private func head(_ participant: any NodeContent) -> AnyView {
