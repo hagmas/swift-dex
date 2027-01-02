@@ -102,7 +102,7 @@ final class SequenceGeometryTests: XCTestCase {
         // A loop is as tall as it comes back down, with its words in its middle.
         XCTAssertEqual((0..<3).map { geometry.words[id($0)]?.minY }, [8, 40, 68])
         XCTAssertEqual(geometry.timelineHeight, 98)
-        XCTAssertEqual(geometry.height, 138)
+        XCTAssertEqual(geometry.participantHeight, 20)
     }
 
     func testAPhaseIsBoxedAroundItsRows() {
@@ -357,7 +357,7 @@ final class SequenceDiagramTests: XCTestCase {
             }
         }
 
-        let view = SequenceDiagramView(Two(), spacing: 0)
+        let view = SequenceDiagramView(Two(), spacing: 0, participants: .aboveAndBelow)
             .nodeStyle(NodeStyle(fill: .blue, minWidth: 100))
             .fixedSize()
         let renderer = ImageRenderer(content: view)
@@ -377,6 +377,62 @@ final class SequenceDiagramTests: XCTestCase {
         let one = try XCTUnwrap(FigureRenderer(content: plain).pngData())
         let other = try XCTUnwrap(FigureRenderer(content: plain.figureAnimation(.phased)).pngData())
         XCTAssertEqual(one, other)
+    }
+
+    func testParticipantsShowBelowOnlyWhenAskedTo() throws {
+        let above = try size(of: SequenceDiagramView(Talk()))
+        let both = try size(of: SequenceDiagramView(Talk(), participants: .aboveAndBelow))
+        XCTAssertEqual(above.width, both.width)
+        // By as tall as a participant is, words and the space around them.
+        XCTAssertGreaterThan(both.height, above.height + 20)
+    }
+
+    func testAPhaseFadesWithEverythingInIt() throws {
+        struct Nested: SequenceDiagram {
+            var outer = 1.0
+            var inner = 1.0
+
+            var participants: [any NodeContent] {
+                TextNode(.a, title: "a")
+                TextNode(.b, title: "b")
+            }
+
+            var timeline: [TimelineRow] {
+                Phase("") {
+                    Phase("") {
+                        Message(from: .a, to: .b) { $0.color = .red }
+                    }
+                    .opacity(inner)
+                }
+                .opacity(outer)
+            }
+        }
+
+        /// How red the reddest of the picture is, which only the message is.
+        func red(_ diagram: Nested) throws -> CGFloat {
+            let view = SequenceDiagramView(diagram)
+                .nodeStyle(NodeStyle(fill: .black, stroke: .black))
+                .clusterStyle(ClusterStyle(fill: .black, stroke: .black))
+                .background(.black)
+            let image = NSBitmapImageRep(cgImage: try XCTUnwrap(FigureRenderer(content: view).cgImage))
+            var most: CGFloat = 0
+            for x in 0..<image.pixelsWide {
+                for y in 0..<image.pixelsHigh {
+                    if let color = image.colorAt(x: x, y: y) {
+                        most = Swift.max(most, color.redComponent - color.blueComponent)
+                    }
+                }
+            }
+            return most
+        }
+
+        let whole = try red(Nested())
+        XCTAssertGreaterThan(whole, 0.5)
+        XCTAssertEqual(try red(Nested(outer: 0)), 0, accuracy: 0.02)
+        XCTAssertEqual(try red(Nested(inner: 0)), 0, accuracy: 0.02)
+        let half = try red(Nested(outer: 0.5))
+        XCTAssertLessThan(half, whole * 0.8)
+        XCTAssertLessThan(try red(Nested(outer: 0.5, inner: 0.5)), half * 0.8)
     }
 
     /// Whether anything is drawn at a height, in an image of a talk with no
@@ -694,6 +750,116 @@ final class SequenceScrollingTests: XCTestCase {
         let back = zip(offsets, offsets.dropFirst()).filter { $1 < $0 - 100 }
         XCTAssertTrue(back.isEmpty, "went back: \(back)")
         XCTAssertGreaterThan(try XCTUnwrap(offsets.last), 1000)
+    }
+
+    @Observable
+    final class Focusing {
+        var focus: Set<Int>
+        init(_ focus: Set<Int> = []) {
+            self.focus = focus
+        }
+    }
+
+    /// Nine phases as tall as one another, the fifth in the middle.
+    private struct Focused: SequenceDiagram {
+        let focus: Set<Int>
+
+        var participants: [any NodeContent] {
+            TextNode(.a, title: "a")
+            TextNode(.b, title: "b")
+        }
+
+        var timeline: [TimelineRow] {
+            for phase in 1...9 {
+                Phase("Phase", isFocused: focus.contains(phase)) {
+                    Message(from: .a, to: .b, "inside")
+                }
+            }
+        }
+    }
+
+    private struct FocusedHost: View {
+        let model: Focusing
+
+        var body: some View {
+            SequenceDiagramView(Focused(focus: model.focus)).frame(width: 300, height: 400)
+        }
+    }
+
+    /// Draws the nine phases in a window, and says what shows of them: the
+    /// middle of it, as a part of the whole timeline.
+    private func withFocus(
+        _ focus: Set<Int>,
+        _ check: @MainActor (Focusing, NSScrollView, @MainActor () async throws -> CGFloat) async throws -> Void
+    ) async throws {
+        let model = Focusing(focus)
+        let host = NSHostingView(rootView: FocusedHost(model: model))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 300, height: 400),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.close() }
+        let scroll: () -> NSScrollView? = { self.scrollView(in: host) }
+        try await Task.sleep(for: .milliseconds(300))
+        let view = try XCTUnwrap(scroll())
+        try await check(model, view) {
+            try await Task.sleep(for: .milliseconds(900))
+            return view.documentVisibleRect.midY / (view.documentView?.frame.height ?? 1)
+        }
+    }
+
+    func testAPhaseThatIsFocusedOnComesToTheMiddle() async throws {
+        try await withFocus([]) { model, scroll, middle in
+            XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+            model.focus = [5]
+            var now = try await middle()
+            XCTAssertEqual(now, 0.5, accuracy: 0.02)
+            model.focus = [6]
+            now = try await middle()
+            XCTAssertEqual(now, 5.5 / 9, accuracy: 0.02)
+            // As one.
+            model.focus = [5, 6]
+            now = try await middle()
+            XCTAssertEqual(now, 5.0 / 9, accuracy: 0.02)
+            // From the start of the first, if there is no room for them all.
+            model.focus = [3, 9]
+            _ = try await middle()
+            let top = scroll.documentVisibleRect.minY / (scroll.documentView?.frame.height ?? 1)
+            XCTAssertEqual(top, 2.0 / 9, accuracy: 0.06)
+            // No further than there is to scroll.
+            model.focus = [1]
+            _ = try await middle()
+            XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+            // It stays where it is without any.
+            model.focus = [5]
+            _ = try await middle()
+            model.focus = []
+            now = try await middle()
+            XCTAssertEqual(now, 0.5, accuracy: 0.02)
+        }
+    }
+
+    func testAPhaseFocusedOnFromTheStartIsInTheMiddle() async throws {
+        try await withFocus([5]) { _, _, middle in
+            let now = try await middle()
+            XCTAssertEqual(now, 0.5, accuracy: 0.02)
+        }
+    }
+
+    func testAStillPictureIsOfWhatIsFocusedOn() throws {
+        func picture(_ focus: Set<Int>) throws -> Data {
+            let renderer = ImageRenderer(
+                content: SequenceDiagramView(Focused(focus: focus)).frame(width: 300, height: 400).isStaticRendering(true)
+            )
+            return try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(renderer.cgImage)).representation(using: .png, properties: [:]))
+        }
+        XCTAssertEqual(try picture([]), try picture([1]))
+        XCTAssertNotEqual(try picture([]), try picture([5]))
     }
 
     private struct Titled: SequenceDiagram {

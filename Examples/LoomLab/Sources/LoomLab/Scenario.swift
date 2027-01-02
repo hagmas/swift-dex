@@ -53,6 +53,7 @@ extension Scenario {
     RaggedScenario.self,
     SequenceScenario.self,
     PhasesScenario.self,
+    FocusScenario.self,
 ]
 
 /// The scenario called `name`, if there is one.

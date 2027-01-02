@@ -244,7 +244,7 @@ public extension View {
     ///
     /// Say so when drawing them with `ImageRenderer`, which leaves out whatever
     /// is in a scroll view: a ``SequenceDiagramView`` then draws as much of its
-    /// timeline as there is room for, from the top, without one. What flows
+    /// timeline as there is room for, without one. What flows
     /// along a figure's lines is drawn where it starts out.
     ///
     /// SwiftDex draws its thumbnails and PDFs that way, and says when in its own

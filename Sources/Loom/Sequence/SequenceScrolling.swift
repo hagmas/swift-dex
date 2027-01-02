@@ -4,7 +4,8 @@ import SwiftUI
 /// there is more past.
 ///
 /// `ImageRenderer` leaves out whatever is in a scroll view, so a timeline that
-/// is not on screen is drawn without one, from the top.
+/// is not on screen is drawn without one, from the top or from what is focused
+/// on.
 struct SequenceScrolling: ViewModifier {
     /// Whether it is in a scroll view.
     let scrolls: Bool
@@ -24,6 +25,9 @@ struct SequenceScrolling: ViewModifier {
     /// The boxes of the expanded phases, in the timeline.
     let expanded: [DrawnLineID: CGRect]
 
+    /// The boxes of the phases that are focused on, in the timeline.
+    let focused: [DrawnLineID: CGRect]
+
     /// How far down the timeline is scrolled.
     @State private var scrolled: CGFloat = 0
     @State private var position = ScrollPosition(edge: .top)
@@ -32,11 +36,10 @@ struct SequenceScrolling: ViewModifier {
     /// is added there until someone scrolls.
     @State private var isFollowing = false
 
-    /// The phases that have just expanded, which the timeline moves to show,
-    /// until someone scrolls.
-    @State private var revealed: Set<DrawnLineID> = []
+    /// The phases the timeline moves to show, until someone scrolls.
+    @State private var target: Target?
 
-    /// How far down the timeline was scrolled as they expanded.
+    /// How far down the timeline was scrolled as it set off.
     @State private var start: CGFloat = 0
 
     /// How many times the timeline has set off to show a phase.
@@ -53,6 +56,7 @@ struct SequenceScrolling: ViewModifier {
         }
         else {
             content
+                .offset(y: -shownFrom)
                 .frame(width: viewport.width, height: viewport.height, alignment: .top)
                 .mask { mask }
         }
@@ -73,7 +77,7 @@ struct SequenceScrolling: ViewModifier {
         .onScrollPhaseChange { _, phase in
             if phase == .interacting || phase == .tracking {
                 isFollowing = false
-                revealed = []
+                target = nil
             }
         }
         .onScrollGeometryChange(for: CGFloat.self) {
@@ -89,10 +93,32 @@ struct SequenceScrolling: ViewModifier {
                 position.scrollTo(y: $0)
             }
         )
-        .onChange(of: Rows(last: last, count: count, expanded: Set(expanded.keys))) { old, new in
+        .onAppear {
+            // There from the start, rather than on its way.
+            if !focused.isEmpty {
+                let focus = Target(phases: Set(focused.keys), isCentered: true)
+                target = focus
+                start = offset(showing: focus) ?? 0
+                position.scrollTo(y: start)
+            }
+        }
+        .onChange(
+            of: Rows(last: last, count: count, expanded: Set(expanded.keys), focused: Set(focused.keys))
+        ) { old, new in
             let isAddedTo = new.count > old.count && new.last != old.last
-            revealed = isAddedTo ? [] : new.expanded.subtracting(old.expanded)
-            if !revealed.isEmpty {
+            let opened = new.expanded.subtracting(old.expanded)
+            let next: Target? =
+                if new.focused != old.focused, !new.focused.isEmpty {
+                    Target(phases: new.focused, isCentered: true)
+                }
+                else if !isAddedTo, !opened.isEmpty {
+                    Target(phases: opened, isCentered: false)
+                }
+                else {
+                    nil
+                }
+            if let next {
+                target = next
                 isFollowing = false
                 start = scrolled
                 // Not in the animation: what is in one comes an update
@@ -102,8 +128,15 @@ struct SequenceScrolling: ViewModifier {
                     arrivals = reveals
                 }
             }
-            else if isAddedTo || new.count != old.count || new.last != old.last {
-                isFollowing = isAddedTo
+            else {
+                // What is focused on stays in the middle as phases around it
+                // collapse.
+                if isAddedTo || new.focused.isEmpty || target?.isCentered == false {
+                    target = nil
+                }
+                if new.count != old.count || new.last != old.last {
+                    isFollowing = isAddedTo
+                }
             }
             follow(to: height)
         }
@@ -113,25 +146,56 @@ struct SequenceScrolling: ViewModifier {
         }
     }
 
-    /// How far down to scroll for the phases that have just expanded to show,
-    /// clear of where the timeline fades out: no further than it takes, and to
-    /// the start of what there is no room for all of.
+    /// Phases to show, all of them as one.
+    private struct Target: Equatable {
+        let phases: Set<DrawnLineID>
+
+        /// Whether to bring them to the middle, or to scroll no further than it
+        /// takes for them to show.
+        let isCentered: Bool
+    }
+
+    /// How far down to scroll for the phases to show, or `nil` to leave the
+    /// scrolling as it is.
     private var revealingOffset: CGFloat? {
-        let boxes = revealed.compactMap { expanded[$0] }
+        guard let target, let offset = offset(showing: target) else {
+            return nil
+        }
+        // Where it is already, scrolling is not to be meddled with.
+        return abs(offset - start) < 0.5 ? nil : offset
+    }
+
+    /// How far down to scroll for `target` to show, clear of where the timeline
+    /// fades out, and from the start of what there is no room for all of.
+    private func offset(showing target: Target) -> CGFloat? {
+        let boxes = target.phases.compactMap { focused[$0] ?? expanded[$0] }
         guard let first = boxes.first else {
             return nil
         }
         let box = boxes.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: 0, dy: -reach)
-        let offset = Swift.min(Swift.max(start, box.maxY - viewport.height), box.minY)
-        let held = Swift.min(Swift.max(offset, 0), Swift.max(height - viewport.height, 0))
-        // Where it is already, scrolling is not to be meddled with.
-        return abs(held - start) < 0.5 ? nil : held
+        let offset = target.isCentered ? box.midY - viewport.height / 2 : Swift.max(start, box.maxY - viewport.height)
+        return Swift.min(Swift.max(Swift.min(offset, box.minY), 0), Swift.max(height - viewport.height, 0))
+    }
+
+    /// How far down the timeline is shown from: with no scroll view, from where
+    /// one would have been scrolled for what is focused on.
+    private var shownFrom: CGFloat {
+        if scrolls {
+            scrolled
+        }
+        else if isCut, !focused.isEmpty {
+            offset(showing: Target(phases: Set(focused.keys), isCentered: true)) ?? 0
+        }
+        else {
+            0
+        }
     }
 
     private struct Rows: Equatable {
         let last: DrawnLineID?
         let count: Int
         let expanded: Set<DrawnLineID>
+        let focused: Set<DrawnLineID>
     }
 
     private func follow(to height: CGFloat) {
@@ -154,7 +218,7 @@ struct SequenceScrolling: ViewModifier {
 
     @ViewBuilder private var mask: some View {
         if isCut {
-            mask(above: scrolled, below: Swift.max(height - viewport.height - scrolled, 0))
+            mask(above: shownFrom, below: Swift.max(height - viewport.height - shownFrom, 0))
         }
         else {
             // Nothing to hide, and an arrowhead may reach past.
