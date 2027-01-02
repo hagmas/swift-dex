@@ -442,7 +442,6 @@ final class SequenceDiagramTests: XCTestCase {
             content: SequenceDiagramView(Talk(messages: 40), overflow: overflow)
                 .frame(width: 300, height: 300)
                 .padding(100)
-                .isStaticRendering(true)
         )
         let image = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
         return (0..<image.pixelsWide).contains { (image.colorAt(x: $0, y: y)?.alphaComponent ?? 0) > 0 }
@@ -454,7 +453,7 @@ final class SequenceDiagramTests: XCTestCase {
     }
 
     func testATimelineThatScrollsIsDrawnIntoAnImage() throws {
-        // `ImageRenderer` leaves out what is in a scroll view.
+        // `ImageRenderer` would leave out what is in a scroll view.
         XCTAssertTrue(try isDrawn(at: 250, overflow: .scroll))
     }
 }
@@ -475,35 +474,43 @@ final class SequenceScrollingTests: XCTestCase {
         }
     }
 
-    private func scrollView(in view: NSView) -> NSScrollView? {
-        view as? NSScrollView ?? view.subviews.lazy.compactMap { self.scrollView(in: $0) }.first
-    }
+    /// What the diagram in the window says of its timeline.
+    private var probe = TimelineProbe()
 
-    func testItStartsAtTheStartAndFollowsWhatIsAdded() async throws {
-        let model = Model()
-        let host = NSHostingView(rootView: Host(model: model))
+    /// A window of a diagram, which a new probe is told of.
+    private func window(of diagram: some View, height: CGFloat = 300) -> NSWindow {
+        probe = TimelineProbe()
         let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: 300, height: 300),
+            contentRect: CGRect(x: 0, y: 0, width: 300, height: height),
             styleMask: .borderless,
             backing: .buffered,
             defer: false
         )
         window.isReleasedWhenClosed = false
-        window.contentView = host
+        window.contentView = NSHostingView(rootView: diagram.environment(\.timelineProbe, probe))
         window.orderBack(nil)
+        return window
+    }
+
+    private func scrollByHand(_ distance: CGFloat) async throws {
+        probe.scroll(distance)
+        try await Task.sleep(for: .milliseconds(100))
+    }
+
+    func testItStartsAtTheStartAndFollowsWhatIsAdded() async throws {
+        let model = Model()
+        let window = window(of: Host(model: model))
         defer { window.close() }
 
         try await Task.sleep(for: .milliseconds(300))
-        let scroll = try XCTUnwrap(scrollView(in: host))
-        XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+        XCTAssertEqual(probe.offset, 0, accuracy: 1)
         // What is under the pointer there is what scrolls.
-        XCTAssertNotNil(host.hitTest(CGPoint(x: 150, y: 150))?.enclosingScrollView)
 
         model.messages += 1
-        try await Task.sleep(for: .milliseconds(300))
-        let height = try XCTUnwrap(scroll.documentView).frame.height
+        try await Task.sleep(for: .milliseconds(1800))
+        let height = probe.height
         XCTAssertGreaterThan(height, 300)
-        XCTAssertEqual(scroll.documentVisibleRect.maxY, height, accuracy: 1)
+        XCTAssertEqual(probe.offset + probe.viewport, height, accuracy: 1)
     }
 
     @Observable
@@ -543,16 +550,7 @@ final class SequenceScrollingTests: XCTestCase {
 
     func testATitleIsClickedInATimelineThatScrollsUntilItIsScrolledAway() async throws {
         let clicks = Clicks()
-        let host = NSHostingView(rootView: BoxedHost(clicks: clicks))
-        let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: 300, height: 300),
-            styleMask: .borderless,
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderBack(nil)
+        let window = window(of: BoxedHost(clicks: clicks))
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(300))
 
@@ -588,11 +586,9 @@ final class SequenceScrollingTests: XCTestCase {
         let expanded = try await clickDown()
         XCTAssertTrue(expanded)
 
-        let scroll = try XCTUnwrap(scrollView(in: host))
-        scroll.contentView.scroll(to: CGPoint(x: 0, y: 60))
-        scroll.reflectScrolledClipView(scroll.contentView)
+        try await scrollByHand(60)
         try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(scroll.documentVisibleRect.minY, 60, accuracy: 1)
+        XCTAssertEqual(probe.offset, 60, accuracy: 1)
         let collapsed = try await clickDown()
         XCTAssertFalse(collapsed)
     }
@@ -641,26 +637,16 @@ final class SequenceScrollingTests: XCTestCase {
     /// whole of it is.
     private func shown(before: Int, after: Int) async throws -> (CGRect, height: CGFloat) {
         let model = Expanding()
-        let host = NSHostingView(rootView: BetweenHost(model: model, before: before, after: after))
-        let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: 300, height: 300),
-            styleMask: .borderless,
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderBack(nil)
+        let window = window(of: BetweenHost(model: model, before: before, after: after))
         defer { window.close() }
 
         try await Task.sleep(for: .milliseconds(300))
-        let scroll = try XCTUnwrap(scrollView(in: host))
-        XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+        XCTAssertEqual(probe.offset, 0, accuracy: 1)
         withAnimation(.smooth(duration: 0.3)) {
             model.isCollapsed = false
         }
         try await Task.sleep(for: .milliseconds(1200))
-        return (scroll.documentVisibleRect, try XCTUnwrap(scroll.documentView).frame.height)
+        return (CGRect(x: 0, y: probe.offset, width: 0, height: probe.viewport), probe.height)
     }
 
     func testItMovesToShowAPhaseThatExpands() async throws {
@@ -718,25 +704,11 @@ final class SequenceScrollingTests: XCTestCase {
     /// once, back again, and only then on its way.
     func testItMovesToAPhaseWithoutJumpingThereFirst() async throws {
         let model = Opening()
-        let host = NSHostingView(rootView: SeveralHost(model: model))
-        let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: 300, height: 300),
-            styleMask: .borderless,
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderBack(nil)
+        let window = window(of: SeveralHost(model: model))
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(300))
 
-        let clip = try XCTUnwrap(scrollView(in: host)).contentView
-        clip.postsBoundsChangedNotifications = true
-        var offsets: [CGFloat] = [clip.bounds.minY]
-        let moves = NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification, object: clip)
-            .sink { _ in offsets.append(clip.bounds.minY) }
-        defer { moves.cancel() }
+        probe.offsets = []
 
         for phase in 1...3 {
             withAnimation(.smooth(duration: 0.3)) {
@@ -747,7 +719,8 @@ final class SequenceScrollingTests: XCTestCase {
         }
         // A scroll view wavers by some points on its way; from one phase to the
         // next is some hundreds.
-        let back = zip(offsets, offsets.dropFirst()).filter { $1 < $0 - 100 }
+        let offsets = probe.offsets
+        let back = zip(offsets, offsets.dropFirst()).filter { $1 < $0 - 1 }
         XCTAssertTrue(back.isEmpty, "went back: \(back)")
         XCTAssertGreaterThan(try XCTUnwrap(offsets.last), 1000)
     }
@@ -790,32 +763,21 @@ final class SequenceScrollingTests: XCTestCase {
     /// middle of it, as a part of the whole timeline.
     private func withFocus(
         _ focus: Set<Int>,
-        _ check: @MainActor (Focusing, NSScrollView, @MainActor () async throws -> CGFloat) async throws -> Void
+        _ check: @MainActor (Focusing, @MainActor () async throws -> CGFloat) async throws -> Void
     ) async throws {
         let model = Focusing(focus)
-        let host = NSHostingView(rootView: FocusedHost(model: model))
-        let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: 300, height: 400),
-            styleMask: .borderless,
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderBack(nil)
+        let window = window(of: FocusedHost(model: model), height: 400)
         defer { window.close() }
-        let scroll: () -> NSScrollView? = { self.scrollView(in: host) }
         try await Task.sleep(for: .milliseconds(300))
-        let view = try XCTUnwrap(scroll())
-        try await check(model, view) {
+        try await check(model) {
             try await Task.sleep(for: .milliseconds(900))
-            return view.documentVisibleRect.midY / (view.documentView?.frame.height ?? 1)
+            return (self.probe.offset + self.probe.viewport / 2) / self.probe.height
         }
     }
 
     func testAPhaseThatIsFocusedOnComesToTheMiddle() async throws {
-        try await withFocus([]) { model, scroll, middle in
-            XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+        try await withFocus([]) { model, middle in
+            XCTAssertEqual(probe.offset, 0, accuracy: 1)
             model.focus = [5]
             var now = try await middle()
             XCTAssertEqual(now, 0.5, accuracy: 0.02)
@@ -829,12 +791,12 @@ final class SequenceScrollingTests: XCTestCase {
             // From the start of the first, if there is no room for them all.
             model.focus = [3, 9]
             _ = try await middle()
-            let top = scroll.documentVisibleRect.minY / (scroll.documentView?.frame.height ?? 1)
+            let top = self.probe.offset / self.probe.height
             XCTAssertEqual(top, 2.0 / 9, accuracy: 0.06)
             // No further than there is to scroll.
             model.focus = [1]
             _ = try await middle()
-            XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1)
+            XCTAssertEqual(probe.offset, 0, accuracy: 1)
             // It stays where it is without any.
             model.focus = [5]
             _ = try await middle()
@@ -845,7 +807,7 @@ final class SequenceScrollingTests: XCTestCase {
     }
 
     func testAPhaseFocusedOnFromTheStartIsInTheMiddle() async throws {
-        try await withFocus([5]) { _, _, middle in
+        try await withFocus([5]) { _, middle in
             let now = try await middle()
             XCTAssertEqual(now, 0.5, accuracy: 0.02)
         }
@@ -854,7 +816,7 @@ final class SequenceScrollingTests: XCTestCase {
     func testAStillPictureIsOfWhatIsFocusedOn() throws {
         func picture(_ focus: Set<Int>) throws -> Data {
             let renderer = ImageRenderer(
-                content: SequenceDiagramView(Focused(focus: focus)).frame(width: 300, height: 400).isStaticRendering(true)
+                content: SequenceDiagramView(Focused(focus: focus)).frame(width: 300, height: 400)
             )
             return try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(renderer.cgImage)).representation(using: .png, properties: [:]))
         }
@@ -862,56 +824,98 @@ final class SequenceScrollingTests: XCTestCase {
         XCTAssertNotEqual(try picture([]), try picture([5]))
     }
 
-    private struct Titled: SequenceDiagram {
-        var participants: [any NodeContent] {
-            TextNode(.a, title: "a")
-            TextNode(.b, title: "b")
+    func testScrollingIsTakenOnlyOverATimelineThatScrolls() throws {
+        let hand = ScrollingHand()
+        var distances: [CGFloat] = []
+        hand.scroll = { distances.append($0) }
+        hand.isEnabled = true
+        // Drawn at half its size, a point of the screen is two of its own.
+        hand.height = 200
+        hand.drawnHeight = 100
+        hand.listen()
+        defer { hand.stop() }
+
+        func scroll(down: Int32, across: Int32 = 0) throws {
+            let event = try XCTUnwrap(
+                CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: -down, wheel2: across, wheel3: 0)
+            )
+            event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            NSApplication.shared.sendEvent(try XCTUnwrap(NSEvent(cgEvent: event)))
         }
 
-        var timeline: [TimelineRow] {
-            Message(from: .a, to: .b, "first")
-            Phase("A title that reaches most of the way across") {
-                for _ in 0..<30 {
-                    Message(from: .a, to: .b, "again")
-                }
-            }
+        try scroll(down: 6)
+        XCTAssertEqual(distances, [])
+        hand.isOver = true
+        try scroll(down: 6)
+        try scroll(down: -4)
+        XCTAssertEqual(distances, [12, -8])
+        try scroll(down: 1, across: 9)
+        hand.isEnabled = false
+        try scroll(down: 6)
+        XCTAssertEqual(distances, [12, -8])
+    }
+
+    func testItIsMovedByHand() async throws {
+        try await withFocus([]) { _, _ in
+            let end = self.probe.height - self.probe.viewport
+            try await self.scrollByHand(50)
+            try await self.scrollByHand(30)
+            XCTAssertEqual(self.probe.offset, 80, accuracy: 0.5)
+            try await self.scrollByHand(-500)
+            XCTAssertEqual(self.probe.offset, 0, accuracy: 0.5)
+            try await self.scrollByHand(5000)
+            XCTAssertEqual(self.probe.offset, end, accuracy: 0.5)
         }
     }
 
-    func testTheTimelineScrollsFromOverATitle() async throws {
-        let host = NSHostingView(rootView: SequenceDiagramView(Titled(), spacing: 200).frame(width: 400, height: 300))
-        // At the screen's origin: a scroll event is somewhere on the screen and
-        // in no window, which this makes the same place.
-        let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: 400, height: 300),
-            styleMask: .borderless,
-            backing: .buffered,
-            defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderBack(nil)
+    func testTheLastPhaseGetsToTheMiddlePastTheEnd() async throws {
+        try await withFocus([]) { model, middle in
+            let end = self.probe.height - self.probe.viewport
+            model.focus = [9]
+            let now = try await middle()
+            XCTAssertEqual(now, 8.5 / 9, accuracy: 0.03)
+            XCTAssertGreaterThan(self.probe.offset, end + 20)
+            // By hand from there, without a leap back to the end.
+            let past = self.probe.offset
+            try await self.scrollByHand(-10)
+            XCTAssertEqual(self.probe.offset, past - 10, accuracy: 0.5)
+        }
+    }
+
+    func testTakenHoldOfOnItsWayItStaysInTheHand() async throws {
+        try await withFocus([9]) { model, _ in
+            model.focus = [2]
+            try await Task.sleep(for: .milliseconds(150))
+            let held = self.probe.offset
+            self.probe.offsets = []
+            try await self.scrollByHand(5)
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertEqual(self.probe.offset, held, accuracy: 60)
+            let moves = self.probe.offsets
+            // Were it still moving, or to leap, it would be by hundreds.
+            XCTAssertLessThan((moves.max() ?? 0) - (moves.min() ?? 0), 60)
+        }
+    }
+
+    func testAPhaseFocusedOnFromTheStartStaysOnceItIsNot() async throws {
+        try await withFocus([5]) { model, middle in
+            model.focus = []
+            let now = try await middle()
+            XCTAssertEqual(now, 0.5, accuracy: 0.02)
+        }
+    }
+
+    func testItIsAtTheEndOfWhatIsLeftOnceAPhaseCollapses() async throws {
+        let model = Expanding()
+        model.isCollapsed = false
+        let window = window(of: BetweenHost(model: model, before: 20, after: 0))
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(300))
-        let scroll = try XCTUnwrap(scrollView(in: host))
-        let bottom = try XCTUnwrap(NSScreen.screens.first).frame.height
-
-        // Down the timeline, across where the title is, too little each time
-        // to take it from under the pointer.
-        for y in stride(from: 80.0, through: 220, by: 7) {
-            scroll.contentView.scroll(to: .zero)
-            scroll.reflectScrolledClipView(scroll.contentView)
-            for phase: Int64 in [1, 2, 2, 4] {
-                let event = try XCTUnwrap(
-                    CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: phase == 4 ? 0 : -2, wheel2: 0, wheel3: 0)
-                )
-                event.location = CGPoint(x: 130, y: bottom - y)
-                event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
-                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
-                window.sendEvent(try XCTUnwrap(NSEvent(cgEvent: event)))
-                try await Task.sleep(for: .milliseconds(16))
-            }
-            XCTAssertEqual(scroll.documentVisibleRect.minY, 6, accuracy: 1, "\(y) points up")
-        }
+        try await scrollByHand(5000)
+        let before = probe.height
+        model.isCollapsed = true
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertLessThan(probe.height, before)
+        XCTAssertEqual(probe.offset, probe.height - probe.viewport, accuracy: 1)
     }
 }

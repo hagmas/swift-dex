@@ -328,14 +328,14 @@ SequenceDiagramView(Checkout())
 
 To change a figure with the clicks of a SwiftDex slide, draw it in an [`ActionReader`](../SwiftDex/README.md#actions-of-your-own), and make the figure from how far the action has come. [`AboutFigure.swift`](../../Examples/SwiftDexExample/Sources/Slides/Figures/AboutFigure.swift) in the example deck does this.
 
-A `SequenceDiagramView` has to be told when it is drawn off screen, or its timeline is missing from the slide's thumbnail and from a PDF, where nothing in a scroll view is drawn. Hand it SwiftDex's `isStaticRendering`:
+If something flows along a figure's lines, hand it SwiftDex's `isStaticRendering`, for it to hold still in the slide's thumbnail and in a PDF:
 
 ```swift
-struct CheckoutView: View {
+struct PipelineView: View {
     @Environment(\.isStaticRendering) private var isStaticRendering
 
     var body: some View {
-        SequenceDiagramView(Checkout())
+        FigureView(Pipeline())
             .isStaticRendering(isStaticRendering)
     }
 }

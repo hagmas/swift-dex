@@ -26,9 +26,7 @@ import SwiftUI
 /// Like a ``FigureView``, it takes all the room it is given and draws the
 /// diagram at its own size in the middle. Read how big the whole of it is with
 /// ``SwiftUICore/View/onFigureSizeChange(_:)``, and draw it into an image with
-/// ``FigureRenderer``, which never cuts the timeline. To draw it with
-/// `ImageRenderer`, as a slide's thumbnail is, say so with
-/// ``SwiftUICore/View/isStaticRendering(_:)``, or its timeline is left out.
+/// ``FigureRenderer``, which never cuts the timeline.
 public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     private let diagram: Content
     private let spacing: CGFloat
@@ -49,6 +47,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     /// messages appearing in phases wait for — see ``LinePhaseTracker``.
     @State private var finished = 0
     @State private var phaseTracker = LinePhaseTracker()
+    @State private var position = TimelinePosition.start
 
     /// Draws a diagram.
     ///
@@ -111,13 +110,19 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         // Cut down to the room there is, if that is less than it takes.
         let isCut = overflow == .scroll && !figureIsWhole && !isInsideFigure
 
+        let focused = Set(phases.filter(\.phase.isFocused).map(\.id))
+        let fade = lineStyle.labelFontSize * 3
+
         return SequenceLayout(
             participants: participants.map(\.id),
             rows: rows.map(\.shape),
             spacing: spacing,
             rowSpacing: rowSpacing,
             shown: shown,
-            isCut: isCut
+            isCut: isCut,
+            position: position,
+            focused: focused,
+            fade: fade
         ) {
             ForEach(participants, id: \.id) { participant in
                 head(participant)
@@ -150,6 +155,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             }
             Color.clear.sequencePart(.viewport)
             Color.clear.sequencePart(.timeline)
+            Color.clear.sequencePart(.offset)
             Color.clear
                 .onGeometryChange(for: CGSize.self) {
                     $0.size
@@ -195,22 +201,17 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                         .frame(width: whole.width, height: whole.height)
                         .modifier(
                             SequenceScrolling(
-                                scrolls: isCut && !isStaticRendering,
+                                position: $position,
+                                offset: offset(in: places),
                                 height: whole.height,
                                 viewport: viewport.size,
-                                fade: lineStyle.labelFontSize * 3,
-                                last: all.last?.id,
-                                count: all.count,
-                                expanded: phases.reduce(into: [:]) { boxes, phase in
-                                    if !phase.isCollapsed {
-                                        boxes[phase.id] = places[.box(phase.id)]?.offsetBy(dx: -whole.minX, dy: -whole.minY)
-                                    }
-                                },
-                                focused: phases.reduce(into: [:]) { boxes, phase in
-                                    if phase.phase.isFocused {
-                                        boxes[phase.id] = places[.box(phase.id)]?.offsetBy(dx: -whole.minX, dy: -whole.minY)
-                                    }
-                                }
+                                reach: Swift.min(fade, viewport.height / 3),
+                                rows: SequenceScrolling.Rows(
+                                    last: all.last?.id,
+                                    count: all.count,
+                                    expanded: Set(phases.filter { !$0.isCollapsed }.map(\.id)),
+                                    focused: focused
+                                )
                             )
                         )
                         .position(x: viewport.midX, y: viewport.midY)
@@ -229,6 +230,17 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                 }
             }
         }
+    }
+
+    /// How far down the timeline is shown from, this frame.
+    private func offset(in places: [SequencePart: CGRect]) -> CGFloat {
+        // Under someone's hand it is where they have it: what is left of a move
+        // they took hold of it in would still be added to where it is laid out.
+        if case .at(let offset, let isPastEnd) = position {
+            let end = (places[.timeline]?.height ?? 0) - (places[.viewport]?.height ?? 0)
+            return isPastEnd ? offset : Swift.min(offset, Swift.max(end, 0))
+        }
+        return (places[.offset]?.minY ?? 0) - (places[.timeline]?.minY ?? 0)
     }
 
     private func head(_ participant: any NodeContent) -> AnyView {
@@ -324,6 +336,9 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         opacity: @escaping ([DrawnLineID]) -> Double
     ) -> some View {
         let whole = places[.timeline] ?? .zero
+        // On to where the timeline stops showing, if it is moved past its end.
+        let past = offset(in: places) + (places[.viewport]?.height ?? 0)
+        let end = Swift.max(whole.height, past)
         let middles = participants.reduce(into: [NodeID: CGFloat]()) { middles, id in
             middles[id] = places[.participant(id)].map { $0.midX - whole.minX }
         }
@@ -341,7 +356,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                                 route: RoutedLine(
                                     id: line,
                                     line: 0,
-                                    points: [CGPoint(x: x, y: 0), CGPoint(x: x, y: whole.height)],
+                                    points: [CGPoint(x: x, y: 0), CGPoint(x: x, y: end)],
                                     arrow: .none
                                 ),
                                 style: lineStyle.lifeline,

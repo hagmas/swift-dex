@@ -242,10 +242,7 @@ public extension View {
     /// Sets whether the figures in this view are drawn once, off screen, rather
     /// than shown.
     ///
-    /// Say so when drawing them with `ImageRenderer`, which leaves out whatever
-    /// is in a scroll view: a ``SequenceDiagramView`` then draws as much of its
-    /// timeline as there is room for, without one. What flows
-    /// along a figure's lines is drawn where it starts out.
+    /// What flows along a figure's lines is then drawn where it starts out.
     ///
     /// SwiftDex draws its thumbnails and PDFs that way, and says when in its own
     /// `isStaticRendering`, to be handed on:
@@ -254,7 +251,7 @@ public extension View {
     /// @Environment(\.isStaticRendering) private var isStaticRendering
     ///
     /// var body: some View {
-    ///     SequenceDiagramView(Checkout())
+    ///     FigureView(Pipeline())
     ///         .isStaticRendering(isStaticRendering)
     /// }
     /// ```
