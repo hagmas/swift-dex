@@ -21,6 +21,9 @@ enum SequencePart: Hashable {
     /// The whole timeline, were there room for it.
     case timeline
 
+    /// Where the top of the viewport is on the timeline.
+    case offset
+
     /// The whole diagram, were there room for it.
     case diagram
 }
@@ -79,10 +82,6 @@ struct SequenceGeometry {
 
     /// How tall the participants are, above the timeline and below it alike.
     private(set) var participantHeight: CGFloat = 0
-
-    var height: CGFloat {
-        timelineHeight + participantHeight * 2
-    }
 
     private let sizes: [DrawnLineID: CGSize]
     private let rowSpacing: CGFloat
@@ -275,7 +274,7 @@ private extension SequenceGeometry.Row {
 /// Lays out the parts of a sequence diagram, each marked with which it is.
 ///
 /// Everything is placed from its top leading corner, so that where a part
-/// goes does not depend on how tall the diagram is. The participants below the
+/// goes does not depend on how tall the diagram is. Participants below the
 /// timeline are not placed but only made room for: they follow its end.
 struct SequenceLayout: Layout {
     let participants: [NodeID]
@@ -283,23 +282,34 @@ struct SequenceLayout: Layout {
     let spacing: CGFloat
     let rowSpacing: CGFloat
 
+    /// Where the participants show.
+    let shown: SequenceParticipants
+
     /// Whether the timeline is cut down to the room there is.
     let isCut: Bool
 
+    /// How far down the timeline is shown from.
+    let position: TimelinePosition
+    let focused: Set<DrawnLineID>
+    let fade: CGFloat
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let geometry = geometry(of: parts(subviews))
+        let heads = headsHeight(in: geometry)
+        let whole = geometry.timelineHeight + heads
         guard isCut, let room = proposal.height, room.isFinite else {
-            return CGSize(width: geometry.width, height: geometry.height)
+            return CGSize(width: geometry.width, height: whole)
         }
         // The participants always show, however little room there is.
-        let height = Swift.max(Swift.min(geometry.height, room), geometry.participantHeight * 2)
+        let height = Swift.max(Swift.min(whole, room), heads)
         return CGSize(width: geometry.width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let parts = parts(subviews)
         let geometry = geometry(of: parts)
-        let shown = isCut ? bounds.height - geometry.participantHeight * 2 : geometry.timelineHeight
+        let heads = headsHeight(in: geometry)
+        let viewport = isCut ? bounds.height - heads : geometry.timelineHeight
         let top = bounds.minY + geometry.participantHeight
 
         func place(_ part: SequencePart, in rect: CGRect) {
@@ -317,9 +327,26 @@ struct SequenceLayout: Layout {
         for (id, box) in geometry.boxes {
             place(.box(id), in: box.offsetBy(dx: bounds.minX, dy: top))
         }
-        place(.viewport, in: CGRect(x: bounds.minX, y: top, width: geometry.width, height: shown))
+        place(.viewport, in: CGRect(x: bounds.minX, y: top, width: geometry.width, height: viewport))
+        // Told apart from where the rows are, which grow in the animation they
+        // are changed in while this moves in its own.
+        let offset = geometry.offset(
+            at: position,
+            focused: focused,
+            viewport: viewport,
+            fade: Swift.min(fade, viewport / 3)
+        )
+        place(.offset, in: CGRect(x: bounds.minX, y: top + offset, width: 0, height: 0))
         place(.timeline, in: CGRect(x: bounds.minX, y: top, width: geometry.width, height: geometry.timelineHeight))
-        place(.diagram, in: CGRect(x: bounds.minX, y: bounds.minY, width: geometry.width, height: geometry.height))
+        place(.diagram, in: CGRect(x: bounds.minX, y: bounds.minY, width: geometry.width, height: geometry.timelineHeight + heads))
+    }
+
+    /// How tall the participants are, all that show one above another.
+    private func headsHeight(in geometry: SequenceGeometry) -> CGFloat {
+        switch shown {
+        case .above: geometry.participantHeight
+        case .aboveAndBelow: geometry.participantHeight * 2
+        }
     }
 
     private func parts(_ subviews: Subviews) -> [SequencePart: LayoutSubview] {

@@ -282,7 +282,7 @@ struct Checkout: SequenceDiagram {
 SequenceDiagramView(Checkout())
 ```
 
-- Any `Node` can be a participant. Each is drawn twice, above the timeline and below it, so a view in it that keeps `@State` keeps it separately in each.
+- Any `Node` can be a participant. They show above the timeline. `SequenceDiagramView(Checkout(), participants: .aboveAndBelow)` shows them again below it, each drawn twice, so that a view in one that keeps `@State` keeps it separately in each.
 - `nodeStyle` and `lineStyle` style the participants and the messages, as they do a figure's nodes and lines. A participant can have a style of its own, as a node can: `TextNode(.bank, title: "Bank").nodeStyle { $0.fill = .orange }`. A message can change the diagram's line style for itself, as `reply` does above, or be given a `style` of its own in its place.
 - A message is known by where it is written as well as by what it says, as SwiftUI's views are. The same message in the `if` and in the `else` is two, the second drawn in anew, so write one that stays outside of both.
 - Add a message in an animation, and it is drawn in while the others make room. With `.figureAnimation(.phased)`, room is made first, and the message is drawn once there is.
@@ -311,21 +311,31 @@ SequenceDiagramView(Checkout())
   ```
 
   where `isPaymentCollapsed` is a `@Binding` of the diagram's.
-- When there is no room for all of the timeline, it scrolls between the participants, follows a message added at its end, and moves to show a phase that expands. `SequenceDiagramView(Checkout(), overflow: .visible)` draws all of it instead, past the room there is.
+- When there is no room for all of the timeline, it scrolls while the participants stay, follows a message added at its end, and moves to show a phase that expands. `SequenceDiagramView(Checkout(), overflow: .visible)` draws all of it instead, past the room there is.
+- To point a phase out in a timeline that scrolls, focus on it, and the timeline scrolls for it to be in the middle. Focusing fades nothing by itself: give the other phases an `opacity`.
+
+  ```swift
+  Phase("Payment", isFocused: step == 2) {
+      Message(from: .app, to: .api, "POST /pay")
+  }
+  .opacity(step == 2 ? 1 : 0.25)
+  ```
+
+  Several that are focused on are brought to the middle as one, from the start of the first if there is no room for them all. Once it is there the timeline can be scrolled by hand, and stays where it is left until the focus changes.
 - `FigureRenderer` draws all of it into an image.
 
 ## On a slide
 
 To change a figure with the clicks of a SwiftDex slide, draw it in an [`ActionReader`](../SwiftDex/README.md#actions-of-your-own), and make the figure from how far the action has come. [`AboutFigure.swift`](../../Examples/SwiftDexExample/Sources/Slides/Figures/AboutFigure.swift) in the example deck does this.
 
-A `SequenceDiagramView` has to be told when it is drawn off screen, or its timeline is missing from the slide's thumbnail and from a PDF, where nothing in a scroll view is drawn. Hand it SwiftDex's `isStaticRendering`:
+If something flows along a figure's lines, hand it SwiftDex's `isStaticRendering`, for it to hold still in the slide's thumbnail and in a PDF:
 
 ```swift
-struct CheckoutView: View {
+struct PipelineView: View {
     @Environment(\.isStaticRendering) private var isStaticRendering
 
     var body: some View {
-        SequenceDiagramView(Checkout())
+        FigureView(Pipeline())
             .isStaticRendering(isStaticRendering)
     }
 }

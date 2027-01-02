@@ -14,7 +14,7 @@ struct SequenceScenario: Scenario {
     let routing: Line.Routing
 
     var body: some View {
-        SequenceDiagramView(Order(step: step))
+        SequenceDiagramView(Order(step: step), participants: .aboveAndBelow)
             .nodeStyle(.frosty(.soda))
             .lineStyle(.iceCandy(cornerRadius: 6))
     }

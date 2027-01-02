@@ -148,9 +148,15 @@ struct LabView: View {
                 magnify,
                 including: unattended ? .none : .all
             )
-            .onAppear {
+            // After whatever is in the figure, which hears it scroll first and
+            // keeps what it scrolls by itself.
+            .task(id: selection) {
+                guard (try? await Task.sleep(for: .milliseconds(100))) != nil else {
+                    return
+                }
+                scrollMonitor.map(NSEvent.removeMonitor)
                 scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
-                    guard pointer != nil, !unattended, !Self.scrollsByItself(at: event) else {
+                    guard pointer != nil, !unattended else {
                         return event
                     }
                     // A mouse's wheel scrolls by lines, a trackpad by points.
@@ -170,16 +176,6 @@ struct LabView: View {
             } action: {
                 canvasFrame = $0
             }
-    }
-
-    /// Whether what is under the pointer scrolls, as a sequence diagram too
-    /// tall for the canvas does: then it is that which scrolls.
-    private static func scrollsByItself(at event: NSEvent) -> Bool {
-        guard let content = event.window?.contentView else {
-            return false
-        }
-        let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
-        return content.hitTest(point)?.enclosingScrollView != nil
     }
 
     /// Pinching zooms the figure.

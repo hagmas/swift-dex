@@ -13,10 +13,11 @@ import SwiftUI
 /// in the ``LineStyle``, as a figure's nodes and lines are. The lifelines take
 /// after the messages, only fainter.
 ///
-/// The participants always show, above the timeline and below it. A timeline
-/// there is no room for scrolls between them, fading out where there is more
-/// of it. It follows a message added at its end, and moves to show a phase that
-/// expands. To have the whole of it drawn regardless, past the room there is,
+/// The participants always show, above the timeline, and below it too if asked
+/// to with ``SequenceParticipants/aboveAndBelow``. A timeline there is no room
+/// for scrolls, fading out where there is more of it. It follows a message
+/// added at its end, moves to show a phase that expands, and brings one that is
+/// focused on to the middle. To have the whole of it drawn regardless, past the room there is,
 /// say ``SequenceOverflow/visible``.
 ///
 /// Asked to appear in phases with ``SwiftUICore/View/figureAnimation(_:)``, it
@@ -25,14 +26,13 @@ import SwiftUI
 /// Like a ``FigureView``, it takes all the room it is given and draws the
 /// diagram at its own size in the middle. Read how big the whole of it is with
 /// ``SwiftUICore/View/onFigureSizeChange(_:)``, and draw it into an image with
-/// ``FigureRenderer``, which never cuts the timeline. To draw it with
-/// `ImageRenderer`, as a slide's thumbnail is, say so with
-/// ``SwiftUICore/View/isStaticRendering(_:)``, or its timeline is left out.
+/// ``FigureRenderer``, which never cuts the timeline.
 public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     private let diagram: Content
     private let spacing: CGFloat
     private let rowSpacing: CGFloat
     private let overflow: SequenceOverflow
+    private let shown: SequenceParticipants
 
     @Environment(\.lineStyle) private var lineStyle
     @Environment(\.clusterStyle) private var clusterStyle
@@ -47,6 +47,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     /// messages appearing in phases wait for — see ``LinePhaseTracker``.
     @State private var finished = 0
     @State private var phaseTracker = LinePhaseTracker()
+    @State private var position = TimelinePosition.start
 
     /// Draws a diagram.
     ///
@@ -56,16 +57,19 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     ///     further apart where the words between them need it.
     ///   - rowSpacing: The space between one message and the next.
     ///   - overflow: What becomes of a timeline there is no room for.
+    ///   - participants: Where the participants show.
     public init(
         _ diagram: Content,
         spacing: CGFloat = 48,
         rowSpacing: CGFloat = 20,
-        overflow: SequenceOverflow = .scroll
+        overflow: SequenceOverflow = .scroll,
+        participants: SequenceParticipants = .above
     ) {
         self.diagram = diagram
         self.spacing = spacing
         self.rowSpacing = rowSpacing
         self.overflow = overflow
+        self.shown = participants
     }
 
     /// The content and behavior of the view.
@@ -106,12 +110,19 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         // Cut down to the room there is, if that is less than it takes.
         let isCut = overflow == .scroll && !figureIsWhole && !isInsideFigure
 
+        let focused = Set(phases.filter(\.phase.isFocused).map(\.id))
+        let fade = lineStyle.labelFontSize * 3
+
         return SequenceLayout(
             participants: participants.map(\.id),
             rows: rows.map(\.shape),
             spacing: spacing,
             rowSpacing: rowSpacing,
-            isCut: isCut
+            shown: shown,
+            isCut: isCut,
+            position: position,
+            focused: focused,
+            fade: fade
         ) {
             ForEach(participants, id: \.id) { participant in
                 head(participant)
@@ -144,6 +155,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             }
             Color.clear.sequencePart(.viewport)
             Color.clear.sequencePart(.timeline)
+            Color.clear.sequencePart(.offset)
             Color.clear
                 .onGeometryChange(for: CGSize.self) {
                     $0.size
@@ -189,24 +201,24 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                         .frame(width: whole.width, height: whole.height)
                         .modifier(
                             SequenceScrolling(
-                                scrolls: isCut && !isStaticRendering,
+                                position: $position,
+                                offset: offset(in: places),
                                 height: whole.height,
                                 viewport: viewport.size,
-                                fade: lineStyle.labelFontSize * 3,
-                                last: all.last?.id,
-                                count: all.count,
-                                expanded: phases.reduce(into: [:]) { boxes, phase in
-                                    if !phase.isCollapsed {
-                                        boxes[phase.id] = places[.box(phase.id)]?.offsetBy(dx: -whole.minX, dy: -whole.minY)
-                                    }
-                                }
+                                reach: Swift.min(fade, viewport.height / 3),
+                                rows: SequenceScrolling.Rows(
+                                    last: all.last?.id,
+                                    count: all.count,
+                                    expanded: Set(phases.filter { !$0.isCollapsed }.map(\.id)),
+                                    focused: focused
+                                )
                             )
                         )
                         .position(x: viewport.midX, y: viewport.midY)
 
                     // Hung from the end of the timeline, wherever it is on
                     // its way to.
-                    ForEach(participants, id: \.id) { participant in
+                    ForEach(shown == .aboveAndBelow ? participants : [], id: \.id) { participant in
                         if let above = places[.participant(participant.id)] {
                             Color.clear
                                 .frame(width: 0, height: 0)
@@ -218,6 +230,17 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                 }
             }
         }
+    }
+
+    /// How far down the timeline is shown from, this frame.
+    private func offset(in places: [SequencePart: CGRect]) -> CGFloat {
+        // Under someone's hand it is where they have it: what is left of a move
+        // they took hold of it in would still be added to where it is laid out.
+        if case .at(let offset, let isPastEnd) = position {
+            let end = (places[.timeline]?.height ?? 0) - (places[.viewport]?.height ?? 0)
+            return isPastEnd ? offset : Swift.min(offset, Swift.max(end, 0))
+        }
+        return (places[.offset]?.minY ?? 0) - (places[.timeline]?.minY ?? 0)
     }
 
     private func head(_ participant: any NodeContent) -> AnyView {
@@ -252,12 +275,18 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             return Within(bounds: boxes.dropFirst().reduce(boxes.first) { $0?.intersection($1) })
         }
 
+        let opacities = phases.reduce(into: [:]) { $0[$1.id] = $1.phase.opacity }
+        /// How much of a row shows through, in the phases it is in.
+        func opacity(_ outer: [DrawnLineID]) -> Double {
+            outer.reduce(1) { $0 * (opacities[$1] ?? 1) }
+        }
+
         return ZStack {
             ForEach(phases) { phase in
                 if let box = place(.box(phase.id)) {
                     ClusterBox(style: phase.style)
                         .frame(width: box.width, height: box.height)
-                        .opacity(appeared[phase.id] ?? 1)
+                        .opacity((appeared[phase.id] ?? 1) * opacity(phase.outer + [phase.id]))
                         .position(x: box.midX, y: box.midY)
                         .clipShape(inside(phase.outer))
                         .transition(.identity)
@@ -276,7 +305,8 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                 },
                 places: places,
                 appeared: appeared,
-                inside: inside
+                inside: inside,
+                opacity: opacity
             )
 
             ForEach(phases) { phase in
@@ -285,7 +315,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                         // Moved as one: a part of it on its way out would
                         // otherwise stay behind where the title was.
                         .geometryGroup()
-                        .opacity(appeared[phase.id] ?? 1)
+                        .opacity((appeared[phase.id] ?? 1) * opacity(phase.outer + [phase.id]))
                         .position(x: title.midX, y: title.midY)
                         .clipShape(inside(phase.outer))
                         .transition(.identity)
@@ -302,9 +332,13 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         except titles: [CGRect],
         places: [SequencePart: CGRect],
         appeared: [DrawnLineID: CGFloat],
-        inside: @escaping ([DrawnLineID]) -> Within
+        inside: @escaping ([DrawnLineID]) -> Within,
+        opacity: @escaping ([DrawnLineID]) -> Double
     ) -> some View {
         let whole = places[.timeline] ?? .zero
+        // On to where the timeline stops showing, if it is moved past its end.
+        let past = offset(in: places) + (places[.viewport]?.height ?? 0)
+        let end = Swift.max(whole.height, past)
         let middles = participants.reduce(into: [NodeID: CGFloat]()) { middles, id in
             middles[id] = places[.participant(id)].map { $0.midX - whole.minX }
         }
@@ -322,7 +356,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                                 route: RoutedLine(
                                     id: line,
                                     line: 0,
-                                    points: [CGPoint(x: x, y: 0), CGPoint(x: x, y: whole.height)],
+                                    points: [CGPoint(x: x, y: 0), CGPoint(x: x, y: end)],
                                     arrow: .none
                                 ),
                                 style: lineStyle.lifeline,
@@ -347,6 +381,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                             appeared: appeared[row.id] ?? 1,
                             time: time
                         )
+                        .opacity(opacity(row.outer))
                         .clipShape(inside(row.outer))
                         // Drawn in, which fading would only blur.
                         .transition(.identity)
@@ -361,9 +396,19 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     }
 }
 
+/// Where a sequence diagram's participants show.
+public enum SequenceParticipants: Hashable, Sendable {
+    /// Above the timeline.
+    case above
+
+    /// Above the timeline and again below it, each drawn twice. A view in a
+    /// participant that keeps state keeps it separately in each.
+    case aboveAndBelow
+}
+
 /// What becomes of a sequence diagram's timeline when there is no room for it.
 public enum SequenceOverflow: Hashable, Sendable {
-    /// It scrolls between the participants, which stay where they are.
+    /// It scrolls, and the participants stay where they are.
     case scroll
 
     /// All of it is drawn, past the room there is.

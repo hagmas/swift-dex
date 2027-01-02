@@ -29,8 +29,9 @@ import SwiftUI
 public protocol SequenceDiagram {
     /// Who takes part, from the leading side to the trailing one.
     ///
-    /// Any ``Node`` can be one, with a style of its own or without. Each is
-    /// drawn twice, above the timeline and below it.
+    /// Any ``Node`` can be one, with a style of its own or without. They show
+    /// above the timeline, or above and below it — see
+    /// ``SequenceParticipants``.
     @ParticipantBuilder var participants: [any NodeContent] { get }
 
     /// What passes between them, from first to last.
@@ -159,6 +160,16 @@ public struct Message: Sendable {
 /// }
 /// ```
 ///
+/// To point one out in a timeline there is no room for all of, focus on it,
+/// which scrolls it to the middle, and fade the others with ``opacity(_:)``:
+///
+/// ```swift
+/// Phase("Payment", isFocused: step == 2) {
+///     Message(from: .app, to: .api, "POST /pay")
+/// }
+/// .opacity(step == 2 ? 1 : 0.25)
+/// ```
+///
 /// Its look is the ``ClusterStyle`` around the diagram, as a figure's
 /// ``Cluster`` has. It can have one of its own, or change some of the
 /// diagram's, with `clusterStyle`. One with nothing in it that is drawn is not
@@ -169,7 +180,11 @@ public struct Phase: Sendable {
 
     let title: @MainActor @Sendable () -> AnyView
     let isCollapsed: Bool
+    let isFocused: Bool
     let rows: [TimelineRow]
+
+    /// How much of the phase, and of everything in it, shows through.
+    private(set) var opacity: Double = 1
 
     /// Makes the diagram's cluster style the phase's own.
     private(set) var restyle: @Sendable (inout ClusterStyle) -> Void = { _ in }
@@ -179,11 +194,20 @@ public struct Phase: Sendable {
     /// - Parameters:
     ///   - title: Words across the top of the box.
     ///   - isCollapsed: Whether only the title shows.
+    ///   - isFocused: Whether the timeline scrolls for the phase to be in the
+    ///     middle, as it becomes so. Of several, all are, as one: if there is
+    ///     no room for them all, from the start of the first.
     ///   - rows: The messages and phases in it, from first to last.
-    public init(_ title: String, isCollapsed: Bool = false, @TimelineBuilder rows: () -> [TimelineRow]) {
+    public init(
+        _ title: String,
+        isCollapsed: Bool = false,
+        isFocused: Bool = false,
+        @TimelineBuilder rows: () -> [TimelineRow]
+    ) {
         self.name = title
         self.title = { AnyView(Text(title)) }
         self.isCollapsed = isCollapsed
+        self.isFocused = isFocused
         self.rows = rows()
     }
 
@@ -197,17 +221,33 @@ public struct Phase: Sendable {
     ///
     /// - Parameters:
     ///   - isCollapsed: Whether only the title shows.
+    ///   - isFocused: Whether the timeline scrolls for the phase to be in the
+    ///     middle, as it becomes so. Of several, all are, as one: if there is
+    ///     no room for them all, from the start of the first.
     ///   - rows: The messages and phases in it, from first to last.
     ///   - title: What is across the top of the box.
     public init(
         isCollapsed: Bool = false,
+        isFocused: Bool = false,
         @TimelineBuilder rows: () -> [TimelineRow],
         @ViewBuilder title: @escaping @MainActor @Sendable () -> some View
     ) {
         self.name = nil
         self.title = { AnyView(title()) }
         self.isCollapsed = isCollapsed
+        self.isFocused = isFocused
         self.rows = rows()
+    }
+
+    /// The phase, and everything in it, drawn with some of what is behind it
+    /// showing through, from `0`, unseen, to `1`.
+    ///
+    /// It takes the room it did. The lifelines are no part of it, and stay as
+    /// they are.
+    public func opacity(_ opacity: Double) -> Phase {
+        var phase = self
+        phase.opacity *= opacity
+        return phase
     }
 
     /// The phase, drawn in `style` in place of the diagram's cluster style.

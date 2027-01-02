@@ -1,207 +1,265 @@
+import AppKit
 import SwiftUI
 
-/// Shows as much of a timeline as fits, scrolled, and fading out at an edge
-/// there is more past.
+/// How far down a timeline there is no room for all of is shown from.
 ///
-/// `ImageRenderer` leaves out whatever is in a scroll view, so a timeline that
-/// is not on screen is drawn without one, from the top.
+/// Said in what is to show, which ``SequenceLayout`` turns into a distance, so
+/// that moving there is animated as anything else that is laid out is.
+enum TimelinePosition: Equatable {
+    /// From what is focused on, or else from the top.
+    case start
+
+    /// From where a hand has left it, which can be past the end if it was there
+    /// when it was taken hold of.
+    case at(CGFloat, isPastEnd: Bool)
+
+    /// To the end, however far the timeline grows.
+    case end
+
+    /// With these phases in the middle, or from `start` if none of them shows
+    /// any more.
+    case centering(Set<DrawnLineID>, from: CGFloat)
+
+    /// From `start`, but for as far as it takes for these phases to show.
+    case revealing(Set<DrawnLineID>, from: CGFloat)
+}
+
+extension SequenceGeometry {
+    /// How far down the timeline is shown from, through a `viewport` as tall,
+    /// where nothing meant to be seen is put within `fade` of its edges.
+    func offset(at position: TimelinePosition, focused: Set<DrawnLineID>, viewport: CGFloat, fade: CGFloat) -> CGFloat {
+        let end = timelineHeight - viewport
+        guard end > 0.5 else {
+            return 0
+        }
+        func box(_ phases: Set<DrawnLineID>) -> CGRect? {
+            let boxes = phases.compactMap { self.boxes[$0] }
+            return boxes.dropFirst().reduce(boxes.first) { $0?.union($1) }?.insetBy(dx: 0, dy: -fade)
+        }
+        switch position {
+        case .start:
+            return focused.isEmpty ? 0 : offset(at: .centering(focused, from: 0), focused: focused, viewport: viewport, fade: fade)
+        case .at(let offset, let isPastEnd):
+            return isPastEnd ? offset : Swift.min(offset, end)
+        case .end:
+            return end
+        case .centering(let phases, let start):
+            guard let box = box(phases) else {
+                return Swift.min(start, end)
+            }
+            // Past the end if need be, for the last to get there too.
+            return Swift.max(Swift.min(box.midY - viewport / 2, box.minY), 0)
+        case .revealing(let phases, let start):
+            guard let box = box(phases) else {
+                return Swift.min(start, end)
+            }
+            return Swift.min(Swift.max(Swift.min(Swift.max(start, box.maxY - viewport), box.minY), 0), end)
+        }
+    }
+}
+
+/// Shows a timeline through its viewport, fading out at an edge there is more
+/// past, and moves it: as the diagram changes, and by hand.
 struct SequenceScrolling: ViewModifier {
-    /// Whether it is in a scroll view.
-    let scrolls: Bool
+    @Binding var position: TimelinePosition
+
+    /// How far down it is shown from, this frame.
+    let offset: CGFloat
 
     /// How tall the whole timeline is.
     let height: CGFloat
-
     let viewport: CGSize
 
-    /// How far in from an edge the fading reaches, at most.
-    let fade: CGFloat
+    /// How far in from an edge the fading reaches.
+    let reach: CGFloat
+    let rows: Rows
 
-    /// The last row, and how many there are.
-    let last: DrawnLineID?
-    let count: Int
+    @Environment(\.timelineProbe) private var probe
 
-    /// The boxes of the expanded phases, in the timeline.
-    let expanded: [DrawnLineID: CGRect]
-
-    /// How far down the timeline is scrolled.
-    @State private var scrolled: CGFloat = 0
-    @State private var position = ScrollPosition(edge: .top)
-
-    /// Whether to keep to the end of the timeline as it grows: from when a row
-    /// is added there until someone scrolls.
-    @State private var isFollowing = false
-
-    /// The phases that have just expanded, which the timeline moves to show,
-    /// until someone scrolls.
-    @State private var revealed: Set<DrawnLineID> = []
-
-    /// How far down the timeline was scrolled as they expanded.
-    @State private var start: CGFloat = 0
-
-    /// How many times the timeline has set off to show a phase.
-    @State private var reveals = 0
-
-    /// How many times it has got there, which is animated to ``reveals`` for it
-    /// to move there rather than jump.
-    @State private var arrivals = 0
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if scrolls {
-            scrolling(content)
-        }
-        else {
-            content
-                .frame(width: viewport.width, height: viewport.height, alignment: .top)
-                .mask { mask }
-        }
-    }
-
-    private func scrolling(_ content: Content) -> some View {
-        // There before it is needed, so that a timeline outgrowing its room is
-        // followed from the first message that does.
-        ScrollView(.vertical) {
-            content
-        }
-        .scrollIndicators(.never)
-        .scrollBounceBehavior(.basedOnSize)
-        // An arrowhead or an outline may reach past the sides.
-        .scrollClipDisabled()
-        .scrollDisabled(!isCut)
-        .scrollPosition($position)
-        .onScrollPhaseChange { _, phase in
-            if phase == .interacting || phase == .tracking {
-                isFollowing = false
-                revealed = []
-            }
-        }
-        .onScrollGeometryChange(for: CGFloat.self) {
-            $0.contentOffset.y + $0.contentInsets.top
-        } action: { _, offset in
-            scrolled = offset
-        }
-        .frame(width: viewport.width, height: viewport.height)
-        .mask { mask }
-        // Every frame, both on the way there and while the phase grows.
-        .modifier(
-            Revealing(offset: revealingOffset, progress: CGFloat(arrivals), end: CGFloat(reveals), start: start) {
-                position.scrollTo(y: $0)
-            }
-        )
-        .onChange(of: Rows(last: last, count: count, expanded: Set(expanded.keys))) { old, new in
-            let isAddedTo = new.count > old.count && new.last != old.last
-            revealed = isAddedTo ? [] : new.expanded.subtracting(old.expanded)
-            if !revealed.isEmpty {
-                isFollowing = false
-                start = scrolled
-                // Not in the animation: what is in one comes an update
-                // later, and until then it would be there already.
-                reveals += 1
-                withAnimation(.smooth(duration: 0.6)) {
-                    arrivals = reveals
-                }
-            }
-            else if isAddedTo || new.count != old.count || new.last != old.last {
-                isFollowing = isAddedTo
-            }
-            follow(to: height)
-        }
-        // Every frame, while the timeline grows in an animation.
-        .onChange(of: height) { _, height in
-            follow(to: height)
-        }
-    }
-
-    /// How far down to scroll for the phases that have just expanded to show,
-    /// clear of where the timeline fades out: no further than it takes, and to
-    /// the start of what there is no room for all of.
-    private var revealingOffset: CGFloat? {
-        let boxes = revealed.compactMap { expanded[$0] }
-        guard let first = boxes.first else {
-            return nil
-        }
-        let box = boxes.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: 0, dy: -reach)
-        let offset = Swift.min(Swift.max(start, box.maxY - viewport.height), box.minY)
-        let held = Swift.min(Swift.max(offset, 0), Swift.max(height - viewport.height, 0))
-        // Where it is already, scrolling is not to be meddled with.
-        return abs(held - start) < 0.5 ? nil : held
-    }
-
-    private struct Rows: Equatable {
+    /// What has the timeline move as it changes.
+    struct Rows: Equatable {
         let last: DrawnLineID?
         let count: Int
         let expanded: Set<DrawnLineID>
+        let focused: Set<DrawnLineID>
     }
 
-    private func follow(to height: CGFloat) {
-        if isFollowing, height > viewport.height {
-            position.scrollTo(y: height - viewport.height)
+    func body(content: Content) -> some View {
+        content
+            .offset(y: -offset)
+            .frame(width: viewport.width, height: viewport.height, alignment: .top)
+            .mask { mask }
+            // What a mask hides could still be clicked.
+            .contentShape(Rectangle())
+            .modifier(HandScrolling(isEnabled: height > viewport.height + 0.5, height: viewport.height, scroll: scroll))
+            .onChange(of: rows) { old, new in
+                if let next = next(from: old, to: new) {
+                    withAnimation(.smooth(duration: 0.6)) {
+                        position = next
+                    }
+                }
+            }
+            .onAppear {
+                // There already. It is to stay once the focus is taken away.
+                if position == .start, !rows.focused.isEmpty {
+                    position = .centering(rows.focused, from: offset)
+                }
+            }
+            .onChange(of: [offset, height, viewport.height], initial: true) {
+                probe?.offset = offset
+                probe?.offsets.append(offset)
+                probe?.height = height
+                probe?.viewport = viewport.height
+                probe?.scroll = scroll
+            }
+    }
+
+    /// Where to move to as the rows change, or `nil` to stay.
+    private func next(from old: Rows, to new: Rows) -> TimelinePosition? {
+        let isAddedTo = new.count > old.count && new.last != old.last
+        let opened = new.expanded.subtracting(old.expanded)
+        if new.focused != old.focused, !new.focused.isEmpty {
+            return .centering(new.focused, from: offset)
         }
-    }
-
-    /// How far in from an edge the fading reaches.
-    private var reach: CGFloat {
-        Swift.min(fade, viewport.height / 3)
-    }
-
-    /// Whether there is less room than the timeline takes.
-    ///
-    /// Whatever is left of the last pixel is not worth scrolling.
-    private var isCut: Bool {
-        height > viewport.height + 0.5
-    }
-
-    @ViewBuilder private var mask: some View {
-        if isCut {
-            mask(above: scrolled, below: Swift.max(height - viewport.height - scrolled, 0))
+        if isAddedTo {
+            return .end
         }
-        else {
-            // Nothing to hide, and an arrowhead may reach past.
-            Rectangle().padding(-fade)
+        if !opened.isEmpty {
+            return .revealing(opened, from: offset)
         }
+        // Past the end, there may be nothing left to see of a shorter one.
+        if case .at(_, isPastEnd: true) = position, new.count < old.count || new.expanded != old.expanded {
+            return .end
+        }
+        return nil
+    }
+
+    private func scroll(by distance: CGFloat) {
+        // Not past the end, unless it is there already.
+        let end = height - viewport.height
+        let next = Swift.min(Swift.max(offset + distance, 0), Swift.max(end, offset))
+        position = .at(next, isPastEnd: next > end + 0.5)
     }
 
     /// Clear at an edge there is more past, the clearer the more there is.
-    private func mask(above: CGFloat, below: CGFloat) -> some View {
+    private var mask: some View {
         func edge(_ more: CGFloat, from start: UnitPoint, to end: UnitPoint) -> some View {
             let hidden = reach > 0 ? Swift.min(Swift.max(more / reach, 0), 1) : 0
             return LinearGradient(colors: [.black.opacity(1 - hidden), .black], startPoint: start, endPoint: end)
                 .frame(height: reach)
+                // Nothing to hide, and an outline may reach past.
+                .padding(start == .top ? .top : .bottom, hidden > 0 ? 0 : -reach)
         }
 
         return VStack(spacing: 0) {
-            edge(above, from: .top, to: .bottom)
+            edge(offset, from: .top, to: .bottom)
             Rectangle()
-            edge(below, from: .bottom, to: .top)
+            edge(height - viewport.height - offset, from: .bottom, to: .top)
         }
         .padding(.horizontal, -reach)
     }
 }
 
-/// Scrolls from `start` to `offset`, which may move on the way there, as
-/// `progress` is animated to `end`.
-private struct Revealing: ViewModifier, Animatable {
-    /// Where to scroll to, or `nil` to leave the scrolling as it is.
-    let offset: CGFloat?
+/// Takes the scrolling done over a view, in place of a scroll view: one goes no
+/// further than what is in it, and is left out of images.
+///
+/// The events are taken with a local monitor, of which the one added first
+/// hears an event first. Whoever listens for scrolling around a diagram has to
+/// do so after it for the diagram to be scrolled.
+private struct HandScrolling: ViewModifier {
+    let isEnabled: Bool
 
-    /// One short of `end` at the start.
-    var progress: CGFloat
-    let end: CGFloat
-    let start: CGFloat
+    /// How tall the view is, in its own points.
+    let height: CGFloat
+
+    /// Scrolls by so many of the view's points, down if more than none.
     let scroll: (CGFloat) -> Void
 
-    nonisolated var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
+    @State private var hand = ScrollingHand()
 
     func body(content: Content) -> some View {
-        let done = Swift.min(Swift.max(1 - (end - progress), 0), 1)
-        content.onChange(of: offset.map { start + ($0 - start) * done }) { _, offset in
-            if let offset {
-                scroll(offset)
+        let _ = update()
+        content
+            .onContinuousHover { phase in
+                switch phase {
+                case .active: hand.isOver = true
+                case .ended: hand.isOver = false
+                }
             }
+            // A slide is drawn smaller or larger than its points.
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).height
+            } action: {
+                hand.drawnHeight = $0
+            }
+            .onAppear { hand.listen() }
+            .onDisappear { hand.stop() }
+    }
+
+    private func update() {
+        hand.isEnabled = isEnabled
+        hand.height = height
+        hand.scroll = scroll
+    }
+}
+
+/// What a scroll event is answered from: how things are as it comes, rather
+/// than as the monitor was added.
+@MainActor
+final class ScrollingHand {
+    var isOver = false
+    var isEnabled = false
+    var height: CGFloat = 0
+    var drawnHeight: CGFloat = 0
+    var scroll: (CGFloat) -> Void = { _ in }
+
+    private var monitor: Any?
+
+    func listen() {
+        guard monitor == nil else {
+            return
+        }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            self?.takes(event) == true ? nil : event
         }
     }
+
+    func stop() {
+        monitor.map(NSEvent.removeMonitor)
+        monitor = nil
+    }
+
+    // One drawn into an image appears and is never told that it disappears.
+    isolated deinit {
+        stop()
+    }
+
+    private func takes(_ event: NSEvent) -> Bool {
+        guard isOver, isEnabled, height > 0, drawnHeight > 0,
+            // Sideways is for whatever is around it.
+            abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX)
+        else {
+            return false
+        }
+        // A mouse's wheel scrolls by lines, a trackpad by points.
+        let points: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 10
+        scroll(-event.scrollingDeltaY * points * height / drawnHeight)
+        return true
+    }
+}
+
+/// What a test sees of a timeline, and scrolls it with.
+@MainActor
+final class TimelineProbe {
+    var offset: CGFloat = 0
+    var height: CGFloat = 0
+    var viewport: CGFloat = 0
+
+    /// Every place it has been shown from.
+    var offsets: [CGFloat] = []
+    var scroll: (CGFloat) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    @Entry var timelineProbe: TimelineProbe?
 }
