@@ -228,7 +228,7 @@ final class SequenceDiagramTests: XCTestCase {
             }
         }
         let diagram = ClusterStyle.standard.with { $0.cornerRadius = 3 }
-        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).visible.phases
+        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).all.phases
         XCTAssertEqual(phases.map(\.style.cornerRadius), [3, 3])
         XCTAssertEqual(phases.map(\.style.titleSize), [30, ClusterStyle.standard.titleSize])
         XCTAssertEqual(phases.map(\.style.dash), [[5, 5], []])
@@ -244,7 +244,7 @@ final class SequenceDiagramTests: XCTestCase {
             .clusterStyle(ClusterStyle(titleSize: 30))
         }
         let diagram = ClusterStyle.standard.with { $0.cornerRadius = 3 }
-        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).visible.phases
+        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).all.phases
         XCTAssertEqual(phases.map(\.style.cornerRadius), [ClusterStyle.standard.cornerRadius, 3])
         XCTAssertEqual(phases.map(\.style.titleSize), [30, ClusterStyle.standard.titleSize])
     }
@@ -279,11 +279,11 @@ final class SequenceDiagramTests: XCTestCase {
                 }
             }
         }
-        let rows = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard)
-        XCTAssertEqual(rows.visible.messages.map(\.message.label), ["visible"])
-        XCTAssertEqual(rows.visible.phases.map(\.phase.name), ["Expanded", "Collapsed"])
-        XCTAssertEqual(rows.hidden.count, 2)
-        XCTAssertEqual(rows.all.count, 5)
+        let rows = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard).all
+        let visible = rows.filter { !$0.isHidden }
+        XCTAssertEqual(visible.messages.map(\.message.label), ["visible"])
+        XCTAssertEqual(visible.phases.map(\.phase.name), ["Expanded", "Collapsed"])
+        XCTAssertEqual(rows.count, 5)
     }
 
     func testTheSameMessageInAnotherBranchIsAnother() {

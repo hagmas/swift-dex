@@ -100,10 +100,10 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     private var content: some View {
         let participants = diagram.participants.uniqued()
         let rows = ResolvedRow.rows(of: diagram.timeline, among: participants.map(\.id), in: lineStyle, clusterStyle)
-        let visible = rows.visible
+        let all = rows.all
+        let visible = all.filter { !$0.isHidden }
         let messages = visible.messages
         let phases = visible.phases
-        let all = rows.all
         let _ = figureAnimation == nil ? () : phaseTracker.note(messages.map(\.id))
 
         // Cut down to the room there is, if that is less than it takes.
@@ -141,7 +141,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             }
             // Measured still, for the participants to stay where they are as
             // a phase expands.
-            ForEach(rows.hidden) { row in
+            ForEach(all.filter(\.isHidden)) { row in
                 RowWords(row: row)
                     .hidden()
                     .layoutValue(key: SequencePartKey.self, value: .hidden(row.id))
