@@ -56,7 +56,7 @@ struct FetchingView: View {
 }
 ```
 
-<!-- L5: The view asks the model, which has a cache and a server -->
+![The view asks the model, which has a cache and a server](https://github.com/user-attachments/assets/8fd31630-42ef-4cb7-b856-33172ed993b3)
 
 There are no coordinates. SwiftUI lays out the nodes, and the lines find their way between them.
 
@@ -105,7 +105,7 @@ struct SyncingView: View {
 }
 ```
 
-<!-- L8: A phone and the cloud, with a line between them -->
+![A phone and the cloud, with a line between them](https://github.com/user-attachments/assets/cf625980-f3fb-46b4-9c6e-9885eb0ca580)
 
 A node can hold a whole figure, with a `FigureView` in its `body`.
 
@@ -155,7 +155,7 @@ struct BackendView: View {
 }
 ```
 
-<!-- L6: The app right above the server it calls, in a box with its cache -->
+![The app right above the server it calls, in a box with its cache](https://github.com/user-attachments/assets/931d7271-9dce-48ec-bf83-6873ff6a5340)
 
 `Row` has `.rowSpine` for the same.
 
@@ -203,7 +203,7 @@ struct RetryingView: View {
 }
 ```
 
-<!-- L7: Lines that branch, gather, go around, and loop, at right angles -->
+![Lines that branch, gather, go around, and loop, at right angles](https://github.com/user-attachments/assets/1d725eda-248f-4145-9967-45503ae3caa6)
 
 `FigureView`'s `routing` is how every line goes: `.straight`, `.orthogonal` with right angles, or `.curved`. A single line can have its own.
 
@@ -283,7 +283,7 @@ struct GrowingView: View {
 }
 ```
 
-<!-- L3: The server fades in, a line is drawn to it, and it goes again -->
+![The server fades in, a line is drawn to it, and it goes again](https://github.com/user-attachments/assets/a3f8c2fd-9fde-456a-87ba-579b18c293d9)
 
 A line to a node that is not there is not drawn, so `lines` needs no `if`.
 
