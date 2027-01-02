@@ -17,7 +17,7 @@ import SwiftUI
 /// to with ``SequenceParticipants/aboveAndBelow``. A timeline there is no room
 /// for scrolls, fading out where there is more of it. It follows a message
 /// added at its end, moves to show a phase that expands, and brings one that is
-/// focused on to the middle. To have the whole of it drawn regardless, past the room there is,
+/// focused on to the middle, in the animation the diagram is changed in. To have the whole of it drawn regardless, past the room there is,
 /// say ``SequenceOverflow/visible``.
 ///
 /// Asked to appear in phases with ``SwiftUICore/View/figureAnimation(_:)``, it
@@ -46,7 +46,11 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     /// messages appearing in phases wait for — see ``LinePhaseTracker``.
     @State private var finished = 0
     @State private var phaseTracker = LinePhaseTracker()
-    @State private var position = TimelinePosition.start
+    @State private var timelineTracker = TimelineTracker()
+
+    /// How many times the timeline has been scrolled by hand, for it to be drawn
+    /// again each time.
+    @State private var scrolls = 0
 
     /// Draws a diagram.
     ///
@@ -100,16 +104,24 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     private var content: some View {
         let participants = diagram.participants.uniqued()
         let rows = ResolvedRow.rows(of: diagram.timeline, among: participants.map(\.id), in: lineStyle, clusterStyle)
-        let visible = rows.visible
+        let all = rows.all
+        let visible = all.filter { !$0.isHidden }
         let messages = visible.messages
         let phases = visible.phases
-        let all = rows.all
         let _ = figureAnimation == nil ? () : phaseTracker.note(messages.map(\.id))
 
         // Cut down to the room there is, if that is less than it takes.
         let isCut = overflow == .scroll && !figureIsWhole && !isInsideFigure
 
-        let focused = Set(phases.filter(\.phase.isFocused).map(\.id))
+        let _ = scrolls
+        let _ = timelineTracker.note(
+            TimelineTracker.Rows(
+                last: all.last?.id,
+                count: all.count,
+                expanded: Set(phases.filter { !$0.isCollapsed }.map(\.id)),
+                focused: Set(phases.filter(\.phase.isFocused).map(\.id))
+            )
+        )
         let fade = lineStyle.labelFontSize * 3
 
         return SequenceLayout(
@@ -119,8 +131,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             rowSpacing: rowSpacing,
             shown: shown,
             isCut: isCut,
-            position: position,
-            focused: focused,
+            position: timelineTracker.position,
             fade: fade
         ) {
             ForEach(participants, id: \.id) { participant in
@@ -141,7 +152,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             }
             // Measured still, for the participants to stay where they are as
             // a phase expands.
-            ForEach(rows.hidden) { row in
+            ForEach(all.filter(\.isHidden)) { row in
                 RowWords(row: row)
                     .hidden()
                     .layoutValue(key: SequencePartKey.self, value: .hidden(row.id))
@@ -154,7 +165,7 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             }
             Color.clear.sequencePart(.viewport)
             Color.clear.sequencePart(.timeline)
-            Color.clear.sequencePart(.offset)
+            Color.clear.sequencePart(.ahead)
             Color.clear
                 .onGeometryChange(for: CGSize.self) {
                     $0.size
@@ -196,7 +207,9 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
             GeometryReader { proxy in
                 let places = marks.sequence.mapValues { proxy[$0] }
                 if let viewport = places[.viewport], let whole = places[.timeline] {
-                    let offset = offset(in: places)
+                    let ahead = (places[.ahead] ?? whole).offsetBy(dx: 0, dy: -whole.minY)
+                    let offset = offset(ahead)
+                    let _ = timelineTracker.offset = offset
                     SequenceTimeline(
                         participants: participants.map(\.id),
                         messages: messages,
@@ -210,17 +223,14 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
                     .frame(width: whole.width, height: whole.height)
                     .modifier(
                         SequenceScrolling(
-                            position: $position,
                             offset: offset,
                             height: whole.height,
                             viewport: viewport.size,
                             reach: Swift.min(fade, viewport.height / 3),
-                            rows: SequenceScrolling.Rows(
-                                last: all.last?.id,
-                                count: all.count,
-                                expanded: Set(phases.filter { !$0.isCollapsed }.map(\.id)),
-                                focused: focused
-                            )
+                            scroll: {
+                                timelineTracker.scroll(by: $0, upTo: ahead.maxY)
+                                scrolls += 1
+                            }
                         )
                     )
                     .position(x: viewport.midX, y: viewport.midY)
@@ -241,15 +251,15 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
         }
     }
 
-    /// How far down the timeline is shown from, this frame.
-    private func offset(in places: [SequencePart: CGRect]) -> CGFloat {
+    /// How far down the timeline is shown from, this frame, given what is
+    /// `ahead` of there.
+    private func offset(_ ahead: CGRect) -> CGFloat {
         // Under someone's hand it is where they have it: what is left of a move
         // they took hold of it in would still be added to where it is laid out.
-        if case .at(let offset, let isPastEnd) = position {
-            let end = (places[.timeline]?.height ?? 0) - (places[.viewport]?.height ?? 0)
-            return isPastEnd ? offset : Swift.min(offset, Swift.max(end, 0))
+        if case .at(let offset) = timelineTracker.position {
+            return Swift.min(offset, ahead.maxY)
         }
-        return (places[.offset]?.minY ?? 0) - (places[.timeline]?.minY ?? 0)
+        return ahead.minY
     }
 
     private func head(_ participant: any NodeContent) -> AnyView {

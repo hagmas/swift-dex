@@ -21,8 +21,9 @@ enum SequencePart: Hashable {
     /// The whole timeline, were there room for it.
     case timeline
 
-    /// Where the top of the viewport is on the timeline.
-    case offset
+    /// What of the timeline can still be moved through: from where the top of
+    /// the viewport is, to the furthest down it goes.
+    case ahead
 
     /// The whole diagram, were there room for it.
     case diagram
@@ -290,7 +291,8 @@ struct SequenceLayout: Layout {
 
     /// How far down the timeline is shown from.
     let position: TimelinePosition
-    let focused: Set<DrawnLineID>
+
+    /// How near an edge nothing meant to be seen is put.
     let fade: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -330,13 +332,10 @@ struct SequenceLayout: Layout {
         place(.viewport, in: CGRect(x: bounds.minX, y: top, width: geometry.width, height: viewport))
         // Told apart from where the rows are, which grow in the animation they
         // are changed in while this moves in its own.
-        let offset = geometry.offset(
-            at: position,
-            focused: focused,
-            viewport: viewport,
-            fade: Swift.min(fade, viewport / 3)
-        )
-        place(.offset, in: CGRect(x: bounds.minX, y: top + offset, width: 0, height: 0))
+        let fade = Swift.min(fade, viewport / 3)
+        let offset = geometry.offset(at: position, viewport: viewport, fade: fade)
+        let furthest = geometry.furthest(viewport: viewport, fade: fade)
+        place(.ahead, in: CGRect(x: bounds.minX, y: top + offset, width: 0, height: furthest - offset))
         place(.timeline, in: CGRect(x: bounds.minX, y: top, width: geometry.width, height: geometry.timelineHeight))
         place(.diagram, in: CGRect(x: bounds.minX, y: bounds.minY, width: geometry.width, height: geometry.timelineHeight + heads))
     }

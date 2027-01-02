@@ -20,7 +20,8 @@ enum ResolvedRow {
         func resolve(
             _ rows: [TimelineRow],
             in place: [LineKey.Step],
-            inside outer: [DrawnLineID]
+            inside outer: [DrawnLineID],
+            isHidden: Bool
         ) -> [ResolvedRow] {
             rows.compactMap { row in
                 let key = row.key(in: place)
@@ -33,17 +34,19 @@ enum ResolvedRow {
                         return nil
                     }
                     let style = message.style(in: lineStyle)
-                    return .message(ResolvedMessage(id: id, message: message, from: from, to: to, outer: outer, style: style))
+                    return .message(ResolvedMessage(id: id, message: message, from: from, to: to, outer: outer, isHidden: isHidden, style: style))
                 case .phase(let phase):
-                    let inside = resolve(phase.rows, in: key.place, inside: outer + [id])
+                    let inside = resolve(phase.rows, in: key.place, inside: outer + [id], isHidden: isHidden || phase.isCollapsed)
                     guard !inside.isEmpty else {
                         return nil
                     }
-                    return .phase(ResolvedPhase(id: id, phase: phase, rows: inside, outer: outer, style: phase.style(in: clusterStyle)))
+                    return .phase(
+                        ResolvedPhase(id: id, phase: phase, rows: inside, outer: outer, isHidden: isHidden, style: phase.style(in: clusterStyle))
+                    )
                 }
             }
         }
-        return resolve(timeline, in: [], inside: [])
+        return resolve(timeline, in: [], inside: [], isHidden: false)
     }
 
     /// What the layout needs to know of the row.
@@ -56,23 +59,12 @@ enum ResolvedRow {
 }
 
 extension [ResolvedRow] {
-    /// The rows that show, those in expanded phases among them, from first to
-    /// last, each phase before those in it.
-    var visible: [ResolvedRow] {
+    /// Every row, whether it shows or not, each phase before those in it.
+    var all: [ResolvedRow] {
         flatMap { row -> [ResolvedRow] in
             switch row {
             case .message: [row]
-            case .phase(let phase): [row] + (phase.isCollapsed ? [] : phase.rows.visible)
-            }
-        }
-    }
-
-    /// The rows in collapsed phases, which do not show.
-    var hidden: [ResolvedRow] {
-        flatMap { row -> [ResolvedRow] in
-            switch row {
-            case .message: []
-            case .phase(let phase): phase.isCollapsed ? phase.rows.all : phase.rows.hidden
+            case .phase(let phase): [row] + phase.rows.all
             }
         }
     }
@@ -100,16 +92,6 @@ extension [ResolvedRow] {
             }
         }
     }
-
-    /// Every row, whether it shows or not, each phase before those in it.
-    var all: [ResolvedRow] {
-        flatMap { row -> [ResolvedRow] in
-            switch row {
-            case .message: [row]
-            case .phase(let phase): [row] + phase.rows.all
-            }
-        }
-    }
 }
 
 extension ResolvedRow: Identifiable {
@@ -117,6 +99,14 @@ extension ResolvedRow: Identifiable {
         switch self {
         case .message(let message): message.id
         case .phase(let phase): phase.id
+        }
+    }
+
+    /// Whether it is in a collapsed phase, and so does not show.
+    var isHidden: Bool {
+        switch self {
+        case .message(let message): message.isHidden
+        case .phase(let phase): phase.isHidden
         }
     }
 }
@@ -129,6 +119,9 @@ struct ResolvedPhase: Identifiable {
 
     /// The phases it is in, from the outermost in.
     let outer: [DrawnLineID]
+
+    /// Whether any of those is collapsed.
+    let isHidden: Bool
 
     let style: ClusterStyle
 
@@ -159,6 +152,9 @@ struct ResolvedMessage: Identifiable {
 
     /// The phases it is in, from the outermost in.
     let outer: [DrawnLineID]
+
+    /// Whether any of those is collapsed.
+    let isHidden: Bool
 
     let style: LineStyle
 

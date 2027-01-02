@@ -228,7 +228,7 @@ final class SequenceDiagramTests: XCTestCase {
             }
         }
         let diagram = ClusterStyle.standard.with { $0.cornerRadius = 3 }
-        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).visible.phases
+        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).all.phases
         XCTAssertEqual(phases.map(\.style.cornerRadius), [3, 3])
         XCTAssertEqual(phases.map(\.style.titleSize), [30, ClusterStyle.standard.titleSize])
         XCTAssertEqual(phases.map(\.style.dash), [[5, 5], []])
@@ -244,7 +244,7 @@ final class SequenceDiagramTests: XCTestCase {
             .clusterStyle(ClusterStyle(titleSize: 30))
         }
         let diagram = ClusterStyle.standard.with { $0.cornerRadius = 3 }
-        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).visible.phases
+        let phases = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard, diagram).all.phases
         XCTAssertEqual(phases.map(\.style.cornerRadius), [ClusterStyle.standard.cornerRadius, 3])
         XCTAssertEqual(phases.map(\.style.titleSize), [30, ClusterStyle.standard.titleSize])
     }
@@ -279,11 +279,11 @@ final class SequenceDiagramTests: XCTestCase {
                 }
             }
         }
-        let rows = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard)
-        XCTAssertEqual(rows.visible.messages.map(\.message.label), ["visible"])
-        XCTAssertEqual(rows.visible.phases.map(\.phase.name), ["Expanded", "Collapsed"])
-        XCTAssertEqual(rows.hidden.count, 2)
-        XCTAssertEqual(rows.all.count, 5)
+        let rows = ResolvedRow.rows(of: timeline, among: [.a, .b], in: .standard).all
+        let visible = rows.filter { !$0.isHidden }
+        XCTAssertEqual(visible.messages.map(\.message.label), ["visible"])
+        XCTAssertEqual(visible.phases.map(\.phase.name), ["Expanded", "Collapsed"])
+        XCTAssertEqual(rows.count, 5)
     }
 
     func testTheSameMessageInAnotherBranchIsAnother() {
@@ -856,15 +856,18 @@ final class SequenceScrollingTests: XCTestCase {
     }
 
     func testItIsMovedByHand() async throws {
-        try await withFocus([]) { _, _ in
-            let end = self.probe.height - self.probe.viewport
+        try await withFocus([]) { model, middle in
             try await self.scrollByHand(50)
             try await self.scrollByHand(30)
             XCTAssertEqual(self.probe.offset, 80, accuracy: 0.5)
             try await self.scrollByHand(-500)
             XCTAssertEqual(self.probe.offset, 0, accuracy: 0.5)
+            // As far as the last phase would go if it were focused on.
             try await self.scrollByHand(5000)
-            XCTAssertEqual(self.probe.offset, end, accuracy: 0.5)
+            let furthest = self.probe.offset
+            model.focus = [9]
+            _ = try await middle()
+            XCTAssertEqual(self.probe.offset, furthest, accuracy: 0.5)
         }
     }
 
@@ -884,7 +887,9 @@ final class SequenceScrollingTests: XCTestCase {
 
     func testTakenHoldOfOnItsWayItStaysInTheHand() async throws {
         try await withFocus([9]) { model, _ in
-            model.focus = [2]
+            withAnimation(.smooth(duration: 0.6)) {
+                model.focus = [2]
+            }
             try await Task.sleep(for: .milliseconds(150))
             let held = self.probe.offset
             self.probe.offsets = []
@@ -905,7 +910,23 @@ final class SequenceScrollingTests: XCTestCase {
         }
     }
 
-    func testItIsAtTheEndOfWhatIsLeftOnceAPhaseCollapses() async throws {
+    func testItMovesInTheAnimationTheFocusIsChangedIn() async throws {
+        try await withFocus([2]) { model, _ in
+            let start = self.probe.offset
+            withAnimation(.linear(duration: 2)) {
+                model.focus = [8]
+            }
+            try await Task.sleep(for: .milliseconds(700))
+            let partway = self.probe.offset - start
+            try await Task.sleep(for: .milliseconds(1800))
+            let whole = self.probe.offset - start
+            XCTAssertGreaterThan(whole, 300)
+            XCTAssertGreaterThan(partway, whole * 0.05)
+            XCTAssertLessThan(partway, whole * 0.8)
+        }
+    }
+
+    func testItIsNoFurtherThanWhatIsLeftOnceAPhaseCollapses() async throws {
         let model = Expanding()
         model.isCollapsed = false
         let window = window(of: BetweenHost(model: model, before: 20, after: 0))
@@ -916,6 +937,9 @@ final class SequenceScrollingTests: XCTestCase {
         model.isCollapsed = true
         try await Task.sleep(for: .milliseconds(900))
         XCTAssertLessThan(probe.height, before)
-        XCTAssertEqual(probe.offset, probe.height - probe.viewport, accuracy: 1)
+        // There is nowhere further down to go.
+        let offset = probe.offset
+        try await scrollByHand(5000)
+        XCTAssertEqual(probe.offset, offset, accuracy: 0.5)
     }
 }
