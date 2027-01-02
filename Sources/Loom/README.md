@@ -50,13 +50,17 @@ extension NodeID {
 struct FetchingView: View {
     var body: some View {
         FigureView(Fetching(), routing: .orthogonal)
+            .nodeStyle(.frosty(.soda))
+            .lineStyle(.iceCandy(cornerRadius: 6))
     }
 }
 ```
 
-![The view asks the model, which has a cache and a server](https://github.com/user-attachments/assets/f8c32e44-bee7-4f7d-906c-26a059861f1d)
+<!-- L5: The view asks the model, which has a cache and a server -->
 
 There are no coordinates. SwiftUI lays out the nodes, and the lines find their way between them.
+
+The two styles, `.frosty` and `.iceCandy`, are not Loom's but [Loom Lab's](../../Examples/LoomLab/Sources/LoomLab/Theme), and most of the pictures on this page use them. Copy them, or make [your own](#style). Without the two lines, the figure is drawn in black and white.
 
 ## Nodes
 
@@ -83,6 +87,7 @@ struct Syncing: Figure {
         Row(spacing: 120) {
             ServiceNode(id: .view, name: "Phone", icon: "iphone")
             ServiceNode(id: .server, name: "Cloud", icon: "cloud")
+                .nodeStyle(.frosty(.orange))
         }
     }
 
@@ -90,9 +95,17 @@ struct Syncing: Figure {
         Line(from: .view, to: .server, label: "syncs", arrow: .both)
     }
 }
+
+struct SyncingView: View {
+    var body: some View {
+        FigureView(Syncing())
+            .nodeStyle(.frosty(.soda))
+            .lineStyle(.iceCandy(cornerRadius: 6))
+    }
+}
 ```
 
-![A phone and the cloud, with a line between them](https://github.com/user-attachments/assets/c1c1390d-ad0d-4aad-9201-3680e18fb0ba)
+<!-- L8: A phone and the cloud, with a line between them -->
 
 A node can hold a whole figure, with a `FigureView` in its `body`.
 
@@ -119,6 +132,7 @@ struct Backend: Figure {
                     TextNode(.cache, title: "Cache")
                 }
             }
+            .clusterStyle(.frosty(.grape))
         }
     }
 
@@ -131,9 +145,17 @@ struct Backend: Figure {
 extension NodeID {
     static let backend = NodeID("backend")
 }
+
+struct BackendView: View {
+    var body: some View {
+        FigureView(Backend(), routing: .orthogonal)
+            .nodeStyle(.frosty(.soda))
+            .lineStyle(.iceCandy(cornerRadius: 6))
+    }
+}
 ```
 
-![The app right above the server it calls, in a box with its cache](https://github.com/user-attachments/assets/ca77c6c5-d115-42e9-adc0-c9342bd06d2c)
+<!-- L6: The app right above the server it calls, in a box with its cache -->
 
 `Row` has `.rowSpine` for the same.
 
@@ -150,6 +172,7 @@ struct Retrying: Figure {
                     TextNode(.cache, title: "Cache")
                 }
                 TextNode(.server, title: "Server")
+                    .nodeStyle(.frosty(.orange))
             }
             Waypoint(.detour, axis: .horizontal)
         }
@@ -170,9 +193,17 @@ struct Retrying: Figure {
 extension NodeID {
     static let detour = NodeID("detour")
 }
+
+struct RetryingView: View {
+    var body: some View {
+        FigureView(Retrying(), routing: .orthogonal)
+            .nodeStyle(.frosty(.soda))
+            .lineStyle(.iceCandy(cornerRadius: 6))
+    }
+}
 ```
 
-![Lines that branch, gather, go around, and loop, at right angles](https://github.com/user-attachments/assets/772e27a2-c17f-42f7-88a2-2e24a1c9acf1)
+<!-- L7: Lines that branch, gather, go around, and loop, at right angles -->
 
 `FigureView`'s `routing` is how every line goes: `.straight`, `.orthogonal` with right angles, or `.curved`. A single line can have its own.
 
@@ -225,6 +256,7 @@ struct Growing: Figure {
             TextNode(.model, title: "Model")
             if showsServer {
                 TextNode(.server, title: "Server")
+                    .nodeStyle(.frosty(.orange))
             }
         }
     }
@@ -239,6 +271,8 @@ struct GrowingView: View {
 
     var body: some View {
         FigureView(Growing(showsServer: showsServer))
+            .nodeStyle(.frosty(.soda))
+            .lineStyle(.iceCandy(cornerRadius: 6))
             .figureAnimation(.phased)
             .onTapGesture {
                 withAnimation(.bouncy) {
@@ -249,7 +283,7 @@ struct GrowingView: View {
 }
 ```
 
-![The server fades in, a line is drawn to it, and it goes again](https://github.com/user-attachments/assets/5a3a2e29-9735-46e5-b075-f2a9a65e6c27)
+<!-- L3: The server fades in, a line is drawn to it, and it goes again -->
 
 A line to a node that is not there is not drawn, so `lines` needs no `if`.
 
@@ -296,8 +330,6 @@ struct CheckoutView: View {
 ```
 
 ![Three participants, and the messages between them, replies dashed](https://github.com/user-attachments/assets/a4399dd7-69ee-447e-bde1-88af7e734b41)
-
-The styles here, such as `.frosty(.soda)`, are not Loom's but [Loom Lab's](../../Examples/LoomLab/Sources/LoomLab/Theme), to copy or to make your own after.
 
 - **Participants** can be any `Node`, and are styled as nodes are, with `nodeStyle`, around the diagram or on one of them. `SequenceDiagramView(Checkout(), participants: .aboveAndBelow)` shows them again below the timeline. Each is then drawn twice, and a view in one that keeps `@State` keeps it separately in each.
 - **Messages** take the `lineStyle` around the diagram. A message can change it for itself, as `reply` does above, or be given a `style` of its own in its place.
