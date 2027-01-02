@@ -5,7 +5,7 @@ import SwiftUI
 /// participants.
 ///
 /// It grows with each step until there is no room for all of it, and then
-/// scrolls between its participants.
+/// scrolls to what the step added last.
 struct SequenceScenario: Scenario {
     static let name = "Sequence"
     static let steps = 4
@@ -45,28 +45,33 @@ private struct Order: SequenceDiagram {
     var timeline: [TimelineRow] {
         Message(from: .customer, to: .app, "Open")
         Message(from: .app, to: .orders, "GET /cart")
-        reply(from: .orders, to: .app, "3 items")
+        reply(from: .orders, to: .app, "3 items").id(0)
         if step >= 1 {
             Message(from: .customer, to: .app, "Buy")
             Message(from: .app, to: .orders, "POST /orders")
-            Message(from: .orders, to: .orders, "Check the stock")
+            Message(from: .orders, to: .orders, "Check the stock").id(1)
         }
         if step >= 2 {
             Message(from: .orders, to: .bank, "Charge the card")
             Message(from: .bank, to: .bank, "Look for fraud")
-            reply(from: .bank, to: .orders, "Paid")
+            reply(from: .bank, to: .orders, "Paid").id(2)
         }
         if step >= 3 {
             reply(from: .orders, to: .app, "201 Created")
             reply(from: .app, to: .customer, "Thank you")
-            Message(from: .orders, to: .orders, "Pack")
+            Message(from: .orders, to: .orders, "Pack").id(3)
         }
         if step >= 4 {
             Message(from: .orders, to: .customer, "On its way, with a link to follow it by")
             Message(from: .customer, to: .app, "Open")
             Message(from: .app, to: .orders, "GET /orders/42")
-            reply(from: .orders, to: .app, "Two streets away")
+            reply(from: .orders, to: .app, "Two streets away").id(4)
         }
+    }
+
+    /// The last of what the step added.
+    var scrollTarget: TimelineTarget? {
+        TimelineTarget(step, anchor: .bottom)
     }
 
     /// An answer, drawn as this diagram draws them: dashed.

@@ -102,6 +102,14 @@ extension ResolvedRow: Identifiable {
         }
     }
 
+    /// What it is scrolled to by, if it is to be.
+    var scrollID: RowID? {
+        switch self {
+        case .message(let message): message.message.id
+        case .phase(let phase): phase.phase.id
+        }
+    }
+
     /// Whether it is in a collapsed phase, and so does not show.
     var isHidden: Bool {
         switch self {

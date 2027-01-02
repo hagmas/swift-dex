@@ -405,9 +405,9 @@ Phase(isCollapsed: isDeliveryCollapsed) {
 
 ### A long timeline
 
-When there is no room for all of the timeline, it scrolls, and the participants stay. It follows a message added at its end, and moves to show a phase that expands.
+When there is no room for all of the timeline, it scrolls by hand, and the participants stay. It moves by itself only to the diagram's `scrollTarget`: a row you gave an `id`, and the `anchor` to line it up by, the middle unless you say otherwise.
 
-To point a phase out, focus on it, which brings it to the middle, and fade the others:
+To point a phase out, scroll to it, and fade the others:
 
 ```swift
 struct Story: SequenceDiagram {
@@ -434,13 +434,18 @@ struct Story: SequenceDiagram {
         }
     }
 
+    var scrollTarget: TimelineTarget? {
+        TimelineTarget(step)
+    }
+
     func part(
         _ number: Int,
         _ title: String,
         _ flavor: IceCandy.Flavor,
         @TimelineBuilder rows: () -> [TimelineRow]
     ) -> Phase {
-        Phase(title, isFocused: step == number, rows: rows)
+        Phase(title, rows: rows)
+            .id(number)
             .clusterStyle(.dotted(flavor))
             .opacity(step == number ? 1 : 0.25)
     }
@@ -458,9 +463,10 @@ struct StoryView: View {
 
 ![The payment in the middle of the timeline, with the order above it and the delivery below it faint](https://github.com/user-attachments/assets/9a1ae1c5-08da-4f05-b31b-2a83ef7c2856)
 
-- The timeline moves in the animation the focus is changed in. It can then be scrolled by hand, and stays where it is left until the focus changes.
-- The first phase and the last get to the middle too, past the ends of the timeline. To have a diagram open with its first phase there, rather than move down to it, focus on it from the start.
-- Several phases that are focused on are brought to the middle as one, from the start of the first if there is no room for them all.
+- The timeline moves in the animation the target is changed in, and keeps the target in its place as what is around it changes. It can then be scrolled by hand, and stays where it is left until the target changes.
+- Adding a message or expanding a phase does not scroll to it. To show what was just added, make it the target: `TimelineTarget(step, anchor: .bottom)`, with the last message of each step given that step's `id`.
+- Any `Hashable` value is an `id`, and only what is scrolled to needs one.
+- The first row and the last get to the middle too, past the ends of the timeline. To have a diagram open with its first phase there, rather than move down to it, make it the target from the start.
 - `SequenceDiagramView(Story(step: 2), overflow: .visible)` scrolls nothing, and draws all of the timeline past the room there is. `FigureRenderer` draws all of it too.
 
 ## On a slide

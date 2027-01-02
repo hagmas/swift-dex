@@ -80,6 +80,9 @@ struct SequenceGeometry {
     /// Where the box of each phase that shows goes, measured likewise.
     private(set) var boxes: [DrawnLineID: CGRect] = [:]
 
+    /// From where to where each row that shows goes, down the timeline.
+    private(set) var extents: [DrawnLineID: ClosedRange<CGFloat>] = [:]
+
     private(set) var width: CGFloat = 0
     private(set) var timelineHeight: CGFloat = 0
 
@@ -185,11 +188,14 @@ struct SequenceGeometry {
             if index > 0 {
                 y += rowSpacing
             }
+            let start = y
             switch row {
             case .message(let id, let arrow):
-                y = place(id, arrow, from: y)
+                y = place(id, arrow, from: start)
+                extents[id] = start...y
             case .phase(let id, let box):
-                y = place(id, box, across: reach(of: row), from: y)
+                y = place(id, box, across: reach(of: row), from: start)
+                extents[id] = start...y
             }
         }
         return y
@@ -336,7 +342,7 @@ struct SequenceLayout: Layout {
         // are changed in while this moves in its own.
         let fade = Swift.min(fade, viewport / 3)
         let offset = geometry.offset(at: position, viewport: viewport, fade: fade)
-        let reach = geometry.reach(viewport: viewport, fade: fade)
+        let reach = geometry.reach(at: position, viewport: viewport, fade: fade)
         place(.offset, in: CGRect(x: bounds.minX, y: top + offset, width: 0, height: 0))
         place(
             .reach,

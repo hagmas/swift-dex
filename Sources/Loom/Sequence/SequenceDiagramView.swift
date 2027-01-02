@@ -15,10 +15,9 @@ import SwiftUI
 ///
 /// The participants always show, above the timeline, and below it too if asked
 /// to with ``SequenceParticipants/aboveAndBelow``. A timeline there is no room
-/// for scrolls, fading out where there is more of it. It follows a message
-/// added at its end, moves to show a phase that expands, and brings one that is
-/// focused on to the middle, in the animation the diagram is changed in. To have the whole of it drawn regardless, past the room there is,
-/// say ``SequenceOverflow/visible``.
+/// for scrolls by hand, fading out where there is more of it, and to the
+/// diagram's ``SequenceDiagram/scrollTarget``. To have the whole of it drawn
+/// regardless, past the room there is, say ``SequenceOverflow/visible``.
 ///
 /// Asked to appear in phases with ``SwiftUICore/View/figureAnimation(_:)``, it
 /// makes room for a new message first, and draws the message in once there is.
@@ -115,12 +114,10 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
 
         let _ = scrolls
         let _ = timelineTracker.note(
-            TimelineTracker.Rows(
-                last: all.last?.id,
-                count: all.count,
-                expanded: Set(phases.filter { !$0.isCollapsed }.map(\.id)),
-                focused: Set(phases.filter(\.phase.isFocused).map(\.id))
-            )
+            diagram.scrollTarget.flatMap { target in
+                visible.first { $0.scrollID == target.id }
+                    .map { TimelinePosition.Target(row: $0.id, anchor: target.anchor.y) }
+            }
         )
         let fade = lineStyle.labelFontSize * 3
 
@@ -255,8 +252,8 @@ public struct SequenceDiagramView<Content: SequenceDiagram>: View {
     private func offset(in places: [SequencePart: CGRect]) -> CGFloat {
         // Under someone's hand it is where they have it: what is left of a move
         // they took hold of it in would still be added to where it is laid out.
-        if case .at(let offset) = timelineTracker.position {
-            return offset.clamped(to: reach(in: places))
+        if let held = timelineTracker.position.held {
+            return held.clamped(to: reach(in: places))
         }
         return (places[.offset]?.minY ?? 0) - (places[.timeline]?.minY ?? 0)
     }

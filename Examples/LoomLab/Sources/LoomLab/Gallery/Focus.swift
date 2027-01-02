@@ -3,8 +3,8 @@ import SwiftUI
 
 /// A parcel sent back, in phases there is no room for all of.
 ///
-/// After the whole of it, each step focuses on the next phase, which scrolls to
-/// the middle, and fades the others.
+/// After the whole of it, each step scrolls to the next phase, to have it in the
+/// middle, and fades the others.
 struct FocusScenario: Scenario {
     static let name = "Focus"
     static let steps = 4
@@ -56,8 +56,13 @@ private struct Return: SequenceDiagram {
         }
     }
 
+    var scrollTarget: TimelineTarget? {
+        TimelineTarget(focus)
+    }
+
     private func phase(_ number: Int, _ title: String, @TimelineBuilder rows: () -> [TimelineRow]) -> Phase {
-        Phase(title, isFocused: focus == number, rows: rows)
+        Phase(title, rows: rows)
+            .id(number)
             .opacity(focus == 0 || focus == number ? 1 : 0.25)
     }
 }

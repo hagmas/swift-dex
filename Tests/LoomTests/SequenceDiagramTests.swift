@@ -497,20 +497,20 @@ final class SequenceScrollingTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(100))
     }
 
-    func testItStartsAtTheStartAndFollowsWhatIsAdded() async throws {
+    func testItStaysWhereItIsAsAMessageIsAdded() async throws {
         let model = Model()
         let window = window(of: Host(model: model))
         defer { window.close() }
 
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(probe.offset, 0, accuracy: 1)
-        // What is under the pointer there is what scrolls.
-
-        model.messages += 1
-        try await Task.sleep(for: .milliseconds(1800))
         let height = probe.height
         XCTAssertGreaterThan(height, 300)
-        XCTAssertEqual(probe.offset + probe.viewport, height, accuracy: 1)
+
+        model.messages += 1
+        try await Task.sleep(for: .milliseconds(900))
+        XCTAssertGreaterThan(probe.height, height)
+        XCTAssertEqual(probe.offset, 0, accuracy: 1)
     }
 
     @Observable
@@ -633,37 +633,22 @@ final class SequenceScrollingTests: XCTestCase {
         }
     }
 
-    /// What shows of the timeline once the phase has expanded, and how tall the
-    /// whole of it is.
-    private func shown(before: Int, after: Int) async throws -> (CGRect, height: CGFloat) {
+    func testItStaysWhereItIsAsAPhaseExpandsAndCollapses() async throws {
         let model = Expanding()
-        let window = window(of: BetweenHost(model: model, before: before, after: after))
+        let window = window(of: BetweenHost(model: model, before: 20, after: 20))
         defer { window.close() }
-
         try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(probe.offset, 0, accuracy: 1)
-        withAnimation(.smooth(duration: 0.3)) {
-            model.isCollapsed = false
+        try await scrollByHand(100)
+
+        for isCollapsed in [false, true] {
+            probe.offsets = []
+            withAnimation(.smooth(duration: 0.3)) {
+                model.isCollapsed = isCollapsed
+            }
+            try await Task.sleep(for: .milliseconds(900))
+            XCTAssertFalse(probe.offsets.isEmpty)
+            XCTAssertTrue(probe.offsets.allSatisfy { abs($0 - 100) < 0.5 }, "\(probe.offsets)")
         }
-        try await Task.sleep(for: .milliseconds(1200))
-        return (CGRect(x: 0, y: probe.offset, width: 0, height: probe.viewport), probe.height)
-    }
-
-    func testItMovesToShowAPhaseThatExpands() async throws {
-        let (last, whole) = try await shown(before: 20, after: 0)
-        XCTAssertGreaterThan(whole, 600)
-        XCTAssertEqual(last.maxY, whole, accuracy: 1)
-
-        // No further than it takes.
-        let (middle, height) = try await shown(before: 20, after: 20)
-        XCTAssertGreaterThan(middle.minY, 300)
-        XCTAssertEqual(middle.maxY, last.maxY, accuracy: 60)
-        XCTAssertLessThan(middle.maxY, height - 300)
-    }
-
-    func testItStaysWhereItIsForAPhaseInView() async throws {
-        let (shown, _) = try await shown(before: 0, after: 30)
-        XCTAssertEqual(shown.minY, 0, accuracy: 1)
     }
 
     @Observable
@@ -671,7 +656,7 @@ final class SequenceScrollingTests: XCTestCase {
         var open = 0
     }
 
-    /// Phases one after another, one of them expanded at a time.
+    /// Phases one after another, one of them expanded and scrolled to at a time.
     private struct Several: SequenceDiagram {
         let open: Int
 
@@ -688,7 +673,12 @@ final class SequenceScrollingTests: XCTestCase {
                 Phase("Phase", isCollapsed: phase != open) {
                     Message(from: .a, to: .b, "inside")
                 }
+                .id(phase)
             }
+        }
+
+        var scrollTarget: TimelineTarget? {
+            TimelineTarget(open)
         }
     }
 
@@ -726,16 +716,20 @@ final class SequenceScrollingTests: XCTestCase {
     }
 
     @Observable
-    final class Focusing {
-        var focus: Set<Int>
-        init(_ focus: Set<Int> = []) {
-            self.focus = focus
+    final class Targeting {
+        var target: Int?
+        var anchor = UnitPoint.center
+        var collapsed: Set<Int> = []
+        init(_ target: Int? = nil) {
+            self.target = target
         }
     }
 
     /// Nine phases as tall as one another, the fifth in the middle.
-    private struct Focused: SequenceDiagram {
-        let focus: Set<Int>
+    private struct Nine: SequenceDiagram {
+        let target: Int?
+        var anchor = UnitPoint.center
+        var collapsed: Set<Int> = []
 
         var participants: [any NodeContent] {
             TextNode(.a, title: "a")
@@ -744,29 +738,35 @@ final class SequenceScrollingTests: XCTestCase {
 
         var timeline: [TimelineRow] {
             for phase in 1...9 {
-                Phase("Phase", isFocused: focus.contains(phase)) {
-                    Message(from: .a, to: .b, "inside")
+                Phase("Phase", isCollapsed: collapsed.contains(phase)) {
+                    Message(from: .a, to: .b, "inside").id("inside \(phase)")
                 }
+                .id(phase)
             }
+        }
+
+        var scrollTarget: TimelineTarget? {
+            target.map { TimelineTarget($0, anchor: anchor) }
         }
     }
 
-    private struct FocusedHost: View {
-        let model: Focusing
+    private struct NineHost: View {
+        let model: Targeting
 
         var body: some View {
-            SequenceDiagramView(Focused(focus: model.focus)).frame(width: 300, height: 400)
+            SequenceDiagramView(Nine(target: model.target, anchor: model.anchor, collapsed: model.collapsed))
+                .frame(width: 300, height: 400)
         }
     }
 
     /// Draws the nine phases in a window, and says what shows of them: the
     /// middle of it, as a part of the whole timeline.
-    private func withFocus(
-        _ focus: Set<Int>,
-        _ check: @MainActor (Focusing, @MainActor () async throws -> CGFloat) async throws -> Void
+    private func withTarget(
+        _ target: Int?,
+        _ check: @MainActor (Targeting, @MainActor () async throws -> CGFloat) async throws -> Void
     ) async throws {
-        let model = Focusing(focus)
-        let window = window(of: FocusedHost(model: model), height: 400)
+        let model = Targeting(target)
+        let window = window(of: NineHost(model: model), height: 400)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(300))
         try await check(model) {
@@ -775,54 +775,113 @@ final class SequenceScrollingTests: XCTestCase {
         }
     }
 
-    func testAPhaseThatIsFocusedOnComesToTheMiddle() async throws {
-        try await withFocus([]) { model, middle in
+    func testItScrollsForItsTargetToBeInTheMiddle() async throws {
+        try await withTarget(nil) { model, middle in
             XCTAssertEqual(probe.offset, 0, accuracy: 1)
-            model.focus = [5]
+            model.target = 5
             var now = try await middle()
             XCTAssertEqual(now, 0.5, accuracy: 0.02)
-            model.focus = [6]
+            model.target = 6
             now = try await middle()
             XCTAssertEqual(now, 5.5 / 9, accuracy: 0.02)
-            // As one.
-            model.focus = [5, 6]
-            now = try await middle()
-            XCTAssertEqual(now, 5.0 / 9, accuracy: 0.02)
-            // From the start of the first, if there is no room for them all.
-            model.focus = [3, 9]
-            _ = try await middle()
-            let top = self.probe.offset / self.probe.height
-            XCTAssertEqual(top, 2.0 / 9, accuracy: 0.06)
             // Past the top, for the first to get there too.
-            model.focus = [1]
+            model.target = 1
             now = try await middle()
             XCTAssertEqual(now, 0.5 / 9, accuracy: 0.03)
             XCTAssertLessThan(probe.offset, -20)
-            // It stays where it is without any.
-            model.focus = [5]
+            // It stays where it is without one, or for one that is not there.
+            model.target = 5
             _ = try await middle()
-            model.focus = []
-            now = try await middle()
-            XCTAssertEqual(now, 0.5, accuracy: 0.02)
+            for none in [nil, 10] {
+                model.target = none
+                now = try await middle()
+                XCTAssertEqual(now, 0.5, accuracy: 0.02)
+            }
         }
     }
 
-    func testAPhaseFocusedOnFromTheStartIsInTheMiddle() async throws {
-        try await withFocus([5]) { _, middle in
+    func testItsTargetGoesWhereItIsAnchored() async throws {
+        try await withTarget(nil) { model, middle in
+            let probe = self.probe
+            @MainActor
+            func shown(_ target: Int, _ anchor: UnitPoint) async throws -> ClosedRange<CGFloat> {
+                model.target = target
+                model.anchor = anchor
+                _ = try await middle()
+                return (probe.offset / probe.height)...((probe.offset + probe.viewport) / probe.height)
+            }
+            // A little of what is around it shows too, where it fades.
+            let top = try await shown(4, .top)
+            XCTAssertEqual(top.lowerBound, 3.0 / 9, accuracy: 0.06)
+            XCTAssertLessThan(top.lowerBound, 3.0 / 9)
+            let bottom = try await shown(7, .bottom)
+            XCTAssertEqual(bottom.upperBound, 7.0 / 9, accuracy: 0.06)
+            XCTAssertGreaterThan(bottom.upperBound, 7.0 / 9)
+            // Nothing fades at the ends, and no more than them shows.
+            let first = try await shown(1, .top)
+            XCTAssertEqual(first.lowerBound, 0, accuracy: 0.001)
+            let last = try await shown(9, .bottom)
+            XCTAssertEqual(last.upperBound, 1, accuracy: 0.001)
+        }
+    }
+
+    func testItsTargetIsInTheMiddleFromTheStart() async throws {
+        try await withTarget(5) { _, middle in
             let now = try await middle()
             XCTAssertEqual(now, 0.5, accuracy: 0.02)
         }
     }
 
-    func testAStillPictureIsOfWhatIsFocusedOn() throws {
-        func picture(_ focus: Set<Int>) throws -> Data {
+    /// Whichever comes first, expanding a phase or scrolling to it.
+    func testAPhaseThatExpandsIsWhereItWouldBeHadItBeenExpanded() async throws {
+        try await withTarget(nil) { model, middle in
+            model.target = 6
+            _ = try await middle()
+            let expected = self.probe.offset
+
+            let orders: [[@MainActor () -> Void]] = [
+                [{ (model.target, model.collapsed) = (6, []) }],
+                [{ model.target = 6 }, { model.collapsed = [] }],
+                [{ model.collapsed = [] }, { model.target = 6 }],
+            ]
+            for order in orders {
+                model.target = 2
+                model.collapsed = [6]
+                _ = try await middle()
+                for change in order {
+                    change()
+                    _ = try await middle()
+                }
+                XCTAssertEqual(self.probe.offset, expected, accuracy: 0.5)
+            }
+        }
+    }
+
+    func testAMessageIsScrolledToUnlessItIsInACollapsedPhase() throws {
+        struct Inside: SequenceDiagram {
+            let collapsed: Set<Int>
+            let nine = Nine(target: nil)
+            var participants: [any NodeContent] { nine.participants }
+            var timeline: [TimelineRow] { Nine(target: nil, collapsed: collapsed).timeline }
+            var scrollTarget: TimelineTarget? { TimelineTarget("inside 7") }
+        }
+        func picture(_ diagram: some SequenceDiagram) throws -> Data {
+            let renderer = ImageRenderer(content: SequenceDiagramView(diagram).frame(width: 300, height: 400))
+            return try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(renderer.cgImage)).representation(using: .png, properties: [:]))
+        }
+        XCTAssertNotEqual(try picture(Inside(collapsed: [])), try picture(Nine(target: nil)))
+        XCTAssertEqual(try picture(Inside(collapsed: [7])), try picture(Nine(target: nil, collapsed: [7])))
+    }
+
+    func testAStillPictureIsOfItsTarget() throws {
+        func picture(_ target: Int?) throws -> Data {
             let renderer = ImageRenderer(
-                content: SequenceDiagramView(Focused(focus: focus)).frame(width: 300, height: 400)
+                content: SequenceDiagramView(Nine(target: target)).frame(width: 300, height: 400)
             )
             return try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(renderer.cgImage)).representation(using: .png, properties: [:]))
         }
-        XCTAssertNotEqual(try picture([]), try picture([1]))
-        XCTAssertNotEqual(try picture([]), try picture([5]))
+        XCTAssertNotEqual(try picture(nil), try picture(1))
+        XCTAssertNotEqual(try picture(nil), try picture(5))
     }
 
     func testScrollingIsTakenOnlyOverATimelineThatScrolls() throws {
@@ -856,30 +915,33 @@ final class SequenceScrollingTests: XCTestCase {
         XCTAssertEqual(distances, [12, -8])
     }
 
-    func testItIsMovedByHand() async throws {
-        try await withFocus([]) { model, middle in
+    func testItIsMovedByHandFromEndToEndAndStaysThere() async throws {
+        try await withTarget(nil) { model, middle in
             try await self.scrollByHand(50)
             try await self.scrollByHand(30)
             XCTAssertEqual(self.probe.offset, 80, accuracy: 0.5)
-            // As far as the first and the last phase would go if they were
-            // focused on.
             try await self.scrollByHand(-5000)
-            let top = self.probe.offset
-            model.focus = [1]
-            _ = try await middle()
-            XCTAssertEqual(self.probe.offset, top, accuracy: 0.5)
+            XCTAssertEqual(self.probe.offset, 0, accuracy: 0.5)
             try await self.scrollByHand(5000)
-            let furthest = self.probe.offset
-            model.focus = [9]
+            XCTAssertEqual(self.probe.offset, self.probe.height - self.probe.viewport, accuracy: 0.5)
+            // Until there is another target.
+            model.target = 5
             _ = try await middle()
-            XCTAssertEqual(self.probe.offset, furthest, accuracy: 0.5)
+            try await self.scrollByHand(-40)
+            let held = self.probe.offset
+            model.collapsed = [9]
+            _ = try await middle()
+            XCTAssertEqual(self.probe.offset, held, accuracy: 0.5)
+            model.target = 6
+            _ = try await middle()
+            XCTAssertGreaterThan(self.probe.offset, held + 40)
         }
     }
 
     func testTheLastPhaseGetsToTheMiddlePastTheEnd() async throws {
-        try await withFocus([]) { model, middle in
+        try await withTarget(nil) { model, middle in
             let end = self.probe.height - self.probe.viewport
-            model.focus = [9]
+            model.target = 9
             let now = try await middle()
             XCTAssertEqual(now, 8.5 / 9, accuracy: 0.03)
             XCTAssertGreaterThan(self.probe.offset, end + 20)
@@ -891,9 +953,9 @@ final class SequenceScrollingTests: XCTestCase {
     }
 
     func testTakenHoldOfOnItsWayItStaysInTheHand() async throws {
-        try await withFocus([9]) { model, _ in
+        try await withTarget(9) { model, _ in
             withAnimation(.smooth(duration: 0.6)) {
-                model.focus = [2]
+                model.target = 2
             }
             try await Task.sleep(for: .milliseconds(150))
             let held = self.probe.offset
@@ -907,19 +969,19 @@ final class SequenceScrollingTests: XCTestCase {
         }
     }
 
-    func testAPhaseFocusedOnFromTheStartStaysOnceItIsNot() async throws {
-        try await withFocus([5]) { model, middle in
-            model.focus = []
+    func testItStaysAtItsTargetOnceThereIsNone() async throws {
+        try await withTarget(5) { model, middle in
+            model.target = nil
             let now = try await middle()
             XCTAssertEqual(now, 0.5, accuracy: 0.02)
         }
     }
 
-    func testItMovesInTheAnimationTheFocusIsChangedIn() async throws {
-        try await withFocus([2]) { model, _ in
+    func testItMovesInTheAnimationItsTargetIsChangedIn() async throws {
+        try await withTarget(2) { model, _ in
             let start = self.probe.offset
             withAnimation(.linear(duration: 2)) {
-                model.focus = [8]
+                model.target = 8
             }
             try await Task.sleep(for: .milliseconds(700))
             let partway = self.probe.offset - start

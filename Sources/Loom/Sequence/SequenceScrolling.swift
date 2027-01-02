@@ -5,57 +5,58 @@ import SwiftUI
 ///
 /// Said in what is to show, which ``SequenceLayout`` turns into a distance, so
 /// that moving there is animated as anything else that is laid out is.
-enum TimelinePosition: Equatable {
-    /// From where a hand has left it.
-    case at(CGFloat)
+struct TimelinePosition: Equatable {
+    struct Target: Equatable {
+        let row: DrawnLineID
 
-    /// To the end, however far the timeline grows.
-    case end
+        /// Which part of the row goes to the same part of the viewport, from
+        /// `0`, the top, to `1`.
+        let anchor: CGFloat
+    }
 
-    /// With these phases in the middle, or from `start` if none of them shows
-    /// any more.
-    case centering(Set<DrawnLineID>, from: CGFloat)
+    /// What it was last told to show.
+    var target: Target?
 
-    /// From `start`, but for as far as it takes for these phases to show.
-    case revealing(Set<DrawnLineID>, from: CGFloat)
+    /// How far down it is held instead, by a hand or for want of a target.
+    var held: CGFloat? = 0
 }
 
 extension SequenceGeometry {
     /// How far down the timeline is shown from, through a `viewport` as tall,
     /// where nothing meant to be seen is put within `fade` of its edges.
     func offset(at position: TimelinePosition, viewport: CGFloat, fade: CGFloat) -> CGFloat {
-        let end = Swift.max(timelineHeight - viewport, 0)
-        func box(_ phases: Set<DrawnLineID>) -> CGRect? {
-            let boxes = phases.compactMap { self.boxes[$0] }
-            return boxes.dropFirst().reduce(boxes.first) { $0?.union($1) }?.insetBy(dx: 0, dy: -fade)
+        if position.held == nil, let target = position.target, let offset = offset(of: target, viewport: viewport, fade: fade) {
+            return offset
         }
-        switch position {
-        case .at(let offset):
-            return offset.clamped(to: reach(viewport: viewport, fade: fade))
-        case .end:
-            return end
-        case .centering(let phases, let start):
-            guard let box = box(phases) else {
-                return Swift.min(start, end)
-            }
-            // Past either end if need be, for the first and the last to get
-            // there too. One there is no room for is shown from its top.
-            return end > 0.5 ? Swift.min(box.midY - viewport / 2, Swift.max(box.minY, 0)) : 0
-        case .revealing(let phases, let start):
-            guard let box = box(phases) else {
-                return Swift.min(start, end)
-            }
-            let offset = Swift.min(Swift.max(start, box.maxY - viewport), box.minY)
-            return Swift.min(Swift.max(offset, Swift.min(start, 0)), end)
-        }
+        return (position.held ?? 0).clamped(to: reach(at: position, viewport: viewport, fade: fade))
     }
 
-    /// Everywhere the timeline can be shown from: from its top to its end, and
-    /// past them for the first and the last phase to be in the middle.
-    func reach(viewport: CGFloat, fade: CGFloat) -> ClosedRange<CGFloat> {
-        let middles = boxes.keys.map { offset(at: .centering([$0], from: 0), viewport: viewport, fade: fade) }
+    /// Everywhere a hand can move the timeline: from its top to its end, and
+    /// past them if that is where its target is.
+    func reach(at position: TimelinePosition, viewport: CGFloat, fade: CGFloat) -> ClosedRange<CGFloat> {
         let end = Swift.max(timelineHeight - viewport, 0)
-        return Swift.min(middles.min() ?? 0, 0)...Swift.max(middles.max() ?? 0, end)
+        let target = position.target.flatMap { offset(of: $0, viewport: viewport, fade: fade) } ?? 0
+        return Swift.min(target, 0)...Swift.max(target, end)
+    }
+
+    /// Where the timeline is shown from for `target` to be where it is to, past
+    /// either end if need be.
+    private func offset(of target: TimelinePosition.Target, viewport: CGFloat, fade: CGFloat) -> CGFloat? {
+        guard let row = extents[target.row] else {
+            return nil
+        }
+        let end = timelineHeight - viewport
+        guard end > 0.5 else {
+            return 0
+        }
+        func aligned(clear: CGFloat) -> CGFloat {
+            let top = row.lowerBound - clear
+            let height = row.upperBound + clear - top
+            return top + (height - viewport) * target.anchor
+        }
+        // Nothing fades at an end, so there is nothing to keep clear of there.
+        let exact = aligned(clear: 0)
+        return aligned(clear: fade).clamped(to: Swift.min(exact, 0)...Swift.max(exact, end))
     }
 }
 
@@ -72,43 +73,25 @@ extension CGFloat {
 /// the timeline as it is made, and so in the animation it is made in.
 @MainActor
 final class TimelineTracker {
-    /// What has the timeline move as it changes.
-    struct Rows {
-        let last: DrawnLineID?
-        let count: Int
-        let expanded: Set<DrawnLineID>
-        let focused: Set<DrawnLineID>
-    }
-
-    private(set) var position = TimelinePosition.at(0)
+    private(set) var position = TimelinePosition()
 
     /// How far down it is shown from, this frame.
     var offset: CGFloat = 0
 
-    private var rows: Rows?
+    private var target: TimelinePosition.Target?
 
-    /// Notes the rows the diagram has now, and moves for what has changed.
-    func note(_ new: Rows) {
-        defer { rows = new }
-        if !new.focused.isEmpty, new.focused != rows?.focused {
-            position = .centering(new.focused, from: offset)
+    /// Notes what the diagram has it show now, and moves there if that is new.
+    func note(_ new: TimelinePosition.Target?) {
+        guard new != target else {
             return
         }
-        guard let old = rows else {
-            return
-        }
-        let opened = new.expanded.subtracting(old.expanded)
-        if new.count > old.count, new.last != old.last {
-            position = .end
-        }
-        else if !opened.isEmpty {
-            position = .revealing(opened, from: offset)
-        }
+        target = new
+        position = TimelinePosition(target: new ?? position.target, held: new == nil ? offset : nil)
     }
 
     /// Moves by a hand's `distance`, no further than `reach`.
     func scroll(by distance: CGFloat, within reach: ClosedRange<CGFloat>) {
-        position = .at((offset + distance).clamped(to: reach))
+        position.held = (offset + distance).clamped(to: reach)
     }
 }
 

@@ -152,6 +152,11 @@ private struct Pizza: SequenceDiagram {
         }
     }
 
+    /// In the middle from the start, for the first click to move nothing.
+    var scrollTarget: TimelineTarget? {
+        TimelineTarget(focus ?? .browse)
+    }
+
     /// An answer, dashed.
     private func reply(from: NodeID, to: NodeID, _ label: String) -> Message {
         Message(from: from, to: to, label) { $0.dash = [12, 10] }
@@ -165,8 +170,8 @@ private struct Pizza: SequenceDiagram {
         _ color: Color,
         @TimelineBuilder rows: () -> [TimelineRow]
     ) -> Phase {
-        // In the middle from the start, for the first click to move nothing.
-        Phase(title, isFocused: part == focus ?? .browse, rows: rows)
+        Phase(title, rows: rows)
+            .id(part)
             .clusterStyle {
                 $0.fill = color.opacity(0.12)
                 $0.stroke = color
