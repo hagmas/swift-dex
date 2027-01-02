@@ -793,10 +793,11 @@ final class SequenceScrollingTests: XCTestCase {
             _ = try await middle()
             let top = self.probe.offset / self.probe.height
             XCTAssertEqual(top, 2.0 / 9, accuracy: 0.06)
-            // No further than there is to scroll.
+            // Past the top, for the first to get there too.
             model.focus = [1]
-            _ = try await middle()
-            XCTAssertEqual(probe.offset, 0, accuracy: 1)
+            now = try await middle()
+            XCTAssertEqual(now, 0.5 / 9, accuracy: 0.03)
+            XCTAssertLessThan(probe.offset, -20)
             // It stays where it is without any.
             model.focus = [5]
             _ = try await middle()
@@ -820,7 +821,7 @@ final class SequenceScrollingTests: XCTestCase {
             )
             return try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(renderer.cgImage)).representation(using: .png, properties: [:]))
         }
-        XCTAssertEqual(try picture([]), try picture([1]))
+        XCTAssertNotEqual(try picture([]), try picture([1]))
         XCTAssertNotEqual(try picture([]), try picture([5]))
     }
 
@@ -860,9 +861,13 @@ final class SequenceScrollingTests: XCTestCase {
             try await self.scrollByHand(50)
             try await self.scrollByHand(30)
             XCTAssertEqual(self.probe.offset, 80, accuracy: 0.5)
-            try await self.scrollByHand(-500)
-            XCTAssertEqual(self.probe.offset, 0, accuracy: 0.5)
-            // As far as the last phase would go if it were focused on.
+            // As far as the first and the last phase would go if they were
+            // focused on.
+            try await self.scrollByHand(-5000)
+            let top = self.probe.offset
+            model.focus = [1]
+            _ = try await middle()
+            XCTAssertEqual(self.probe.offset, top, accuracy: 0.5)
             try await self.scrollByHand(5000)
             let furthest = self.probe.offset
             model.focus = [9]

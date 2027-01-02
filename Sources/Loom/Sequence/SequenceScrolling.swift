@@ -31,29 +31,37 @@ extension SequenceGeometry {
         }
         switch position {
         case .at(let offset):
-            return Swift.min(offset, furthest(viewport: viewport, fade: fade))
+            return offset.clamped(to: reach(viewport: viewport, fade: fade))
         case .end:
             return end
         case .centering(let phases, let start):
             guard let box = box(phases) else {
                 return Swift.min(start, end)
             }
-            // Past the end if need be, for the last to get there too.
-            return end > 0.5 ? Swift.max(Swift.min(box.midY - viewport / 2, box.minY), 0) : 0
+            // Past either end if need be, for the first and the last to get
+            // there too. One there is no room for is shown from its top.
+            return end > 0.5 ? Swift.min(box.midY - viewport / 2, Swift.max(box.minY, 0)) : 0
         case .revealing(let phases, let start):
             guard let box = box(phases) else {
                 return Swift.min(start, end)
             }
-            return Swift.min(Swift.max(Swift.min(Swift.max(start, box.maxY - viewport), box.minY), 0), end)
+            let offset = Swift.min(Swift.max(start, box.maxY - viewport), box.minY)
+            return Swift.min(Swift.max(offset, Swift.min(start, 0)), end)
         }
     }
 
-    /// The furthest down the timeline can be shown from: its end, or past it
-    /// for the last phase to be in the middle.
-    func furthest(viewport: CGFloat, fade: CGFloat) -> CGFloat {
-        boxes.keys.reduce(Swift.max(timelineHeight - viewport, 0)) {
-            Swift.max($0, offset(at: .centering([$1], from: 0), viewport: viewport, fade: fade))
-        }
+    /// Everywhere the timeline can be shown from: from its top to its end, and
+    /// past them for the first and the last phase to be in the middle.
+    func reach(viewport: CGFloat, fade: CGFloat) -> ClosedRange<CGFloat> {
+        let middles = boxes.keys.map { offset(at: .centering([$0], from: 0), viewport: viewport, fade: fade) }
+        let end = Swift.max(timelineHeight - viewport, 0)
+        return Swift.min(middles.min() ?? 0, 0)...Swift.max(middles.max() ?? 0, end)
+    }
+}
+
+extension CGFloat {
+    func clamped(to range: ClosedRange<CGFloat>) -> CGFloat {
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
     }
 }
 
@@ -98,9 +106,9 @@ final class TimelineTracker {
         }
     }
 
-    /// Moves by a hand's `distance`, as far down as `furthest`.
-    func scroll(by distance: CGFloat, upTo furthest: CGFloat) {
-        position = .at(Swift.min(Swift.max(offset + distance, 0), furthest))
+    /// Moves by a hand's `distance`, no further than `reach`.
+    func scroll(by distance: CGFloat, within reach: ClosedRange<CGFloat>) {
+        position = .at((offset + distance).clamped(to: reach))
     }
 }
 
