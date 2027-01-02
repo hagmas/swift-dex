@@ -20,7 +20,7 @@ A slide can be larger than the screen, with a camera that pans over it and zooms
 
 ### Draws figures
 
-[Loom](Sources/Loom/README.md) draws nodes and the lines between them from a few lines of Swift. Give it a different figure, and it animates from one to the other.
+[Loom](Sources/Loom/README.md) draws nodes and the lines between them from a few lines of Swift. Give it a different figure, and it animates from one to the other. It draws sequence diagrams too.
 
 ![A figure that grows a node at a time](https://github.com/user-attachments/assets/256e391c-93d4-4810-ae25-8976454f7c93)
 
@@ -178,7 +178,7 @@ Add only the ones you use.
 | [SwiftDexSimulator](Sources/SwiftDexSimulator/README.md) | Running iOS simulators, as demos in a talk |
 | [SwiftDexAndroid](Sources/SwiftDexAndroid/README.md) | Running Android emulators, as demos in a talk |
 | [SwiftDexExport](Sources/SwiftDexExport/README.md) | Movies, gifs and PDFs of a deck |
-| [Loom](Sources/Loom/README.md) | Figures of nodes and lines. It can be used without SwiftDex |
+| [Loom](Sources/Loom/README.md) | Figures of nodes and lines, and sequence diagrams. It can be used without SwiftDex |
 
 `SwiftDexSimulator` uses Xcode's private frameworks. An app that does not add it has none of them in it. `SwiftDexAndroid` includes [scrcpy](https://github.com/Genymobile/scrcpy)'s server, under the Apache License 2.0.
 

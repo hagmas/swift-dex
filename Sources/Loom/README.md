@@ -1,6 +1,6 @@
 # Loom
 
-Figures of nodes and the lines between them, in SwiftUI. Loom works in any SwiftUI view on macOS, with or without [SwiftDex](../SwiftDex/README.md).
+Figures of nodes and the lines between them, and sequence diagrams, in SwiftUI. Loom works in any SwiftUI view on macOS, with or without [SwiftDex](../SwiftDex/README.md).
 
 ![Figures of several kinds](https://github.com/user-attachments/assets/1dab43d2-ad0a-43b6-b0c7-0a677753e1a9)
 
@@ -10,6 +10,7 @@ Figures of nodes and the lines between them, in SwiftUI. Loom works in any Swift
 - [Lines](#lines)
 - [Style](#style)
 - [Changing a figure](#changing-a-figure)
+- [Sequence diagrams](#sequence-diagrams)
 - [On a slide](#on-a-slide)
 - [Figures as images](#figures-as-images)
 
@@ -256,14 +257,14 @@ With `.figureAnimation(.phased)`, lines wait until the nodes have settled. `.pha
 
 ## Sequence diagrams
 
-A `SequenceDiagram` has participants side by side, and the messages between them from the top down.
+A `SequenceDiagram` has participants side by side, and the messages between them from the top down. `SequenceDiagramView` draws it.
 
 ```swift
 struct Checkout: SequenceDiagram {
     var participants: [any NodeContent] {
         TextNode(.user, title: "User")
         TextNode(.app, title: "App")
-        TextNode(.api, title: "API")
+        TextNode(.api, title: "API").nodeStyle(.frosty(.orange))
     }
 
     var timeline: [TimelineRow] {
@@ -279,50 +280,156 @@ struct Checkout: SequenceDiagram {
     }
 }
 
-SequenceDiagramView(Checkout())
+extension NodeID {
+    static let user = NodeID("user")
+    static let app = NodeID("app")
+    static let api = NodeID("api")
+}
+
+struct CheckoutView: View {
+    var body: some View {
+        SequenceDiagramView(Checkout())
+            .nodeStyle(.frosty(.soda))
+            .lineStyle(.iceCandy(cornerRadius: 6))
+    }
+}
 ```
 
-- Any `Node` can be a participant. They show above the timeline. `SequenceDiagramView(Checkout(), participants: .aboveAndBelow)` shows them again below it, each drawn twice, so that a view in one that keeps `@State` keeps it separately in each.
-- `nodeStyle` and `lineStyle` style the participants and the messages, as they do a figure's nodes and lines. A participant can have a style of its own, as a node can: `TextNode(.bank, title: "Bank").nodeStyle { $0.fill = .orange }`. A message can change the diagram's line style for itself, as `reply` does above, or be given a `style` of its own in its place.
+<!-- L9: Three participants, and the messages between them, replies dashed -->
+
+The styles here, such as `.frosty(.soda)`, are not Loom's but [Loom Lab's](../../Examples/LoomLab/Sources/LoomLab/Theme), to copy or to make your own after.
+
+- **Participants** can be any `Node`, and are styled as nodes are, with `nodeStyle`, around the diagram or on one of them. `SequenceDiagramView(Checkout(), participants: .aboveAndBelow)` shows them again below the timeline. Each is then drawn twice, and a view in one that keeps `@State` keeps it separately in each.
+- **Messages** take the `lineStyle` around the diagram. A message can change it for itself, as `reply` does above, or be given a `style` of its own in its place.
+- **Changes** animate as a figure's do. Add a message in an animation, and it is drawn in while the others make room. With `.figureAnimation(.phased)`, room is made first.
 - A message is known by where it is written as well as by what it says, as SwiftUI's views are. The same message in the `if` and in the `else` is two, the second drawn in anew, so write one that stays outside of both.
-- Add a message in an animation, and it is drawn in while the others make room. With `.figureAnimation(.phased)`, room is made first, and the message is drawn once there is.
-- A `Phase` is a titled box around some of the messages, or around other phases, and takes the look of a cluster (`clusterStyle`). With `isCollapsed: true`, only its title shows. It collapses nothing by itself: whoever makes the diagram keeps whether it is.
 
-  ```swift
-  Phase("Payment", isCollapsed: step < 2) {
-      Message(from: .app, to: .api, "POST /pay")
-      reply(from: .api, to: .app, "200 OK")
-  }
-  ```
+### Phases
 
-  A phase can have a style of its own, as a cluster can: `Phase(…) { … }.clusterStyle { $0.stroke = .green }`. The phases in it keep the diagram's.
+A `Phase` is a titled box around some of the messages, or around other phases. Collapsed, only its title shows.
 
-  Give it a view for a title, such as a button, to expand it with a click:
+```swift
+struct Order: SequenceDiagram {
+    var isDeliveryCollapsed = true
 
-  ```swift
-  Phase(isCollapsed: isPaymentCollapsed) {
-      Message(from: .app, to: .api, "POST /pay")
-  } title: {
-      Button("Payment") {
-          withAnimation { isPaymentCollapsed.toggle() }
-      }
-      .buttonStyle(.plain)
-  }
-  ```
+    var participants: [any NodeContent] {
+        TextNode(.user, title: "User")
+        TextNode(.app, title: "App")
+        TextNode(.api, title: "API")
+    }
 
-  where `isPaymentCollapsed` is a `@Binding` of the diagram's.
-- When there is no room for all of the timeline, it scrolls while the participants stay, follows a message added at its end, and moves to show a phase that expands. `SequenceDiagramView(Checkout(), overflow: .visible)` draws all of it instead, past the room there is.
-- To point a phase out in a timeline that scrolls, focus on it, and the timeline scrolls for it to be in the middle, the first and the last too, past the ends of the timeline. It moves in the animation the focus is changed in. Focusing fades nothing by itself: give the other phases an `opacity`.
+    var timeline: [TimelineRow] {
+        Message(from: .user, to: .app, "Buy")
+        Phase("Payment") {
+            Message(from: .app, to: .api, "POST /pay")
+            Message(from: .api, to: .app, "200 OK")
+        }
+        .clusterStyle(.dotted(.grape))
+        Phase("Delivery", isCollapsed: isDeliveryCollapsed) {
+            Message(from: .api, to: .app, "On its way")
+            Message(from: .app, to: .user, "Ding dong")
+        }
+        .clusterStyle(.dotted(.orange))
+    }
+}
 
-  ```swift
-  Phase("Payment", isFocused: step == 2) {
-      Message(from: .app, to: .api, "POST /pay")
-  }
-  .opacity(step == 2 ? 1 : 0.25)
-  ```
+extension ClusterStyle {
+    static func dotted(_ flavor: IceCandy.Flavor) -> ClusterStyle {
+        ClusterStyle(
+            fill: Dots(color: flavor.lightened(by: 0.78), ground: flavor.lightened(by: 0.96)),
+            stroke: flavor.color,
+            strokeWidth: 1.5,
+            cornerRadius: 22,
+            titleColor: flavor.deep
+        )
+    }
+}
 
-  Several that are focused on are brought to the middle as one, from the start of the first if there is no room for them all. Once it is there the timeline can be scrolled by hand, and stays where it is left until the focus changes.
-- `FigureRenderer` draws all of it into an image.
+struct OrderView: View {
+    var body: some View {
+        SequenceDiagramView(Order())
+            .nodeStyle(.frosty(.soda))
+            .lineStyle(.iceCandy(cornerRadius: 6))
+    }
+}
+```
+
+<!-- L10: The payment in a dotted purple box, and the delivery in an orange one, collapsed to its title -->
+
+A phase looks as a figure's clusters do, in the `clusterStyle` around the diagram, and can change it for itself. The phases in it keep the diagram's. Any `ShapeStyle` fills it: `Dots` is one of Loom Lab's.
+
+It collapses nothing by itself: whoever makes the diagram keeps whether it is. To expand it with a click, give it a button for a title, where `isDeliveryCollapsed` is a `@Binding` of the diagram's:
+
+```swift
+Phase(isCollapsed: isDeliveryCollapsed) {
+    Message(from: .api, to: .app, "On its way")
+} title: {
+    Button("Delivery") {
+        withAnimation { isDeliveryCollapsed.toggle() }
+    }
+    .buttonStyle(.plain)
+}
+```
+
+### A long timeline
+
+When there is no room for all of the timeline, it scrolls, and the participants stay. It follows a message added at its end, and moves to show a phase that expands.
+
+To point a phase out, focus on it, which brings it to the middle, and fade the others:
+
+```swift
+struct Story: SequenceDiagram {
+    var step: Int
+
+    var participants: [any NodeContent] {
+        TextNode(.user, title: "User")
+        TextNode(.app, title: "App")
+        TextNode(.api, title: "API")
+    }
+
+    var timeline: [TimelineRow] {
+        part(1, "Order", .soda) {
+            Message(from: .user, to: .app, "Buy")
+            Message(from: .app, to: .api, "POST /orders")
+        }
+        part(2, "Payment", .grape) {
+            Message(from: .app, to: .api, "POST /pay")
+            Message(from: .api, to: .app, "200 OK")
+        }
+        part(3, "Delivery", .orange) {
+            Message(from: .api, to: .app, "On its way")
+            Message(from: .app, to: .user, "Ding dong")
+        }
+    }
+
+    func part(
+        _ number: Int,
+        _ title: String,
+        _ flavor: IceCandy.Flavor,
+        @TimelineBuilder rows: () -> [TimelineRow]
+    ) -> Phase {
+        Phase(title, isFocused: step == number, rows: rows)
+            .clusterStyle(.dotted(flavor))
+            .opacity(step == number ? 1 : 0.25)
+    }
+}
+
+struct StoryView: View {
+    var body: some View {
+        SequenceDiagramView(Story(step: 2))
+            .nodeStyle(.frosty(.soda))
+            .lineStyle(.iceCandy(cornerRadius: 6))
+            .frame(height: 340)
+    }
+}
+```
+
+<!-- L11: The payment in the middle of the timeline, with the order above it and the delivery below it faint -->
+
+- The timeline moves in the animation the focus is changed in. It can then be scrolled by hand, and stays where it is left until the focus changes.
+- The first phase and the last get to the middle too, past the ends of the timeline. To have a diagram open with its first phase there, rather than move down to it, focus on it from the start.
+- Several phases that are focused on are brought to the middle as one, from the start of the first if there is no room for them all.
+- `SequenceDiagramView(Story(step: 2), overflow: .visible)` scrolls nothing, and draws all of the timeline past the room there is. `FigureRenderer` draws all of it too.
 
 ## On a slide
 
