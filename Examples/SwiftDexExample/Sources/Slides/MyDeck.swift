@@ -19,6 +19,7 @@ package struct MyDeck: Deck {
             .next(layoutFlow, transition: .customPush())
             .next(AboutFigure(), transition: .customPush())
             .next(FigureStyles(), transition: .customPush())
+            .next(AboutSequence(), transition: .customPush())
             .next(Title(title: "Thank you"), transition: .customPush())
     }
 }

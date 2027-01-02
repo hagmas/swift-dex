@@ -326,7 +326,7 @@ SequenceDiagramView(Checkout())
 
 ## On a slide
 
-To change a figure with the clicks of a SwiftDex slide, draw it in an [`ActionReader`](../SwiftDex/README.md#actions-of-your-own), and make the figure from how far the action has come. [`AboutFigure.swift`](../../Examples/SwiftDexExample/Sources/Slides/Figures/AboutFigure.swift) in the example deck does this.
+To change a figure with the clicks of a SwiftDex slide, draw it in an [`ActionReader`](../SwiftDex/README.md#actions-of-your-own), and make the figure from how far the action has come. [`AboutFigure.swift`](../../Examples/SwiftDexExample/Sources/Slides/Figures/AboutFigure.swift) in the example deck does this, and [`AboutSequence.swift`](../../Examples/SwiftDexExample/Sources/Slides/Figures/AboutSequence.swift) tells a sequence diagram a phase at a time.
 
 If something flows along a figure's lines, hand it SwiftDex's `isStaticRendering`, for it to hold still in the slide's thumbnail and in a PDF:
 
