@@ -295,7 +295,7 @@ struct CheckoutView: View {
 }
 ```
 
-<!-- L9: Three participants, and the messages between them, replies dashed -->
+![Three participants, and the messages between them, replies dashed](https://github.com/user-attachments/assets/a4399dd7-69ee-447e-bde1-88af7e734b41)
 
 The styles here, such as `.frosty(.soda)`, are not Loom's but [Loom Lab's](../../Examples/LoomLab/Sources/LoomLab/Theme), to copy or to make your own after.
 
@@ -354,7 +354,7 @@ struct OrderView: View {
 }
 ```
 
-<!-- L10: The payment in a dotted purple box, and the delivery in an orange one, collapsed to its title -->
+![The payment in a dotted purple box, and the delivery in an orange one, collapsed to its title](https://github.com/user-attachments/assets/8d050d69-e8e8-48b0-be34-b8664e45490d)
 
 A phase looks as a figure's clusters do, in the `clusterStyle` around the diagram, and can change it for itself. The phases in it keep the diagram's. Any `ShapeStyle` fills it: `Dots` is one of Loom Lab's.
 
@@ -424,7 +424,7 @@ struct StoryView: View {
 }
 ```
 
-<!-- L11: The payment in the middle of the timeline, with the order above it and the delivery below it faint -->
+![The payment in the middle of the timeline, with the order above it and the delivery below it faint](https://github.com/user-attachments/assets/9a1ae1c5-08da-4f05-b31b-2a83ef7c2856)
 
 - The timeline moves in the animation the focus is changed in. It can then be scrolled by hand, and stays where it is left until the focus changes.
 - The first phase and the last get to the middle too, past the ends of the timeline. To have a diagram open with its first phase there, rather than move down to it, focus on it from the start.
