@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import XCTest
 
@@ -620,6 +621,78 @@ final class SequenceScrollingTests: XCTestCase {
     func testItStaysWhereItIsForAPhaseInView() async throws {
         let (shown, _) = try await shown(before: 0, after: 30)
         XCTAssertEqual(shown.minY, 0, accuracy: 1)
+    }
+
+    @Observable
+    final class Opening {
+        var open = 0
+    }
+
+    /// Phases one after another, one of them expanded at a time.
+    private struct Several: SequenceDiagram {
+        let open: Int
+
+        var participants: [any NodeContent] {
+            TextNode(.a, title: "a")
+            TextNode(.b, title: "b")
+        }
+
+        var timeline: [TimelineRow] {
+            for phase in 1...3 {
+                for _ in 0..<8 {
+                    Message(from: .a, to: .b, "between")
+                }
+                Phase("Phase", isCollapsed: phase != open) {
+                    Message(from: .a, to: .b, "inside")
+                }
+            }
+        }
+    }
+
+    private struct SeveralHost: View {
+        let model: Opening
+
+        var body: some View {
+            SequenceDiagramView(Several(open: model.open)).frame(width: 300, height: 300)
+        }
+    }
+
+    /// On its way to a phase further down it only ever goes down: not there at
+    /// once, back again, and only then on its way.
+    func testItMovesToAPhaseWithoutJumpingThereFirst() async throws {
+        let model = Opening()
+        let host = NSHostingView(rootView: SeveralHost(model: model))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 300, height: 300),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(300))
+
+        let clip = try XCTUnwrap(scrollView(in: host)).contentView
+        clip.postsBoundsChangedNotifications = true
+        var offsets: [CGFloat] = [clip.bounds.minY]
+        let moves = NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification, object: clip)
+            .sink { _ in offsets.append(clip.bounds.minY) }
+        defer { moves.cancel() }
+
+        for phase in 1...3 {
+            withAnimation(.smooth(duration: 0.3)) {
+                model.open = phase
+            }
+            // Until the last move has settled, to the last of its decimals.
+            try await Task.sleep(for: .milliseconds(1500))
+        }
+        // A scroll view wavers by some points on its way; from one phase to the
+        // next is some hundreds.
+        let back = zip(offsets, offsets.dropFirst()).filter { $1 < $0 - 100 }
+        XCTAssertTrue(back.isEmpty, "went back: \(back)")
+        XCTAssertGreaterThan(try XCTUnwrap(offsets.last), 1000)
     }
 
     private struct Titled: SequenceDiagram {
