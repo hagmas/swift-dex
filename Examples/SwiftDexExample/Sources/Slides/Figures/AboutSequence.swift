@@ -4,8 +4,9 @@ import SwiftUI
 
 /// A sequence diagram taller than the slide, told a phase at a time.
 ///
-/// Each click focuses on the next phase, which scrolls to the middle, and fades
-/// the others.
+/// It opens with the first phase in the middle and all of them alike. The first
+/// click fades the others, and each after that brings the next phase to the
+/// middle.
 struct AboutSequence: StandardLayoutSlide {
     @ViewBuilder
     var head: some View {
@@ -164,7 +165,8 @@ private struct Pizza: SequenceDiagram {
         _ color: Color,
         @TimelineBuilder rows: () -> [TimelineRow]
     ) -> Phase {
-        Phase(title, isFocused: focus == part, rows: rows)
+        // In the middle from the start, for the first click to move nothing.
+        Phase(title, isFocused: part == focus ?? .browse, rows: rows)
             .clusterStyle {
                 $0.fill = color.opacity(0.12)
                 $0.stroke = color
